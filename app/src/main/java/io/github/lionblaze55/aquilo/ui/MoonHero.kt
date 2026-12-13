@@ -11,6 +11,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.border
 import android.graphics.Bitmap
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.foundation.verticalScroll
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint
@@ -210,6 +211,12 @@ fun MoonHero(
             .then(if (insetTop) Modifier.statusBarsPadding().padding(top = 44.dp) else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+      // Moon lover: which section is open (-1 = none). Its card slides up over the moon from the
+      // row of buttons, so the hero never changes height and the page scrolls the same either way.
+      var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(if (lore) loreOpen else -1) }
+      val loreNight = if (lore) rememberLore(b, offsetDays) else null
+      Box(Modifier.weight(1f).fillMaxWidth()) {
+       Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(if (offsetDays < 0.5f) "Tonight's moon · ${b.place.name}" else df.format(details.third) + " · " + (offsetDays.roundToInt().let { if (it == 1) "tomorrow" else "in $it days" }),
             color = TextDim, fontSize = 14.sp, maxLines = 1)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -238,7 +245,10 @@ fun MoonHero(
                         .padding(horizontal = 14.dp, vertical = 6.dp))
             } else Text("Slide to see the moon on any night this month", color = TextFaint, fontSize = 12.sp)
         }
-        if (lore) MoonLoreRow(b, offsetDays, initialOpen = loreOpen, modifier = Modifier.padding(top = 4.dp))
+       }
+       if (loreNight != null) LoreSheet(loreNight, b, open) { open = -1 }
+      }
+      if (loreNight != null) LoreChips(loreNight, open, Modifier.padding(top = 2.dp)) { open = if (open == it) -1 else it }
         Spacer(Modifier.height(6.dp))
     }
 }
@@ -338,7 +348,7 @@ class LoreNight(b: WeatherBundle, offsetDays: Float) {
 }
 
 @Composable
-private fun rememberLore(b: WeatherBundle, offsetDays: Float): LoreNight {
+internal fun rememberLore(b: WeatherBundle, offsetDays: Float): LoreNight {
     val day = offsetDays.roundToInt()
     return remember(day, b.place.lat, b.place.lon) { LoreNight(b, offsetDays) }
 }
@@ -346,62 +356,88 @@ private fun rememberLore(b: WeatherBundle, offsetDays: Float): LoreNight {
 private val LoreDate = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault())
 
 /**
- * Moon lover, compact: a row of four buttons under the moon's timeline. Each shows its headline
- * (this month's moon, tonight's energy, the sign, the next festival), so the row is useful on its
- * own. Tap one to open its details underneath; tap it again to close it, or another to switch.
- * Nothing is open at first. Everything follows the night picked on the timeline.
+ * Moon lover, compact: a slim row of four buttons under the moon's timeline. Each shows a small
+ * symbol and its headline (this month's moon, tonight's energy, the sign, the next festival), and
+ * a chevron that points up while closed and flips when open. The open button is lit.
  */
 @Composable
-fun MoonLoreRow(b: WeatherBundle, offsetDays: Float, modifier: Modifier = Modifier, initialOpen: Int = -1) {
-    val lore = rememberLore(b, offsetDays)
-    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialOpen) }
+private fun LoreChips(lore: LoreNight, open: Int, modifier: Modifier = Modifier, onTap: (Int) -> Unit) {
     val motion = LocalMotion.current
-    // HAND-TUNING: the four sections: small label, headline value.
+    // HAND-TUNING: the four sections: symbol, headline. \uFE0E keeps the symbols as plain text.
     val items = listOf(
-        "Moon" to lore.name.moon.name.removeSuffix(" Moon"),
-        "Energy" to lore.phase.keywords.substringBefore(" ·"),
-        "Sign" to "${lore.sign.symbol}\uFE0E ${lore.sign.name}",
-        "Wheel" to lore.wheel.first.name,
+        "\u263E\uFE0E" to lore.name.moon.name.removeSuffix(" Moon"),
+        "\u2727\uFE0E" to lore.phase.keywords.substringBefore(" ·"),
+        "${lore.sign.symbol}\uFE0E" to lore.sign.name,
+        "\u263C\uFE0E" to lore.wheel.first.name,
     )
-    Column(modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items.forEachIndexed { i, (label, value) ->
-                val sel = open == i
-                val bg by androidx.compose.animation.animateColorAsState(
-                    if (sel) Color.White.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.12f),
-                    androidx.compose.animation.core.tween(if (motion == Motion.OFF) 0 else 220), label = "chip$i")
-                val fg = if (sel) Color(0xFF14213D) else Color.White
-                Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(bg)
-                        .clickable { open = if (sel) -1 else i }
-                        .padding(horizontal = 4.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(label, color = fg.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1)
-                    Text(value, color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                }
+    val d = if (motion == Motion.OFF) 0 else 240
+    Row(modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        items.forEachIndexed { i, (symbol, value) ->
+            val sel = open == i
+            val bg by androidx.compose.animation.animateColorAsState(
+                Color.White.copy(alpha = if (sel) 0.26f else 0.1f), androidx.compose.animation.core.tween(d), label = "chipBg$i")
+            val edge by androidx.compose.animation.animateColorAsState(
+                Color.White.copy(alpha = if (sel) 0.7f else 0.14f), androidx.compose.animation.core.tween(d), label = "chipEdge$i")
+            val turn by androidx.compose.animation.core.animateFloatAsState(if (sel) 180f else 0f, androidx.compose.animation.core.tween(d), label = "chev$i")
+            Row(
+                Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(50))
+                    .background(bg).border(1.dp, edge, RoundedCornerShape(50))
+                    .clickable { onTap(i) }.padding(start = 8.dp, end = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(symbol, color = Color(0xFFFFE9B0), fontSize = 13.sp)
+                Text(value, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 3.dp), letterSpacing = (-0.1).sp)
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp, null,
+                    tint = Color.White.copy(alpha = if (sel) 1f else 0.6f),
+                    modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = turn })
             }
         }
-        androidx.compose.animation.AnimatedContent(
-            targetState = open,
-            transitionSpec = {
-                val d = if (motion == Motion.OFF) 0 else 280
-                (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(d, delayMillis = d / 3)) togetherWith
-                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(d / 2)))
-                    .using(androidx.compose.animation.SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.tween(d, easing = EaseOutSmooth) })
-            },
-            label = "lore",
-        ) { i ->
-            if (i < 0) Spacer(Modifier.fillMaxWidth())
-            else GlassCard(Modifier.padding(top = 10.dp)) {
-                // Long sections scroll inside the card so the moon above never gets squeezed out.
-                Column(Modifier.heightIn(max = 300.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                    when (i) {
-                        0 -> LoreMoon(lore, b)
-                        1 -> LoreEnergy(lore)
-                        2 -> LoreSign(lore)
-                        else -> LoreWheel(lore)
+    }
+}
+
+/**
+ * The open section's details: a frosted card that rises from just above the buttons over the
+ * moon. It overlays the moon rather than pushing anything, so the page keeps its height. Tapping
+ * the dimmed moon behind it closes it. Long sections scroll inside the card.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.LoreSheet(lore: LoreNight, b: WeatherBundle, open: Int, onClose: () -> Unit) {
+    val motion = LocalMotion.current
+    val d = if (motion == Motion.OFF) 0 else 320
+    // Remember the last section so the card keeps its content while it slides away.
+    var shown by remember { mutableStateOf(open.coerceAtLeast(0)) }
+    if (open >= 0) shown = open
+    val scrim by androidx.compose.animation.core.animateFloatAsState(if (open >= 0) 0.35f else 0f, androidx.compose.animation.core.tween(d), label = "scrim")
+    if (scrim > 0f) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = scrim))
+        .then(if (open >= 0) Modifier.clickable(interactionSource = null, indication = null, onClick = onClose) else Modifier))
+    androidx.compose.animation.AnimatedVisibility(
+        visible = open >= 0,
+        modifier = Modifier.align(Alignment.BottomCenter),
+        enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(d, easing = EaseOutSmooth)) { it / 3 } +
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(d)),
+        exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(d * 2 / 3)) { it / 4 } +
+            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(d * 2 / 3)),
+    ) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 8.dp)) {
+            val cap = maxHeight * 0.9f
+            androidx.compose.animation.Crossfade(shown, animationSpec = androidx.compose.animation.core.tween(d / 2), label = "loreSection") { i ->
+                // A deep night-blue panel rather than see-through glass: it sits over the moon's
+                // text, so it has to be solid enough to read on.
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                        .background(Color(0xFC111C36)).border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(22.dp))
+                        .heightIn(max = cap).verticalScroll(androidx.compose.foundation.rememberScrollState())
+                        .padding(horizontal = 18.dp, vertical = 16.dp)
+                ) {
+                    Column {
+                        when (i) {
+                            0 -> LoreMoon(lore, b)
+                            1 -> LoreEnergy(lore)
+                            2 -> LoreSign(lore)
+                            else -> LoreWheel(lore)
+                        }
                     }
                 }
             }

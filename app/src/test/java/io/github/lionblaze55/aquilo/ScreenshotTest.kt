@@ -274,16 +274,6 @@ class ScreenshotTest {
         shot("15d_moon_view_lover") { io.github.lionblaze55.aquilo.ui.MoonScreen(b, Fixture.settings.copy(moonLover = true), onBack = {}) }
     }
 
-    @Test @Config(qualifiers = "w400dp-h1500dp-xhdpi")
-    fun moonLover() {
-        val b = Fixture.bundle(0, false)
-        shot("15b_moon_lover") {
-            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF101A38)).padding(14.dp)) {
-                io.github.lionblaze55.aquilo.ui.MoonLoreRow(b, 0f, initialOpen = 0)
-            }
-        }
-    }
-
     @Test @Config(qualifiers = "w720dp-h200dp-mdpi")
     fun moonPhases() = shot("16_moon_phases") {
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF0A1330))) {

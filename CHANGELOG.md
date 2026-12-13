@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.9
+- The Moon lover buttons are slimmer: one line each, with a small symbol, the headline and a
+  chevron. The open one lights up and its chevron flips, so you can see what's open.
+- Details now slide up over the moon from just above the buttons, instead of pushing the page
+  down. The page stays the same length, so scrolling never changes. Tap the button again or the
+  dimmed moon to close.
+
 ## 1.2.8
 - Moon lover is compact now: a row of four buttons under the moon's timeline (Moon, Energy, Sign,
   Wheel), each showing its headline, like "Cold" or "Aquarius". Tap one to open its details
