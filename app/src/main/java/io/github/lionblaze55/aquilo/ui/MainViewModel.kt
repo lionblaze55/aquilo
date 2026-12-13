@@ -1,0 +1,208 @@
+/*
+ * State for the main UI: places, weather per place, refresh, search. On start it loads cached
+ * weather off the main thread and paints the first skies (warmUp) before flagging `ready`.
+ */
+package io.github.lionblaze55.aquilo.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.lionblaze55.aquilo.AquiloApp
+import io.github.lionblaze55.aquilo.data.Api
+import io.github.lionblaze55.aquilo.data.AppSettings
+import io.github.lionblaze55.aquilo.data.LocationHelper
+import io.github.lionblaze55.aquilo.data.Place
+import io.github.lionblaze55.aquilo.data.WeatherBundle
+import io.github.lionblaze55.aquilo.widget.WidgetUpdater
+import io.github.lionblaze55.aquilo.work.Notifier
+import io.github.lionblaze55.aquilo.work.Scheduler
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+sealed interface SearchState {
+    data object Idle : SearchState
+    data object Loading : SearchState
+    data class Results(val places: List<Place>) : SearchState
+    data class Error(val message: String) : SearchState
+}
+
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    private val settingsStore = AquiloApp.settings
+    private val placeStore = AquiloApp.places
+    private val repo = AquiloApp.repo
+
+    val settings: StateFlow<AppSettings> = settingsStore.flow
+
+    val places: StateFlow<List<Place>> = combine(settingsStore.flow, placeStore.current, placeStore.saved) { s, cur, saved ->
+        (if (s.useCurrentLocation && cur != null) listOf(cur) else emptyList()) + saved
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, currentList())
+
+    private fun currentList(): List<Place> {
+        val cur = placeStore.current.value
+        return (if (settingsStore.value.useCurrentLocation && cur != null) listOf(cur) else emptyList()) + placeStore.saved.value
+    }
+
+    private val _weather = MutableStateFlow<Map<String, WeatherBundle>>(emptyMap())
+    val weather = _weather.asStateFlow()
+
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing = _refreshing.asStateFlow()
+
+    private val _locating = MutableStateFlow(false)
+    val locating = _locating.asStateFlow()
+
+    private val _errors = MutableStateFlow<Map<String, String>>(emptyMap())
+    val errors = _errors.asStateFlow()
+
+    val query = MutableStateFlow("")
+    val search: StateFlow<SearchState> = query.debounce(300).transformLatest { q ->
+        if (q.trim().length < 2) { emit(SearchState.Idle); return@transformLatest }
+        emit(SearchState.Loading)
+        emit(runCatching { Api.search(q) }.fold(
+            { SearchState.Results(it) },
+            { SearchState.Error("Couldn't search. Check your connection.") },
+        ))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SearchState.Idle)
+
+    private val _ready = MutableStateFlow(false)
+    /** True once cached weather is loaded and its skies are painted, so the first frame is complete. */
+    val ready = _ready.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            places.collect { list ->
+                // Parsing cached JSON can take tens of ms per place: keep it off the main thread.
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    loadCaches(list)
+                    if (!_ready.value) warmUp(list)
+                }
+                _ready.value = true
+                list.filter { _weather.value[it.id] == null || repo.isStale(_weather.value[it.id]) }
+                    .forEach { p -> launch { refreshOne(p, false) } }
+            }
+        }
+    }
+
+    /** Paint the skies and prepare art for what the first screen will show. */
+    private fun warmUp(list: List<Place>) {
+        runCatching { SkyArt.warm() }
+        list.take(3).forEach { p ->
+            val b = _weather.value[p.id] ?: return@forEach
+            runCatching {
+                val a = b.skyArgs()
+                Landscape.render(io.github.lionblaze55.aquilo.data.Conditions.sky(b.current.code), a.sunAlt, a.sunPos)
+            }
+        }
+        if (settings.value.moonMode) runCatching { MoonRender.warm(); MoonRender.disc(0.25f, 256); MoonRender.disc(0.25f, 512) }
+    }
+
+    private fun loadCaches(list: List<Place>) {
+        val loaded = list.filter { _weather.value[it.id] == null }.mapNotNull { p -> repo.cached(p)?.let { p.id to it } }
+        if (loaded.isNotEmpty()) _weather.update { cur -> loaded.filter { cur[it.first] == null }.toMap() + cur }
+    }
+
+    private suspend fun refreshOne(p: Place, force: Boolean) {
+        repo.refresh(p, force).onSuccess { b ->
+            _weather.update { it + (p.id to b) }
+            _errors.update { it - p.id }
+        }.onFailure {
+            _errors.update { it + (p.id to "Couldn't update. Check your connection.") }
+        }
+    }
+
+    fun refreshAll(force: Boolean = true) {
+        if (_refreshing.value) return
+        viewModelScope.launch {
+            _refreshing.value = true
+            try {
+                if (settings.value.useCurrentLocation && LocationHelper.hasPermission(getApplication())) locate()
+                places.value.map { p -> async { refreshOne(p, force) } }.awaitAll()
+                afterRefresh()
+            } finally {
+                _refreshing.value = false
+            }
+        }
+    }
+
+    fun refresh(p: Place) = viewModelScope.launch {
+        _refreshing.value = true
+        try {
+            if (p.isCurrent && LocationHelper.hasPermission(getApplication())) locate()
+            // Read the store directly: the combined places flow may not have caught up yet.
+            val target = if (p.isCurrent) placeStore.current.value ?: p else p
+            refreshOne(target, true)
+            afterRefresh()
+        } finally {
+            _refreshing.value = false
+        }
+    }
+
+    /** Find the device location and store it as the "current" place. */
+    private suspend fun locate() {
+        _locating.value = true
+        try {
+            val ctx = getApplication<Application>()
+            val loc = LocationHelper.current(ctx) ?: return
+            val prev = placeStore.current.value
+            val moved = prev == null || kotlin.math.abs(prev.lat - loc.latitude) > 0.02 || kotlin.math.abs(prev.lon - loc.longitude) > 0.02
+            if (moved) placeStore.setCurrent(LocationHelper.reverse(ctx, loc.latitude, loc.longitude))
+        } finally {
+            _locating.value = false
+        }
+    }
+
+    fun onLocationPermission(granted: Boolean) {
+        settingsStore.update { it.copy(onboarded = true, useCurrentLocation = granted && it.useCurrentLocation) }
+        if (granted) viewModelScope.launch {
+            locate()
+            placeStore.current.value?.let { refreshOne(it, true); afterRefresh() }
+        }
+    }
+
+    fun addPlace(p: Place) {
+        placeStore.add(p)
+        viewModelScope.launch { refreshOne(p, true); afterRefresh() }
+    }
+
+    fun removePlaces(ids: Set<String>) {
+        if (Place.CURRENT_ID in ids) settingsStore.update { it.copy(useCurrentLocation = false) }
+        placeStore.remove(ids)
+        ids.forEach { repo.delete(it) }
+        _weather.value = _weather.value - ids
+        afterRefresh()
+    }
+
+    fun reorder(saved: List<Place>) = placeStore.reorder(saved.filterNot { it.isCurrent })
+
+    fun updateSettings(block: (AppSettings) -> AppSettings) {
+        val before = settingsStore.value
+        settingsStore.update(block)
+        val after = settingsStore.value
+        Scheduler.apply(getApplication())
+        if (before.model != after.model) refreshAll(true)
+        else afterRefresh()
+        if (!before.useCurrentLocation && after.useCurrentLocation) refreshAll(true)
+    }
+
+    private fun afterRefresh() {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            Notifier.updateAll(ctx)
+            WidgetUpdater.updateAll(ctx)
+            io.github.lionblaze55.aquilo.work.Gadgetbridge.send(ctx)
+        }
+    }
+}

@@ -1,0 +1,17 @@
+<resources>
+    <style name="Theme.Aquilo" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/splash_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <!-- Native settings: the device's own default theme (dark variant in values-night). -->
+    <style name="Base.Aquilo.Settings" parent="android:Theme.DeviceDefault.Light" />
+
+    <style name="Theme.Aquilo.Settings" parent="Base.Aquilo.Settings">
+        <!-- Bars match the settings page, with dark icons in light mode and light icons in dark mode. -->
+        <item name="android:statusBarColor">?android:attr/colorBackground</item>
+        <item name="android:navigationBarColor">?android:attr/colorBackground</item>
+        <item name="android:windowLightStatusBar">@bool/light_bars</item>
+    </style>
+</resources>

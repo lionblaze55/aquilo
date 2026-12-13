@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Aquilo.Settings" parent="Base.Aquilo.Settings">
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+        <!-- Bars match the settings page, with dark icons in light mode and light icons in dark mode. -->
+        <item name="android:statusBarColor">?android:attr/colorBackground</item>
+        <item name="android:navigationBarColor">?android:attr/colorBackground</item>
+        <item name="android:windowLightStatusBar">@bool/light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/light_bars</item>
+    </style>
+</resources>

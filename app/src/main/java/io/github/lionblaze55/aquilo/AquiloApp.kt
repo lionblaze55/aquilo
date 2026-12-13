@@ -1,0 +1,49 @@
+/*
+ * Application entry point. Holds the app-wide singletons (settings, places, repository) and
+ * reacts to settings changes: rescheduling background work and refreshing notifications, widgets
+ * and Gadgetbridge. Also warms up drawing assets off the main thread at launch.
+ */
+package io.github.lionblaze55.aquilo
+
+import android.app.Application
+import io.github.lionblaze55.aquilo.data.PlaceStore
+import io.github.lionblaze55.aquilo.data.SettingsStore
+import io.github.lionblaze55.aquilo.data.WeatherRepository
+import io.github.lionblaze55.aquilo.widget.WidgetUpdater
+import io.github.lionblaze55.aquilo.work.Notifier
+import io.github.lionblaze55.aquilo.work.Scheduler
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+
+class AquiloApp : Application() {
+    private val scope = MainScope()
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+        settings.ensurePersisted()
+        scope.launch(kotlinx.coroutines.Dispatchers.Default) { runCatching { io.github.lionblaze55.aquilo.ui.SkyArt.warm(); io.github.lionblaze55.aquilo.ui.MoonRender.warm() } }
+        Notifier.createChannels(this)
+        Scheduler.apply(this)
+        // Settings can change from the native settings screen, the app, or a restored backup.
+        settings.onChange { old, new ->
+            if (old.refreshHours != new.refreshHours || old.dailyNotification != new.dailyNotification ||
+                old.dailyNotificationHour != new.dailyNotificationHour
+            ) Scheduler.apply(this)
+            if (old.model != new.model) Scheduler.refreshNow(this)
+            scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+                Notifier.updateAll(this@AquiloApp)
+                WidgetUpdater.updateAll(this@AquiloApp)
+                io.github.lionblaze55.aquilo.work.Gadgetbridge.send(this@AquiloApp)
+            }
+        }
+    }
+
+    companion object {
+        lateinit var instance: AquiloApp
+            private set
+        val settings by lazy { SettingsStore(instance) }
+        val places by lazy { PlaceStore(instance) }
+        val repo by lazy { WeatherRepository(instance, settings) }
+    }
+}

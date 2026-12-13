@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Aquilo</string>
+    <string name="widget_compact">Weather</string>
+    <string name="widget_strip">Weather (slim)</string>
+    <string name="widget_wide">Hourly forecast</string>
+    <string name="widget_daily">Daily forecast</string>
+    <string name="widget_forecast">Forecast</string>
+    <string name="widget_summary">Weather summary</string>
+    <string name="widget_desc">Current conditions from Aquilo</string>
+</resources>

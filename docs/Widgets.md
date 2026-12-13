@@ -1,0 +1,42 @@
+# Widgets
+
+Built with Jetpack Glance in `widget/Widgets.kt`.
+
+| Widget | Size | Class |
+|---|---|---|
+| Weather | 2×2 | `CompactWidget`: icon and temperature on top, place and high/low below |
+| Weather summary | 2×2 | `SummaryWidget`: place, big temperature, condition and H/L at the bottom |
+| Weather (slim) | 4×1 | `StripWidget` |
+| Hourly forecast | 4×2 | `WideWidget` |
+| Daily forecast | 4×2 | `DailyWidget` |
+| Forecast | 4×4 | `ForecastWidget` |
+
+Each widget can be set to a location, a background (weather colours, white, black, transparent)
+and a transparency, in `WidgetConfigActivity`.
+
+## Adding a widget
+
+1. A class extending `BaseWidget` with a `Body(d: WidgetData)`.
+2. A receiver line at the bottom of `Widgets.kt`.
+3. `res/xml/widget_<name>.xml` (copy an existing one, then set sizes and preview).
+4. `res/layout/widget_preview_<name>.xml` for the widget picker.
+5. A `<string>` for its name and a `<receiver>` in `AndroidManifest.xml`.
+6. Add it to the list in `WidgetUpdater.updateAll`, and to `WidgetRenderTest` (both the render and the preview test).
+
+## Release builds
+
+Glance stores layouts with protobuf-lite, which reads fields by name. **Keep the Glance rules in
+`app/proguard-rules.pro`**, or R8 strips those fields and every widget shows "Can't load
+widget" (fixed in 1.1.0). Debug builds and the tests don't shrink code, so they won't catch this.
+
+## Gotchas (each one broke the widgets once)
+
+- **Picker previews** (`res/layout/widget_preview_*.xml`) are shown through RemoteViews, which
+  only allows certain views: `LinearLayout`, `FrameLayout`, `RelativeLayout`, `TextView`,
+  `ImageView` and a few more. **A plain `<View>` makes the picker show "Can't load widget".** Use
+  an empty `FrameLayout` as a spacer. `WidgetRenderTest.pickerPreviewsInflate` checks this (fixed in 1.1.2).
+- **Settings or weather not updating.** Glance only redraws when Glance state it reads changes.
+  `WidgetUpdater` bumps a revision number (`RevisionKey`) in each widget's state, and
+  `BaseWidget` reads it. Always update widgets through `WidgetUpdater.updateAll` (fixed in 1.1.2).
+- **R8:** see "Release builds" above. DataStore (where Glance keeps that state) needs the same
+  kind of keep rule.

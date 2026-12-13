@@ -1,0 +1,460 @@
+/*
+ * Home-screen widgets (Glance): Weather 2×2, Weather summary 2×2, slim 4×1, hourly 4×2, daily 4×2
+ * and forecast 4×4. To add one: a class extending BaseWidget, a receiver at the bottom of this file,
+ * an xml in res/xml, a preview layout, a string and a <receiver> in the manifest.
+ * Release builds need the Glance keep rules in proguard-rules.pro, or widgets fail to load.
+ */
+package io.github.lionblaze55.aquilo.widget
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import android.os.Build
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalSize
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionStartActivity
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
+import androidx.glance.background
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.ColumnScope
+import androidx.glance.layout.ContentScale
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
+import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import io.github.lionblaze55.aquilo.AquiloApp
+import io.github.lionblaze55.aquilo.MainActivity
+import io.github.lionblaze55.aquilo.data.Conditions
+import io.github.lionblaze55.aquilo.data.Fmt
+import io.github.lionblaze55.aquilo.data.IconKind
+import io.github.lionblaze55.aquilo.data.Summary
+import io.github.lionblaze55.aquilo.data.WeatherBundle
+import io.github.lionblaze55.aquilo.ui.WeatherIconPainter
+import io.github.lionblaze55.aquilo.ui.dayLabel
+import io.github.lionblaze55.aquilo.ui.palette
+import io.github.lionblaze55.aquilo.ui.skyGradient
+import io.github.lionblaze55.aquilo.work.Scheduler
+import io.github.lionblaze55.aquilo.work.allPlaces
+import io.github.lionblaze55.aquilo.work.primaryPlace
+import java.time.format.TextStyle as JTextStyle
+import java.util.Locale
+
+/**
+ * Redraws every placed widget with fresh settings and weather.
+ *
+ * Glance keeps a widget's content alive between updates and only redraws it when Glance state it
+ * reads has changed. Our settings and weather live outside Glance, so each update bumps a revision
+ * number in the widget's Glance state (read in BaseWidget.provideGlance); without that, saved
+ * widget settings and new forecasts don't show until the launcher restarts.
+ */
+object WidgetUpdater {
+    suspend fun updateAll(ctx: Context) {
+        listOf(CompactWidget(), SummaryWidget(), StripWidget(), WideWidget(), DailyWidget(), ForecastWidget()).forEach { w ->
+            runCatching { refresh(ctx, w) }
+        }
+    }
+
+    private suspend fun refresh(ctx: Context, widget: GlanceAppWidget) {
+        GlanceAppWidgetManager(ctx).getGlanceIds(widget.javaClass).forEach { id ->
+            androidx.glance.appwidget.state.updateAppWidgetState(ctx, id) { it[RevisionKey] = System.currentTimeMillis() }
+            widget.update(ctx, id)
+        }
+    }
+}
+
+/** Bumped on every update so Glance knows the widget needs redrawing (see WidgetUpdater). */
+internal val RevisionKey = androidx.datastore.preferences.core.longPreferencesKey("aquilo_revision")
+
+class RefreshCallback : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        Scheduler.refreshNow(context)
+    }
+}
+
+// ----------------------------------------------------------------------------- per-widget settings
+
+enum class WidgetBg(val label: String) { WEATHER("Weather colours"), LIGHT("White"), DARK("Black"), NONE("Transparent") }
+
+data class WidgetConfig(val placeId: String?, val bg: WidgetBg, val opacity: Int)
+
+object WidgetPrefs {
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("widgets", Context.MODE_PRIVATE)
+
+    fun get(ctx: Context, id: Int): WidgetConfig {
+        val p = prefs(ctx)
+        return WidgetConfig(
+            placeId = p.getString("loc_$id", null),
+            bg = WidgetBg.values().firstOrNull { it.name == p.getString("bg_$id", null) } ?: WidgetBg.WEATHER,
+            opacity = p.getInt("alpha_$id", 100),
+        )
+    }
+
+    fun set(ctx: Context, id: Int, c: WidgetConfig) {
+        prefs(ctx).edit().putString("loc_$id", c.placeId).putString("bg_$id", c.bg.name).putInt("alpha_$id", c.opacity).apply()
+    }
+}
+
+// ----------------------------------------------------------------------------- shared rendering
+
+internal val WhiteText = ColorProvider(Color.White)
+internal val DarkText = ColorProvider(Color(0xFF111111))
+
+internal class WidgetData(
+    val b: WeatherBundle,
+    val f: Fmt,
+    val is24h: Boolean,
+    val bg: Bitmap?,
+    val text: ColorProvider,
+    val dim: ColorProvider,
+    val accent: ColorProvider,
+)
+
+/** Rounded background drawn at the widget's real aspect ratio so corners never stretch. */
+internal fun backgroundBitmap(b: WeatherBundle, cfg: WidgetConfig, size: DpSize): Bitmap? {
+    if (cfg.bg == WidgetBg.NONE) return null
+    val scale = 1.5f
+    val w = (size.width.value * scale).toInt().coerceIn(60, 900)
+    val h = (size.height.value * scale).toInt().coerceIn(40, 900)
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    p.alpha = (cfg.opacity.coerceIn(0, 100) * 255 / 100)
+    when (cfg.bg) {
+        WidgetBg.WEATHER -> {
+            val cols = b.palette().gradient.map { it.toArgb() }.toIntArray()
+            p.shader = LinearGradient(0f, 0f, w * 0.35f, h.toFloat(), cols, null, Shader.TileMode.CLAMP)
+        }
+        WidgetBg.LIGHT -> p.color = 0xFFFCFCFC.toInt().also { p.alpha = cfg.opacity * 255 / 100 }
+        WidgetBg.DARK -> p.color = 0xFF1C1C1E.toInt().also { p.alpha = cfg.opacity * 255 / 100 }
+        WidgetBg.NONE -> {}
+    }
+    val r = 24f * scale
+    Canvas(bmp).drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), r, r, p)
+    return bmp
+}
+
+private fun load(ctx: Context, appWidgetId: Int, size: DpSize): WidgetData? {
+    val cfg = WidgetPrefs.get(ctx, appWidgetId)
+    val place = cfg.placeId?.let { id -> allPlaces().firstOrNull { it.id == id } } ?: primaryPlace() ?: return null
+    val b = AquiloApp.repo.cached(place) ?: return null
+    val light = cfg.bg == WidgetBg.LIGHT && cfg.opacity >= 40
+    return WidgetData(
+        b = b,
+        f = Fmt(AquiloApp.settings.value),
+        is24h = android.text.format.DateFormat.is24HourFormat(ctx),
+        bg = backgroundBitmap(b, cfg, size),
+        text = if (light) DarkText else WhiteText,
+        dim = ColorProvider(if (light) Color(0xFF6B6B6B) else Color.White.copy(alpha = 0.78f)),
+        accent = ColorProvider(if (light) Color(0xFF1E6FE0) else Color(0xFF9FD3FF)),
+    )
+}
+
+private fun icon(kind: IconKind, px: Int = 144) = ImageProvider(WeatherIconPainter.bitmap(kind, px))
+
+private fun WidgetData.st(size: Int, weight: FontWeight = FontWeight.Normal, dim: Boolean = false, align: TextAlign = TextAlign.Start) =
+    TextStyle(color = if (dim) this.dim else text, fontSize = size.sp, fontWeight = weight, textAlign = align)
+
+private val pinCache = HashMap<Int, Bitmap>()
+
+/** Small location pin, drawn so it matches the text colour. */
+private fun pin(color: Int): Bitmap = synchronized(pinCache) {
+    pinCache.getOrPut(color) {
+        val s = 48
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+        val path = android.graphics.Path().apply {
+            addCircle(24f, 18f, 13f, android.graphics.Path.Direction.CW)
+            moveTo(13.5f, 25f); lineTo(24f, 44f); lineTo(34.5f, 25f); close()
+        }
+        c.drawPath(path, p)
+        p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+        c.drawCircle(24f, 18f, 5f, p)
+        bmp
+    }
+}
+
+/** Location name, with a pin for the current location. */
+@Composable
+private fun PlaceLabel(d: WidgetData, size: Int) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (d.b.place.isCurrent) {
+            Image(ImageProvider(pin(if (d.text == WhiteText) android.graphics.Color.WHITE else 0xFF111111.toInt())), "Current location",
+                GlanceModifier.size((size * 0.95).dp).padding(end = 3.dp))
+        }
+        Text(d.b.place.name, style = d.st(size, FontWeight.Medium), maxLines = 1)
+    }
+}
+
+abstract class BaseWidget : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Exact
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val appWidgetId = runCatching { GlanceAppWidgetManager(context).getAppWidgetId(id) }.getOrDefault(0)
+        provideContent {
+            // Reading the revision ties this content to it: when WidgetUpdater bumps it, the
+            // widget is recomposed and load() re-reads settings and weather.
+            @Suppress("UNUSED_VARIABLE") val revision = androidx.glance.currentState(RevisionKey)
+            val size = LocalSize.current
+            Frame(load(context, appWidgetId, size))
+        }
+    }
+
+    @Composable
+    private fun Frame(d: WidgetData?) {
+        val open = actionStartActivity<MainActivity>()
+        val round = if (Build.VERSION.SDK_INT >= 31) GlanceModifier.cornerRadius(android.R.dimen.system_app_widget_background_radius) else GlanceModifier
+        if (d == null) {
+            Box(
+                GlanceModifier.fillMaxSize().then(round).background(ColorProvider(Color(0xFF2A62B5))).clickable(open).padding(16.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("Open Aquilo to add a location", style = TextStyle(color = ColorProvider(Color.White), fontSize = 14.sp, textAlign = TextAlign.Center)) }
+            return
+        }
+        val base = GlanceModifier.fillMaxSize().then(round).clickable(open)
+        Box(if (d.bg != null) base.background(ImageProvider(d.bg), ContentScale.FillBounds) else base) { Body(d) }
+    }
+
+    @Composable
+    internal abstract fun Body(d: WidgetData)
+}
+
+@Composable
+private fun UpdatedTime(d: WidgetData) {
+    Text("↻ ${Summary.timeLabel(d.b, d.b.fetchedAt / 1000, d.is24h)}", style = d.st(11, dim = true, align = TextAlign.End),
+        modifier = GlanceModifier.clickable(actionRunCallback<RefreshCallback>()))
+}
+
+/** Location + condition on the left, big temperature + icon on the right (forecast widget header). */
+@Composable
+private fun Header(d: WidgetData, big: Int) {
+    val b = d.b
+    val c = b.current
+    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(GlanceModifier.defaultWeight()) {
+            PlaceLabel(d, 15)
+            Text(Conditions.describe(c.code, !b.isNightNow), style = d.st(13, dim = true), maxLines = 1)
+            b.todayDaily?.let { Text("${d.f.temp(it.tMax)} / ${d.f.temp(it.tMin)}", style = d.st(13, dim = true)) }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(icon(Conditions.icon(c.code, !b.isNightNow)), null, GlanceModifier.size((big * 1.15).dp))
+                Text(d.f.temp(c.temp), style = d.st(big), modifier = GlanceModifier.padding(start = 2.dp))
+            }
+            UpdatedTime(d)
+        }
+    }
+}
+
+@Composable
+private fun HourlyRow(d: WidgetData, count: Int) {
+    val b = d.b
+    val hours = b.hourly.drop(b.nowHourIndex + 1).take(count)
+    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        hours.forEach { h ->
+            Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(Summary.hourLabel(b, h.time, d.is24h), style = d.st(11, dim = true, align = TextAlign.Center), maxLines = 1)
+                Image(icon(Conditions.icon(h.code, h.isDay), 96), null, GlanceModifier.size(28.dp).padding(vertical = 2.dp))
+                Text(d.f.temp(h.temp), style = d.st(14, FontWeight.Medium, align = TextAlign.Center))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DailyColumns(d: WidgetData, count: Int) {
+    val b = d.b
+    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        b.forecastDays.take(count).forEach { day ->
+            Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                val label = if (day.date == b.today) "Today" else day.date.dayOfWeek.getDisplayName(JTextStyle.SHORT, Locale.getDefault())
+                Text(label, style = d.st(12, dim = true, align = TextAlign.Center), maxLines = 1)
+                Image(icon(Conditions.icon(day.code, true), 96), null, GlanceModifier.size(28.dp).padding(vertical = 2.dp))
+                Text(d.f.temp(day.tMax), style = d.st(14, FontWeight.Medium, align = TextAlign.Center))
+                Text(d.f.temp(day.tMin), style = d.st(12, dim = true, align = TextAlign.Center))
+            }
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------- the widgets
+
+/** 2×2: icon and temperature on top, location and high/low below. */
+class CompactWidget : BaseWidget() {
+    @Composable
+    override fun Body(d: WidgetData) {
+        val b = d.b
+        val c = b.current
+        val small = LocalSize.current.height < 120.dp
+        Column(GlanceModifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Image(icon(Conditions.icon(c.code, !b.isNightNow)), null, GlanceModifier.size(if (small) 34.dp else 44.dp))
+                Spacer(GlanceModifier.defaultWeight())
+                Text(d.f.temp(c.temp), style = d.st(if (small) 28 else 36))
+            }
+            Spacer(GlanceModifier.defaultWeight())
+            PlaceLabel(d, 14)
+            if (!small) Text(Conditions.describe(c.code, !b.isNightNow), style = d.st(12, dim = true), maxLines = 1)
+            b.todayDaily?.let { Text("${d.f.temp(it.tMax)} / ${d.f.temp(it.tMin)}", style = d.st(12, dim = true)) }
+        }
+    }
+}
+
+/** Small filled arrow for the current location, matching the text colour. */
+private val arrowCache = HashMap<Int, Bitmap>()
+private fun arrow(color: Int): Bitmap = synchronized(arrowCache) {
+    arrowCache.getOrPut(color) {
+        val s = 40
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+        val path = android.graphics.Path().apply { moveTo(36f, 4f); lineTo(4f, 18f); lineTo(19f, 21f); lineTo(22f, 36f); close() }
+        Canvas(bmp).drawPath(path, p)
+        bmp
+    }
+}
+
+/**
+ * 2×2 summary: place, a large temperature, then the condition and today's high and low tucked
+ * into the bottom corner, over the live sky colours.
+ */
+class SummaryWidget : BaseWidget() {
+    @Composable
+    override fun Body(d: WidgetData) {
+        val b = d.b
+        val c = b.current
+        val small = LocalSize.current.height < 130.dp
+        Column(GlanceModifier.fillMaxSize().padding(start = 15.dp, end = 12.dp, top = 13.dp, bottom = 13.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(b.place.name, style = d.st(15, FontWeight.Bold), maxLines = 1)
+                if (b.place.isCurrent) Image(ImageProvider(arrow(if (d.text == WhiteText) android.graphics.Color.WHITE else 0xFF111111.toInt())),
+                    "Current location", GlanceModifier.size(11.dp).padding(start = 3.dp))
+            }
+            Text(d.f.temp(c.temp), style = d.st(if (small) 34 else 44))
+            Spacer(GlanceModifier.defaultWeight())
+            if (!small) Image(icon(Conditions.icon(c.code, !b.isNightNow), 96), null, GlanceModifier.size(20.dp).padding(bottom = 2.dp))
+            Text(Conditions.describe(c.code, !b.isNightNow), style = d.st(13, FontWeight.Medium), maxLines = 1)
+            b.todayDaily?.let { Text("H:${d.f.temp(it.tMax)} L:${d.f.temp(it.tMin)}", style = d.st(13, FontWeight.Medium), maxLines = 1) }
+        }
+    }
+}
+
+/** 4×1: a single slim line. */
+class StripWidget : BaseWidget() {
+    @Composable
+    override fun Body(d: WidgetData) {
+        val b = d.b
+        val c = b.current
+        Row(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(icon(Conditions.icon(c.code, !b.isNightNow)), null, GlanceModifier.size(40.dp))
+            Text(d.f.temp(c.temp), style = d.st(30), modifier = GlanceModifier.padding(start = 6.dp, end = 12.dp))
+            Column(GlanceModifier.defaultWeight()) {
+                PlaceLabel(d, 14)
+                Text(Conditions.describe(c.code, !b.isNightNow) + (b.todayDaily?.let { "  ${d.f.temp(it.tMax)} / ${d.f.temp(it.tMin)}" } ?: ""),
+                    style = d.st(12, dim = true), maxLines = 1)
+            }
+            if (LocalSize.current.width > 260.dp) UpdatedTime(d)
+        }
+    }
+}
+
+/** 4×2: header plus the next hours. */
+class WideWidget : BaseWidget() {
+    @Composable
+    override fun Body(d: WidgetData) {
+        val size = LocalSize.current
+        Column(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Header(d, if (size.height < 140.dp) 30 else 38)
+            if (size.height >= 140.dp) {
+                Spacer(GlanceModifier.defaultWeight())
+                HourlyRow(d, if (size.width < 280.dp) 5 else 6)
+            }
+        }
+    }
+}
+
+/** 4×2: header plus the next days side by side. */
+class DailyWidget : BaseWidget() {
+    @Composable
+    override fun Body(d: WidgetData) {
+        val size = LocalSize.current
+        Column(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Header(d, if (size.height < 140.dp) 30 else 36)
+            if (size.height >= 140.dp) {
+                Spacer(GlanceModifier.defaultWeight())
+                DailyColumns(d, if (size.width < 280.dp) 5 else 6)
+            }
+        }
+    }
+}
+
+/** 4×4: header, hourly row and a daily list. */
+class ForecastWidget : BaseWidget() {
+    @Composable
+    override fun Body(d: WidgetData) {
+        val b = d.b
+        val size = LocalSize.current
+        val dayRows = ((size.height.value - 178) / 32).toInt().coerceIn(0, 7)
+        Column(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Header(d, 40)
+            Spacer(GlanceModifier.height(10.dp))
+            HourlyRow(d, if (size.width < 280.dp) 5 else 6)
+            if (dayRows > 0) {
+                Spacer(GlanceModifier.height(8.dp))
+                b.forecastDays.take(dayRows).forEach { day -> DayRow(d, day) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.DayRow(d: WidgetData, day: io.github.lionblaze55.aquilo.data.DailyPoint) {
+    Row(GlanceModifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(dayLabel(d.b, day.date), style = d.st(14), modifier = GlanceModifier.defaultWeight(), maxLines = 1)
+        Text(if (day.precipProbMax >= 10) "${day.precipProbMax}%" else "", style = TextStyle(color = d.accent, fontSize = 12.sp, textAlign = TextAlign.End),
+            modifier = GlanceModifier.width(40.dp))
+        Image(icon(Conditions.icon(day.code, true), 96), null, GlanceModifier.size(26.dp).padding(horizontal = 2.dp))
+        Image(icon(Conditions.icon(day.nightCode, false), 96), null, GlanceModifier.size(26.dp).padding(horizontal = 2.dp))
+        Text(d.f.temp(day.tMax), style = d.st(14, FontWeight.Medium, align = TextAlign.End), modifier = GlanceModifier.width(40.dp))
+        Text(d.f.temp(day.tMin), style = d.st(14, dim = true, align = TextAlign.End), modifier = GlanceModifier.width(40.dp))
+    }
+}
+
+class CompactWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = CompactWidget() }
+class StripWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = StripWidget() }
+class WideWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = WideWidget() }
+class DailyWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = DailyWidget() }
+class ForecastWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = ForecastWidget() }
+class SummaryWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = SummaryWidget() }

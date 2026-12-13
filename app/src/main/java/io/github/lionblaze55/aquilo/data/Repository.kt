@@ -1,0 +1,93 @@
+/*
+ * Fetches weather for a place and keeps a JSON copy on disk, so the app opens instantly with the
+ * last forecast. One fetch per place at a time (a Mutex per place).
+ */
+package io.github.lionblaze55.aquilo.data
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Fetches and caches weather for places. Raw responses are kept on disk so the app,
+ * widgets and notifications can all render instantly from the last good data.
+ */
+class WeatherRepository(private val context: Context, private val settings: SettingsStore) {
+
+    private val mem = ConcurrentHashMap<String, WeatherBundle>()
+    private val locks = ConcurrentHashMap<String, kotlinx.coroutines.sync.Mutex>()
+    private val dir = File(context.filesDir, "weather").apply { mkdirs() }
+
+    private fun file(id: String) = File(dir, "${id.replace(Regex("[^A-Za-z0-9_\\-]"), "_")}.json")
+
+    fun cached(place: Place): WeatherBundle? {
+        mem[place.id]?.let { if (samePlace(it.place, place)) return it.copy(place = place) }
+        val f = file(place.id)
+        if (!f.exists()) return null
+        return runCatching {
+            val o = JSONObject(f.readText())
+            val fc = o.getJSONObject("forecast")
+            if (!samePlace(place, place.copy(lat = o.optDouble("lat", place.lat), lon = o.optDouble("lon", place.lon)))) return null
+            Api.parseBundle(place, o.getLong("fetchedAt"), fc, o.optJSONObject("air"), o.optJSONObject("alerts"))
+                .also { mem[place.id] = it }
+        }.getOrNull()
+    }
+
+    private fun samePlace(a: Place, b: Place) = kotlin.math.abs(a.lat - b.lat) < 0.05 && kotlin.math.abs(a.lon - b.lon) < 0.05
+
+    fun isStale(b: WeatherBundle?, maxAgeMin: Int = 15): Boolean =
+        b == null || System.currentTimeMillis() - b.fetchedAt > maxAgeMin * 60_000L || b.model != settings.value.model
+
+    /** Concurrent refreshes of the same place share one network round-trip. */
+    suspend fun refresh(place: Place, force: Boolean = false): Result<WeatherBundle> = withContext(Dispatchers.IO) {
+        val startedAt = System.currentTimeMillis()
+        locks.getOrPut(place.id) { kotlinx.coroutines.sync.Mutex() }.withLockCompat {
+            val existing = cached(place)
+            // Someone else finished a fetch while we waited for the lock: reuse it.
+            if (existing != null && existing.fetchedAt >= startedAt - 2000 && !isStale(existing)) return@withLockCompat Result.success(existing)
+            if (!force && !isStale(existing)) return@withLockCompat Result.success(existing!!)
+            fetch(place)
+        }
+    }
+
+    private suspend inline fun <T> kotlinx.coroutines.sync.Mutex.withLockCompat(block: () -> T): T {
+        lock(); try { return block() } finally { unlock() }
+    }
+
+    private suspend fun fetch(place: Place): Result<WeatherBundle> =
+        runCatching {
+            val model = settings.value.model
+            coroutineScope {
+                val fc = async { JSONObject(Api.get(Api.forecastUrl(place.lat, place.lon, model))) }
+                val air = async { runCatching { JSONObject(Api.get(Api.airUrl(place.lat, place.lon))) }.getOrNull() }
+                val alerts = async {
+                    if (Api.supportsNwsAlerts(place)) runCatching {
+                        JSONObject(Api.get(Api.alertsUrl(place.lat, place.lon), "application/geo+json"))
+                    }.getOrNull() else null
+                }
+                val forecast = fc.await().put("_model", model)
+                val airJ = air.await()
+                // Keep previous alerts response if this one failed, so banners don't flicker away.
+                val alertsJ = alerts.await()
+                val now = System.currentTimeMillis()
+                val bundle = Api.parseBundle(place, now, forecast, airJ, alertsJ)
+                val out = JSONObject().put("fetchedAt", now).put("lat", place.lat).put("lon", place.lon)
+                    .put("forecast", forecast)
+                if (airJ != null) out.put("air", airJ)
+                if (alertsJ != null) out.put("alerts", alertsJ)
+                file(place.id).writeText(out.toString())
+                mem[place.id] = bundle
+                bundle
+            }
+        }
+
+    fun delete(id: String) {
+        mem.remove(id)
+        file(id).delete()
+    }
+}

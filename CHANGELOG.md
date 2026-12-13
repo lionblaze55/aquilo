@@ -1,0 +1,118 @@
+# Changelog
+
+## 1.2.7
+- Snow looks more like real falling snow: mostly small soft flakes at different depths, with
+  small snow crystals turning as they fall close up, instead of a few big crystals. Heavier
+  snowfall shows a lot more of them.
+- First release built and published automatically from GitHub.
+
+## 1.2.6
+- How hard it's raining or snowing now sets how much falls on screen: a few drops in light
+  drizzle, a dense downpour in heavy rain, and the same for snow. It uses the 15-minute nowcast
+  when there is one, otherwise the hourly forecast. The day view uses that day's typical rate.
+
+## 1.2.5
+- Back to the textured, pseudo-realistic cloud field on cloudy, rainy and snowy skies.
+- The separate drifting cloud lumps are gone. Clouds now drift as continuous layers (a far one and
+  a near one, scrolling at different speeds with the wind) textured and lit like the cloud field,
+  so the sky moves as one seamless whole, the way other weather apps do it.
+- The sun on cloudy skies shines through the gaps and thin cloud and lights the clouds near it.
+
+## 1.2.4
+- Moon mode with Moon lover now has the **Hide details** button too, at the top right above the
+  moon. It shares its setting with the moon view.
+- Cloudy, rainy and snowy skies: the cloud deck is now built from the same soft clouds that drift
+  across the sky, instead of a textured noise layer, so the sky is one art style. It's also
+  cheaper to paint.
+- Cloudy and foggy skies: the sun is painted under the clouds instead of pasted on top of them.
+  It peeks through the gaps and disappears behind the clouds. Clear and partly cloudy skies keep
+  the animated sun.
+
+## 1.2.3
+- The moon now looks right in daylight: the unlit part disappears into the blue sky, there's no
+  dark backing or earthshine, and the lit part is pale and slightly see-through with its inner
+  edge fading into the sky, like the daytime moon outside. It blends smoothly through twilight
+  using the sun's real position. Applies in Moon mode and the Moon card; the moon view keeps its
+  night sky.
+- Moon mode has its own clear sky behind the moon and the moon lore: the real time of day (blue
+  by day, stars at night) but with no sun and no clouds, so nothing shows behind or through the
+  moon. It cross-fades to the real weather sky as you scroll down to the weather, and the lore
+  cards are frosted against it.
+
+## 1.2.2
+- Moon view: the tap-to-enlarge full-screen moon is gone. Instead, with Moon lover on, a small
+  **Hide details** button (top right) collapses just the lore tabs; the moon, stats and timeline
+  stay, and the moon grows into the space. Remembered between visits. The button has a tiny moon
+  in tonight's phase that turns when tapped, a rolling Show/Hide label, a flipping chevron, and a
+  soft glow while the details are hidden.
+- Moon mode: the Moon card is back on the weather page. Tapping it glides you up to the moon at
+  the top.
+- The moon is drawn from three fixed texture sizes and scaled, so it can grow or shrink smoothly
+  without re-rendering on every frame.
+
+## 1.2.1
+- Tap the **Moon card** on the weather page (with Moon mode off) to open a moon view: a starry
+  sky, the moon with its stats and timeline, all on one screen with no scrolling.
+- **Moon lover** is now its own switch. In the moon view, its lore shows as tabs (This moon ·
+  Energy · Sign · Wheel); in Moon mode it's stacked under the moon as before.
+- In the moon view, **tap the moon** to enlarge it: it glides to the centre while everything else
+  fades away. Tap anywhere to bring the details back.
+
+## 1.2.0
+- **Moon lover** setting (with Moon mode): this moon's traditional name with Blue moon,
+  Supermoon and Micromoon badges, its crystal, herb and colour; what the phase is good for and a
+  ritual to try; the moon's sign; and the next Wheel of the Year festival with ideas. Folk
+  tradition only, no gods. Follows the night picked on the timeline. Southern hemisphere gets its
+  own seasons.
+- Moon phase times (timeline marks, "full on…") are now exact to the minute instead of a 3-hour step.
+
+## 1.1.3
+- Radar loads cleanly: frames load newest first, a few at a time. The newest frame shows straight
+  away, with a "Loading frames" count, and the animation starts once frames are in.
+- Satellite and infrared no longer miss chunks: they use NASA's latest available ready-made tiles,
+  the satellite base is the gap-free Blue Marble, and missing tiles are retried.
+- Radar opens slightly zoomed out, so it loads faster.
+
+## 1.1.2
+- Scroll hitches: the main page now builds every card up front instead of as each one scrolls
+  into view.
+- Widget picker previews fixed ("Can't load widget"): the preview layouts used a view type that
+  home-screen widgets don't allow. Guarded by a test now.
+- Widget settings (and new forecasts) now apply straight away: widgets track a revision number
+  in Glance state so Glance knows to redraw them.
+
+## 1.1.1
+- Another performance pass: removed the full-screen grain pass (dither is now added once when the
+  sky is painted), and the night-sky moon lookup no longer allocates every frame.
+- Hand-editable settings gathered and marked `HAND-TUNING` (sky scene table, sky colours, cloud
+  cover, radar settings). Every source file has a header comment.
+- New `docs/` wiki: architecture, rendering, performance log, customizing, data sources, widgets,
+  building and testing.
+
+## 1.1.0
+- Widgets fixed in release builds (R8 was stripping Glance's layout fields: "Can't load widget").
+- New 2×2 **Weather summary** widget.
+- Smoother on 120 Hz phones: no 60 fps sky cap; the status-bar fade no longer uses an off-screen pass.
+
+## 1.0.9
+- Moon timeline slider: tonight to a month ahead, each night's moon, main phases with dates.
+- Clean start-up: the first frame waits for cached weather and skies. No pop-in; skies cross-fade.
+
+## 1.0.8
+- Moon-mode scrolling lands in one motion; the timeline no longer catches vertical swipes.
+- Big drawing optimisations (hourly chart, icons, sun, moon).
+
+## 1.0.7
+- Real six-armed snowflakes. Radar map loading fixes. Moon page frame on scroll fixed.
+
+## 1.0.6
+- Radar base map switched to NASA Black Marble (CARTO now needs a key). Map capped at zoom 7.99 for
+  RainViewer's free tier.
+- Settings status bar matches the page. Moon fades cleanly on scroll.
+
+## 1.0.5
+- Full-screen painted sky (no ground). Softer, painted-style moon.
+
+## 1.0.4
+- Redesign after current stock weather apps: left-aligned header, frosted cards, bottom bar,
+  location pill. Moon rendered from a real lunar map (CC BY 4.0).

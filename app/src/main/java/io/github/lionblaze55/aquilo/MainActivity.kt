@@ -1,0 +1,262 @@
+/*
+ * The single activity for the main app. Hosts the Compose UI (AppRoot) and its screen
+ * transitions, handles links from widgets and notifications, and holds the first frame until
+ * cached weather and skies are ready (see onCreate) so the app never assembles itself on screen.
+ */
+package io.github.lionblaze55.aquilo
+
+import android.Manifest
+import android.content.Intent
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import io.github.lionblaze55.aquilo.data.LocationHelper
+import io.github.lionblaze55.aquilo.ui.AlertsScreen
+import io.github.lionblaze55.aquilo.ui.AquiloTheme
+import io.github.lionblaze55.aquilo.ui.DayDetailScreen
+import io.github.lionblaze55.aquilo.ui.HomeActions
+import io.github.lionblaze55.aquilo.ui.HomeScreen
+import io.github.lionblaze55.aquilo.ui.LocationsScreen
+import io.github.lionblaze55.aquilo.ui.MainViewModel
+import io.github.lionblaze55.aquilo.ui.RadarScreen
+import io.github.lionblaze55.aquilo.ui.SearchScreen
+import io.github.lionblaze55.aquilo.ui.WelcomeScreen
+import io.github.lionblaze55.aquilo.data.Backup
+import android.widget.Toast
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+
+sealed interface Screen {
+    data object Home : Screen
+    data object Locations : Screen
+    data object Search : Screen
+    data object Welcome : Screen
+    data class Day(val placeId: String, val index: Int) : Screen
+    data class Radar(val placeId: String) : Screen
+    data class Alerts(val placeId: String) : Screen
+    data class Moon(val placeId: String) : Screen
+}
+
+class MainActivity : ComponentActivity() {
+    private val vm: MainViewModel by viewModels()
+    private val openPlace = MutableStateFlow<String?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        super.onCreate(savedInstanceState)
+        handleIntent(intent)
+        setContent { AquiloTheme { AppRoot(vm, openPlace) { lightContent -> setBars(lightContent) } } }
+        // Hold the first frame until cached weather and its skies are ready (at most ~0.8 s), so the
+        // app appears complete instead of assembling itself on screen.
+        val content = findViewById<android.view.View>(android.R.id.content)
+        val start = android.os.SystemClock.uptimeMillis()
+        content.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                val go = vm.ready.value || android.os.SystemClock.uptimeMillis() - start > 800
+                if (go) content.viewTreeObserver.removeOnPreDrawListener(this)
+                else content.postDelayed({ content.invalidate() }, 16)
+                return go
+            }
+        })
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(i: Intent?) {
+        i?.getStringExtra(EXTRA_PLACE)?.let { openPlace.value = it }
+    }
+
+    private fun setBars(onWeather: Boolean) {
+        if (onWeather) enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        else enableEdgeToEdge(
+            SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+            SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
+    }
+
+    companion object {
+        const val EXTRA_PLACE = "place_id"
+    }
+}
+
+@Composable
+private fun AppRoot(vm: MainViewModel, openPlace: MutableStateFlow<String?>, setBars: (Boolean) -> Unit) {
+    val ctx = LocalContext.current
+    val stack = remember { mutableStateListOf<Screen>(if (AquiloApp.settings.value.onboarded) Screen.Home else Screen.Welcome) }
+    var forward by remember { mutableStateOf(true) }
+    val places by vm.places.collectAsState()
+    val weather by vm.weather.collectAsState()
+    val settings by vm.settings.collectAsState()
+    val pager = rememberPagerState { places.size.coerceAtLeast(1) }
+    val scope = rememberCoroutineScope()
+
+    fun push(s: Screen) { forward = true; stack.add(s) }
+    fun pop() { if (stack.size > 1) { forward = false; stack.removeAt(stack.lastIndex) } }
+    fun home(page: Int? = null) {
+        forward = false
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        if (page != null) scope.launch { pager.scrollToPage(page.coerceAtMost((places.size - 1).coerceAtLeast(0))) }
+    }
+
+    val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        vm.onLocationPermission(r.values.any { it })
+    }
+    fun requestLocation() {
+        vm.updateSettings { it.copy(useCurrentLocation = true) }
+        if (LocationHelper.hasPermission(ctx)) vm.refreshAll(true)
+        else locationLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+    }
+
+    var pendingNotif by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) pendingNotif?.invoke()
+        pendingNotif = null
+    }
+    fun requestNotifications(then: () -> Unit) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingNotif = then
+            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else then()
+    }
+
+    fun openSettings(about: Boolean = false, action: String? = null) {
+        ctx.startActivity(Intent(ctx, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_ABOUT, about)
+            .apply { action?.let { putExtra(SettingsActivity.EXTRA_ACTION, it) } })
+    }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        Backup.export(ctx, uri).fold(
+            { Toast.makeText(ctx, "Settings and $it locations exported", Toast.LENGTH_SHORT).show() },
+            { Toast.makeText(ctx, "Couldn't export: ${it.message}", Toast.LENGTH_LONG).show() },
+        )
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        Backup.import(ctx, uri).fold(
+            { Toast.makeText(ctx, "Settings restored" + if (it > 0) " with $it locations" else "", Toast.LENGTH_SHORT).show(); vm.refreshAll(false) },
+            { Toast.makeText(ctx, "Couldn't import: ${it.message}", Toast.LENGTH_LONG).show() },
+        )
+    }
+
+    // Welcome → location permission → home.
+    val welcomeLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        vm.onLocationPermission(r.values.any { it })
+        forward = true
+        stack.clear(); stack.add(Screen.Home)
+        if (r.values.none { it }) stack.add(Screen.Search)
+    }
+
+    // Refresh when coming back to the app.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_START && settings.onboarded) vm.refreshAll(false) }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
+    }
+
+    // Widget / notification taps open the matching location.
+    val target by openPlace.collectAsState()
+    LaunchedEffect(target, places) {
+        val id = target ?: return@LaunchedEffect
+        val i = places.indexOfFirst { it.id == id }
+        if (i >= 0) { home(i); openPlace.value = null }
+    }
+
+    val screen = stack.last()
+    LaunchedEffect(screen) {
+        setBars(screen is Screen.Home || screen is Screen.Day || screen is Screen.Radar || screen is Screen.Welcome || screen is Screen.Moon)
+    }
+    BackHandler(stack.size > 1) { pop() }
+
+    val motion = io.github.lionblaze55.aquilo.ui.effectiveMotion(ctx, settings.motion)
+    androidx.compose.runtime.CompositionLocalProvider(io.github.lionblaze55.aquilo.ui.LocalMotion provides motion) {
+    AnimatedContent(
+        targetState = screen,
+        transitionSpec = {
+            val dir = if (forward) 1 else -1
+            val ease = io.github.lionblaze55.aquilo.ui.EaseOutSmooth
+            when (motion) {
+                io.github.lionblaze55.aquilo.data.Motion.OFF -> androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                io.github.lionblaze55.aquilo.data.Motion.REDUCED -> fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                else -> (slideInHorizontally(tween(420, easing = ease)) { w -> dir * w / 5 } + fadeIn(tween(300, easing = ease)))
+                    .togetherWith(slideOutHorizontally(tween(420, easing = ease)) { w -> -dir * w / 8 } + fadeOut(tween(220)))
+            }
+        },
+        label = "nav",
+    ) { s ->
+        when (s) {
+            Screen.Home -> HomeScreen(
+                vm, pager,
+                HomeActions(
+                    openLocations = { push(Screen.Locations) },
+                    openSettings = { openSettings() },
+                    openSearch = { push(Screen.Search) },
+                    openDay = { id, idx -> push(Screen.Day(id, idx)) },
+                    openRadar = { id -> push(Screen.Radar(id)) },
+                    openAlerts = { id -> push(Screen.Alerts(id)) },
+                    openMoon = { id -> push(Screen.Moon(id)) },
+                    openAbout = { openSettings(about = true) },
+                    importSettings = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                    exportSettings = { exportLauncher.launch("aquilo-settings.json") },
+                ),
+            )
+            Screen.Locations -> LocationsScreen(vm, onBack = ::pop, onOpen = { home(it) }, onAdd = { push(Screen.Search) })
+            Screen.Search -> SearchScreen(
+                vm, onBack = ::pop,
+                onPicked = { p -> home(); openPlace.value = p.id },
+                onUseCurrent = { requestLocation(); home(0) },
+            )
+            Screen.Welcome -> WelcomeScreen(
+                onContinue = {
+                    if (LocationHelper.hasPermission(ctx)) { vm.onLocationPermission(true); forward = true; stack.clear(); stack.add(Screen.Home) }
+                    else welcomeLocation.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+                },
+                onSearchInstead = {
+                    vm.updateSettings { it.copy(onboarded = true, useCurrentLocation = false) }
+                    forward = true; stack.clear(); stack.add(Screen.Home); stack.add(Screen.Search)
+                },
+            )
+            is Screen.Day -> weather[s.placeId]?.let { DayDetailScreen(it, settings, s.index, onBack = ::pop) } ?: LaunchedEffect(Unit) { pop() }
+            is Screen.Radar -> places.firstOrNull { it.id == s.placeId }?.let { RadarScreen(it, onBack = ::pop) } ?: LaunchedEffect(Unit) { pop() }
+            is Screen.Alerts -> weather[s.placeId]?.let { AlertsScreen(it, onBack = ::pop) } ?: LaunchedEffect(Unit) { pop() }
+            is Screen.Moon -> weather[s.placeId]?.let { io.github.lionblaze55.aquilo.ui.MoonScreen(it, settings, onBack = ::pop) } ?: LaunchedEffect(Unit) { pop() }
+        }
+    }
+    }
+}
