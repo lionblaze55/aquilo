@@ -222,8 +222,8 @@ fun MoonHero(
         Text(if (offsetDays < 0.5f) "Tonight's moon · ${b.place.name}" else df.format(details.third) + " · " + (offsetDays.roundToInt().let { if (it == 1) "tomorrow" else "in $it days" }),
             color = TextDim, fontSize = 14.sp, maxLines = 1)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            // Up to 300 dp, smaller when the screen is short, so everything fits without scrolling.
-            Canvas(Modifier.sizeIn(maxWidth = 300.dp, maxHeight = 300.dp).fillMaxHeight().aspectRatio(1f)) {
+            // Takes whatever height is left, up to 360 dp, so everything fits without scrolling.
+            Canvas(Modifier.sizeIn(maxWidth = 360.dp, maxHeight = 360.dp).fillMaxHeight().aspectRatio(1f)) {
                 val r = size.minDimension * 0.42f
                 // A soft dark pool behind the moon at night; by day the moon sits straight on the blue.
                 val pool = (r * 1.9f).coerceAtMost(size.width / 2f)

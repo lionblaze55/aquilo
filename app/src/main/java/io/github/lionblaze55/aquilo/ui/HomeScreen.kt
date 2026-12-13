@@ -455,8 +455,20 @@ internal fun WeatherPage(
     val screenH = LocalConfiguration.current.screenHeightDp
     val headerDp = (screenH * 0.41f).dp
     val headerPx = with(density) { headerDp.toPx() }
-    val heroDp = (screenH * 0.86f).dp
-    val heroPx = with(density) { heroDp.toPx() }
+    // Moon mode: the moon fills the whole window down to just above the bottom bar, so the slider
+    // sits near the bottom of the screen with no empty band under it, and the moon gets the room.
+    val ctxW = LocalContext.current
+    val windowH: Int = remember(LocalConfiguration.current) {
+        val act = ctxW as? android.app.Activity
+        if (act != null && android.os.Build.VERSION.SDK_INT >= 30) act.windowManager.currentWindowMetrics.bounds.height()
+        else ctxW.resources.displayMetrics.heightPixels
+    }
+    val navPx = androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(density)
+    val heroPx = with(density) {
+        // HAND-TUNING: space kept free for the bottom bar (52 dp + its 12 dp padding) plus a little air.
+        (windowH - navPx - (64 + 6).dp.toPx()).takeIf { windowH > 0 && it > 300.dp.toPx() } ?: (screenH * 0.86f).dp.toPx()
+    }
+    val heroDp = with(density) { heroPx.toDp() }
     val gapPx = with(density) { 12.dp.toPx() }
     val moonMode = settings.moonMode
     val moonLover = moonMode && settings.moonLover

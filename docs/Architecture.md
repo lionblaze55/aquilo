@@ -43,7 +43,9 @@ gets through `LocalGlass`.
 
 ## Moon mode
 
-When it's on, each page starts with `MoonHero` (`ui/MoonHero.kt`). The night picked on the
+When it's on, each page starts with `MoonHero` (`ui/MoonHero.kt`), as tall as the window minus the
+navigation bar and the bottom bar (`heroPx` in `WeatherPage`), so the slider sits near the bottom
+and the moon (up to 360 dp) takes the rest. The night picked on the
 timeline (`moonOffset`) is held by `WeatherPage`.
 
 With Moon mode off, tapping the Moon card opens `MoonScreen` (`Screen.Moon`): the same `MoonHero`

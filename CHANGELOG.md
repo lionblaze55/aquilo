@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.11
+- Moon mode: the moon area now reaches down to just above the bottom bar, so the slider sits near
+  the bottom of the screen with no empty band under it. The moon itself can grow larger (up to
+  360 dp, was 300) to use the extra room, in Moon mode and the moon view.
+
 ## 1.2.10
 - Moon lover buttons always show their whole headline, like "Strawberry" or "Sagittarius". Each
   button is at least a quarter of the row and grows to fit; if all four don't fit, the row scrolls
