@@ -49,10 +49,11 @@ timeline (`moonOffset`) is held by `WeatherPage`.
 With Moon mode off, tapping the Moon card opens `MoonScreen` (`Screen.Moon`): the same `MoonHero`
 filling one non-scrolling screen.
 
-With **Moon lover** on, `MoonHero(lore = true)` adds a slim row of four buttons under the timeline
-(`LoreChips`), in both places: Moon, Energy, Sign and Wheel, each with a symbol, its headline and a
+With **Moon lover** on, `MoonHero(lore = true)` adds a slim row of four buttons between the stats
+and the timeline (`LoreChips`), in both places: Moon, Energy, Sign and Wheel, each with a symbol, its headline and a
 chevron. Text comes from `data/MoonLore.kt`. Tapping one opens its details in a panel that slides
-up over the moon from just above the buttons (`LoreSheet`); the open button is lit and its chevron
+up over the moon and its stats from just above the buttons (`LoreSheet`), leaving the buttons and
+the timeline uncovered; the open button is lit and its chevron
 flips. Tapping the button again, or the moon around the panel, closes it. Buttons are at least a
 quarter of the row and grow to fit their headline; if they don't all fit, the row scrolls sideways. The panel overlays the moon instead
 of taking space, so the hero keeps its height and the page scrolls the same whether a section is

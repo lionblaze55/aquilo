@@ -239,6 +239,13 @@ fun MoonHero(
             Stat("Moonset", details.first.second?.let { Summary.timeLabel(b, it, is24h) } ?: "—")
             Stat("Distance", dist)
         }
+       }
+       // Moon lover details rise from just above the buttons over the moon and its stats. They
+       // never cover the buttons or the timeline below, and nothing moves when they open.
+       if (loreNight != null) LoreSheet(loreNight, b, open) { open = -1 }
+      }
+      // Moon lover buttons sit between the moon's stats and the timeline.
+      if (loreNight != null) LoreChips(loreNight, open, Modifier.padding(top = 2.dp, bottom = 12.dp)) { open = if (open == it) -1 else it }
         MoonTimeline(b, now, offsetDays) { onOffset(it) }
         Box(Modifier.fillMaxWidth().height(34.dp), contentAlignment = Alignment.Center) {
             if (offsetDays >= 0.5f) {
@@ -247,10 +254,6 @@ fun MoonHero(
                         .padding(horizontal = 14.dp, vertical = 6.dp))
             } else Text("Slide to see the moon on any night this month", color = TextFaint, fontSize = 12.sp)
         }
-       }
-       if (loreNight != null) LoreSheet(loreNight, b, open) { open = -1 }
-      }
-      if (loreNight != null) LoreChips(loreNight, open, Modifier.padding(top = 2.dp)) { open = if (open == it) -1 else it }
         Spacer(Modifier.height(6.dp))
     }
 }
@@ -358,7 +361,7 @@ internal fun rememberLore(b: WeatherBundle, offsetDays: Float): LoreNight {
 private val LoreDate = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault())
 
 /**
- * Moon lover, compact: a slim row of four buttons under the moon's timeline. Each shows a small
+ * Moon lover, compact: a slim row of four buttons between the moon's stats and its timeline. Each shows a small
  * symbol and its headline (this month's moon, tonight's energy, the sign, the next festival), and
  * a chevron that points up while closed and flips when open. The open button is lit.
  */

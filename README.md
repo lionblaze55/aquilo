@@ -42,7 +42,7 @@ updates install over the top.
   (Wolf, Snow, Harvest, Hunter's… plus Blue moons and Supermoons) with its crystal, herb and colour,
   what tonight's phase is good for with a small ritual to try, the sign the moon is in, and the
   next festival on the Wheel of the Year. All folk tradition, no gods; the text is in
-  `data/MoonLore.kt` and easy to edit. It follows whichever night you pick on the timeline. It sits under the timeline as a slim row of
+  `data/MoonLore.kt` and easy to edit. It follows whichever night you pick on the timeline. It sits above the timeline as a slim row of
   four buttons (Moon, Energy, Sign, Wheel) showing the headline; tap one and its details slide up
   over the moon.
 - One scene behind all pages cross-fades as you swipe between cities.

@@ -6,6 +6,9 @@
   sideways.
 - No more dark box over the moon when a section is open, and the details panel is fully solid so
   nothing shows through it. Tapping the moon around the panel still closes it.
+- The Moon lover buttons moved above the night slider, with "Back to tonight" below the slider.
+  The details panel covers only the moon and its stats, so the slider stays usable while a
+  section is open.
 
 ## 1.2.9
 - The Moon lover buttons are slimmer: one line each, with a small symbol, the headline and a
