@@ -133,8 +133,9 @@ internal object Landscape {
     fun render(sky: Sky, alt: Float, sunPos: Float, w: Int = W, h: Int = H): Painted {
         val k = key(sky, alt, sunPos, w, h)
         cache.get(k)?.let { return it }
-        val bmp = paint(sky, alt.roundToInt().toFloat(), (sunPos * 10).roundToInt() / 10f, w, h)
-        val p = Painted(bmp.asImageBitmap(), glass(bmp).asImageBitmap())
+        val ra = alt.roundToInt().toFloat(); val rp = (sunPos * 10).roundToInt() / 10f
+        val bmp = paint(sky, ra, rp, w, h)
+        val p = Painted(bmp.asImageBitmap(), glass(withSunGlow(bmp, sky, ra, rp)).asImageBitmap())
         cache.put(k, p)
         return p
     }
@@ -251,6 +252,31 @@ internal object Landscape {
     }
 
     /** A small, heavily blurred copy for the frosted cards. */
+    /**
+     * On clear and partly cloudy skies the sun is drawn live on top of the painted sky, so the
+     * frosted copy behind the cards wouldn't have it at all. This adds a soft, dim glow where the
+     * sun is, so it shows faintly through a card instead of shining through or vanishing.
+     */
+    private fun withSunGlow(src: Bitmap, sky: Sky, alt: Float, sunPos: Float): Bitmap {
+        if ((sky != Sky.CLEAR && sky != Sky.PARTLY) || alt <= -3f) return src
+        val out = src.copy(Bitmap.Config.ARGB_8888, true)
+        val w = out.width.toFloat(); val h = out.height.toFloat()
+        // Same position as the live sun (SunArt).
+        val cx = (0.14f + 0.72f * sunPos.coerceIn(0f, 1f)) * w
+        val cy = h * HORIZON * (0.85f - 0.72f * (alt / 50f).coerceIn(0f, 1f))
+        val k = if (alt < 0f) ((alt + 3f) / 3f).coerceIn(0f, 1f) else 1f
+        // HAND-TUNING: how bright the sun glows through a card (alpha) and how far (radius).
+        val r = w * 0.32f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.RadialGradient(cx, cy, r,
+                intArrayOf(android.graphics.Color.argb((0.42f * k * 255).toInt(), 255, 250, 235),
+                    android.graphics.Color.argb((0.12f * k * 255).toInt(), 255, 245, 225), 0),
+                floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        }
+        android.graphics.Canvas(out).drawCircle(cx, cy, r, paint)
+        return out
+    }
+
     private fun glass(src: Bitmap): Bitmap {
         val w = max(8, src.width / 5); val h = max(8, src.height / 5)
         val half = Bitmap.createScaledBitmap(src, max(8, src.width / 2), max(8, src.height / 2), true)

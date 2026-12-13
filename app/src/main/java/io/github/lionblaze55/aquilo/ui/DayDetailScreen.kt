@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -90,10 +91,22 @@ fun DayDetailScreen(b: WeatherBundle, settings: AppSettings, startIndex: Int, on
     val sky = Conditions.sky(d.code)
     val navBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
 
-    Box(Modifier.fillMaxSize()) {
+    // Frosted glass of this screen's sky for the cards, as on the main page. Cards then show the
+    // sky blurred instead of letting the sun shine through them: it's softened to a dim glow
+    // behind a card rather than a bright disc under the text.
+    var glassImg by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var rootSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val glass = glassImg?.takeIf { rootSize.width > 0 }?.let { Glass(it, rootSize) }
+    val colors = remember(sky) { skyGradient(sky, false, false) }
+    Box(Modifier.fillMaxSize().onSizeChanged { rootSize = it }) {
         // A typical rate for that day: its total spread over the hours it actually rains or snows.
         val rate = remember(index, b) { hours.count { it.precip > 0.05 }.let { n -> if (n == 0) 0.0 else d.precipSum / n } }
-        WeatherBackground(sky, night = false, golden = false, animated = settings.animatedBackground, dim = { 0.35f }, precipRate = rate)
+        WeatherBackground(sky, night = false, golden = false, animated = settings.animatedBackground, dim = { 0.35f }, precipRate = rate,
+            onGlass = { glassImg = it })
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalCardFill provides (if (glass != null) glassTint(colors) else cardFillFor(colors)),
+            LocalGlass provides glass,
+        ) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = navBottom + 24.dp),
@@ -120,6 +133,7 @@ fun DayDetailScreen(b: WeatherBundle, settings: AppSettings, startIndex: Int, on
             if (hours.size > 3) item { MetricChart(b, hours, f, is24h) }
             item { DayFacts(b, d, f, is24h) }
         }
+        }
     }
 }
 
@@ -130,8 +144,12 @@ private fun DaySelector(b: WeatherBundle, f: Fmt, selected: Int, onSelect: (Int)
     LazyRow(state = state, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(b.daily) { i, d ->
             val on = i == selected
+            val glass = LocalGlass.current
+            Box(Modifier.width(62.dp).clip(RoundedCornerShape(20.dp))) {
+            // Frosted like the cards, so the sun glows softly behind a chip instead of shining through.
+            if (glass != null) FrostLayer(glass, Modifier.matchParentSize())
             Column(
-                Modifier.width(62.dp).clip(RoundedCornerShape(20.dp))
+                Modifier.fillMaxWidth()
                     .background(if (on) Color.White.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.1f))
                     .clickable { onSelect(i) }.padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -142,6 +160,7 @@ private fun DaySelector(b: WeatherBundle, f: Fmt, selected: Int, onSelect: (Int)
                 WeatherIcon(Conditions.icon(d.code, true), Modifier.size(30.dp).padding(vertical = 2.dp))
                 Text(f.temp(d.tMax), color = Color.White, fontSize = 13.sp)
                 Text(f.temp(d.tMin), color = TextFaint, fontSize = 12.sp)
+            }
             }
         }
     }

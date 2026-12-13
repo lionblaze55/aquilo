@@ -32,3 +32,4 @@ Search the code for **`HAND-TUNING`** to find the values meant for hand-editing.
 | A new setting | field in `AppSettings` → row in `SettingsActivity.kt` |
 | Animation level behaviour | `Motion` in `data/Stores.kt`, `ui/Motion.kt` |
 | Raindrops and snowflakes for a given rain or snow rate | `dropsFor()` and `flakesFor()` in `ui/WeatherBackground.kt` |
+| How much the sun glows through cards | `withSunGlow()` in `ui/WeatherBackground.kt` |

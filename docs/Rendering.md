@@ -85,3 +85,11 @@ the latest 15-minute nowcast × 4, otherwise this hour's forecast). `dropsFor()`
 turn it into a count on a log scale, so going from dry to light rain shows the biggest change and
 heavy rain doesn't flood the GPU. At 7.6 mm/h and up, drops use the heavy-rain look. With no rate
 the weather type's default count from `scene()` is used.
+
+### The sun behind cards
+
+Cards are frosted: they draw a blurred copy of the painted sky (`Landscape.glass()`), so whatever is
+drawn live on top of the sky doesn't show through them. On clear and partly cloudy skies the sun is
+drawn live, so `withSunGlow()` paints a soft, dim glow at its position into the copy before it's
+blurred. Behind a card the sun reads as a faint glow rather than a bright disc under the text. On
+cloudy skies the sun is part of the painted sky already, so the blur softens it the same way.

@@ -135,7 +135,7 @@ fun GlassCard(
  * this one image is redrawn, not the card's text and charts.
  */
 @Composable
-private fun FrostLayer(glass: Glass, modifier: Modifier) {
+internal fun FrostLayer(glass: Glass, modifier: Modifier) {
     var pos by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     androidx.compose.foundation.layout.Spacer(
         modifier

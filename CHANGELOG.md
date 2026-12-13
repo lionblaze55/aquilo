@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.13
+- The sun no longer shines through cards and day buttons as a bright disc under the text. Behind a
+  card it shows as a soft, dim glow in the frosted glass instead. The day details screen now has
+  the same frosted cards as the main page, and its day buttons are frosted too.
+
 ## 1.2.12
 - Fixed a thin bright vertical line through the clouds. The drifting cloud layer is drawn as
   repeating copies side by side, and they overlapped by one pixel, so that column was drawn twice.
