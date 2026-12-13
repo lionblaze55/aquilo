@@ -672,9 +672,13 @@ private fun DrawScope.drawCloudLayer(img: ImageBitmap, t: Float, speed: Float, d
     var x = (t * v) % w
     if (x > 0) x -= w
     val src = IntSize(img.width, img.height)
-    val dst = IntSize(w.toInt() + 1, height.toInt())
     while (x < size.width) {
-        drawImage(img, IntOffset.Zero, src, IntOffset(x.toInt(), top.toInt()), dst, alpha = alpha.coerceAtMost(1f), colorFilter = tint)
+        // Each copy starts exactly where the last one ended (both edges rounded the same way).
+        // Overlapping them by even one pixel draws that column twice, which shows as a thin
+        // bright vertical line through the clouds.
+        val left = x.roundToInt(); val right = (x + w).roundToInt()
+        drawImage(img, IntOffset.Zero, src, IntOffset(left, top.roundToInt()), IntSize(right - left, height.roundToInt()),
+            alpha = alpha.coerceAtMost(1f), colorFilter = tint)
         x += w
     }
 }

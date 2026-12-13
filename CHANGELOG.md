@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.12
+- Fixed a thin bright vertical line through the clouds. The drifting cloud layer is drawn as
+  repeating copies side by side, and they overlapped by one pixel, so that column was drawn twice.
+
 ## 1.2.11
 - Moon mode: the moon area now reaches down to just above the bottom bar, so the slider sits near
   the bottom of the screen with no empty band under it. The moon itself can grow larger (up to
