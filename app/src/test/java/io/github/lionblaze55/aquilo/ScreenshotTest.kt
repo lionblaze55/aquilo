@@ -269,6 +269,21 @@ class ScreenshotTest {
         }
     }
 
+    @Test fun moonViewLoverLongNames() {
+        // Mid-June: Strawberry moon, and whatever sign and festival that brings, to check long
+        // headlines are shown whole.
+        at(21.0)
+        val b = Fixture.bundle(0, false)
+        val days = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), java.time.LocalDate.now().withMonth(6).withDayOfMonth(20).let { if (it.isBefore(java.time.LocalDate.now())) it.plusYears(1) else it }).toFloat()
+        shot("15h_moon_lover_long") {
+            Box(Modifier.fillMaxSize()) {
+                io.github.lionblaze55.aquilo.ui.WeatherBackground(Sky.CLEAR, true, false, animated = false, sunAlt = -18f)
+                io.github.lionblaze55.aquilo.ui.MoonHero(b, Fixture.settings.distUnit, androidx.compose.ui.unit.Dp.Unspecified, days.coerceAtMost(29f), {},
+                    daylight = 0f, lore = true)
+            }
+        }
+    }
+
     @Test fun moonViewLover() {
         val b = Fixture.bundle(0, false)
         shot("15d_moon_view_lover") { io.github.lionblaze55.aquilo.ui.MoonScreen(b, Fixture.settings.copy(moonLover = true), onBack = {}) }

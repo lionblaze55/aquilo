@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.10
+- Moon lover buttons always show their whole headline, like "Strawberry" or "Sagittarius". Each
+  button is at least a quarter of the row and grows to fit; if all four don't fit, the row scrolls
+  sideways.
+- No more dark box over the moon when a section is open, and the details panel is fully solid so
+  nothing shows through it. Tapping the moon around the panel still closes it.
+
 ## 1.2.9
 - The Moon lover buttons are slimmer: one line each, with a small symbol, the headline and a
   chevron. The open one lights up and its chevron flips, so you can see what's open.

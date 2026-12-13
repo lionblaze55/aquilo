@@ -11,6 +11,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.border
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.foundation.verticalScroll
 import android.graphics.BlurMaskFilter
@@ -371,7 +373,13 @@ private fun LoreChips(lore: LoreNight, open: Int, modifier: Modifier = Modifier,
         "\u263C\uFE0E" to lore.wheel.first.name,
     )
     val d = if (motion == Motion.OFF) 0 else 240
-    Row(modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    // Each button is at least a quarter of the row and grows to fit its whole headline. If the
+    // four don't fit (long names like "Strawberry" and "Sagittarius" together), the row scrolls
+    // sideways instead of cutting words off.
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+    val minW = (maxWidth - 24.dp - 15.dp) / 4
+    Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
         items.forEachIndexed { i, (symbol, value) ->
             val sel = open == i
             val bg by androidx.compose.animation.animateColorAsState(
@@ -380,27 +388,30 @@ private fun LoreChips(lore: LoreNight, open: Int, modifier: Modifier = Modifier,
                 Color.White.copy(alpha = if (sel) 0.7f else 0.14f), androidx.compose.animation.core.tween(d), label = "chipEdge$i")
             val turn by androidx.compose.animation.core.animateFloatAsState(if (sel) 180f else 0f, androidx.compose.animation.core.tween(d), label = "chev$i")
             Row(
-                Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(50))
+                Modifier.widthIn(min = minW).height(34.dp).clip(RoundedCornerShape(50))
                     .background(bg).border(1.dp, edge, RoundedCornerShape(50))
                     .clickable { onTap(i) }.padding(start = 8.dp, end = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(symbol, color = Color(0xFFFFE9B0), fontSize = 13.sp)
-                Text(value, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(start = 3.dp), letterSpacing = (-0.1).sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(symbol, color = Color(0xFFFFE9B0), fontSize = 13.sp)
+                    Text(value, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
+                        modifier = Modifier.padding(start = 4.dp, end = 2.dp))
+                }
                 androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp, null,
                     tint = Color.White.copy(alpha = if (sel) 1f else 0.6f),
                     modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = turn })
             }
         }
     }
+    }
 }
 
 /**
  * The open section's details: a frosted card that rises from just above the buttons over the
  * moon. It overlays the moon rather than pushing anything, so the page keeps its height. Tapping
- * the dimmed moon behind it closes it. Long sections scroll inside the card.
+ * the moon around it closes it. Long sections scroll inside the card.
  */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.LoreSheet(lore: LoreNight, b: WeatherBundle, open: Int, onClose: () -> Unit) {
@@ -409,9 +420,9 @@ private fun androidx.compose.foundation.layout.BoxScope.LoreSheet(lore: LoreNigh
     // Remember the last section so the card keeps its content while it slides away.
     var shown by remember { mutableStateOf(open.coerceAtLeast(0)) }
     if (open >= 0) shown = open
-    val scrim by androidx.compose.animation.core.animateFloatAsState(if (open >= 0) 0.35f else 0f, androidx.compose.animation.core.tween(d), label = "scrim")
-    if (scrim > 0f) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = scrim))
-        .then(if (open >= 0) Modifier.clickable(interactionSource = null, indication = null, onClick = onClose) else Modifier))
+    // Tapping anywhere on the moon around the panel closes it. (No dimming: a dark box over the
+    // whole area read as a frame around the panel.)
+    if (open >= 0) Box(Modifier.matchParentSize().clickable(interactionSource = null, indication = null, onClick = onClose))
     androidx.compose.animation.AnimatedVisibility(
         visible = open >= 0,
         modifier = Modifier.align(Alignment.BottomCenter),
@@ -427,7 +438,7 @@ private fun androidx.compose.foundation.layout.BoxScope.LoreSheet(lore: LoreNigh
                 // text, so it has to be solid enough to read on.
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                        .background(Color(0xFC111C36)).border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(22.dp))
+                        .background(Color(0xFF111C36)).border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(22.dp))
                         .heightIn(max = cap).verticalScroll(androidx.compose.foundation.rememberScrollState())
                         .padding(horizontal = 18.dp, vertical = 16.dp)
                 ) {
