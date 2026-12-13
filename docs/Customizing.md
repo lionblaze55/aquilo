@@ -22,7 +22,7 @@ Search the code for **`HAND-TUNING`** to find the values meant for hand-editing.
 | Order of cards on the main screen | the `LazyColumn` items in `WeatherPage()` in `ui/HomeScreen.kt` |
 | Moon timeline (nights shown, labels) | `MoonTimeline()` in `ui/MoonHero.kt` |
 | Moon lover text: phase meanings and rituals, monthly moon names, correspondences, signs, Wheel of the Year | tables in `data/MoonLore.kt` |
-| Moon lover layout | `MoonLoreSection()` (Moon mode) and `MoonLoreTabs()` (moon view) in `ui/MoonHero.kt` |
+| Moon lover sections (labels, headlines, layout) | `MoonLoreRow()` in `ui/MoonHero.kt` |
 | Moon view (from the Moon card) | `MoonScreen()` in `ui/MoonHero.kt` |
 | Weather descriptions ("Partly cloudy") | `data/Conditions.kt` |
 | Sentences like "Rain starting in about 20 min" | `data/Summary.kt` |

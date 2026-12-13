@@ -11,6 +11,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.border
 import android.graphics.Bitmap
+import androidx.compose.foundation.verticalScroll
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint
 import android.graphics.PorterDuff
@@ -161,6 +162,10 @@ fun MoonHero(
     insetTop: Boolean = true,
     /** Force night or day (0..1); null works it out from the sun where the place is. */
     daylight: Float? = null,
+    /** Moon lover: show the row of lore sections under the timeline. */
+    lore: Boolean = false,
+    /** Which lore section starts open (-1 = none). For screenshots. */
+    loreOpen: Int = -1,
 ) {
     val motion = LocalMotion.current
     val is24h = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
@@ -233,6 +238,7 @@ fun MoonHero(
                         .padding(horizontal = 14.dp, vertical = 6.dp))
             } else Text("Slide to see the moon on any night this month", color = TextFaint, fontSize = 12.sp)
         }
+        if (lore) MoonLoreRow(b, offsetDays, initialOpen = loreOpen, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(6.dp))
     }
 }
@@ -340,50 +346,62 @@ private fun rememberLore(b: WeatherBundle, offsetDays: Float): LoreNight {
 private val LoreDate = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault())
 
 /**
- * "Moon lover" extras in Moon mode (Settings › Display › Moon lover): all four lore cards
- * stacked under the moon. They follow the night picked on the timeline.
+ * Moon lover, compact: a row of four buttons under the moon's timeline. Each shows its headline
+ * (this month's moon, tonight's energy, the sign, the next festival), so the row is useful on its
+ * own. Tap one to open its details underneath; tap it again to close it, or another to switch.
+ * Nothing is open at first. Everything follows the night picked on the timeline.
  */
 @Composable
-fun MoonLoreSection(b: WeatherBundle, offsetDays: Float, modifier: Modifier = Modifier) {
+fun MoonLoreRow(b: WeatherBundle, offsetDays: Float, modifier: Modifier = Modifier, initialOpen: Int = -1) {
     val lore = rememberLore(b, offsetDays)
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        GlassCard { LoreMoon(lore, b) }
-        GlassCard { LoreEnergy(lore) }
-        GlassCard { LoreSign(lore) }
-        GlassCard { LoreWheel(lore) }
-    }
-}
-
-/** The same four lore cards as tabs, one at a time, for the moon view (which doesn't scroll). */
-@Composable
-fun MoonLoreTabs(b: WeatherBundle, offsetDays: Float, modifier: Modifier = Modifier) {
-    val lore = rememberLore(b, offsetDays)
-    var tab by remember { mutableStateOf(0) }
-    val tabs = listOf("This moon", "Energy", "Sign", "Wheel")
-    Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            tabs.forEachIndexed { i, t ->
-                val sel = i == tab
-                Text(t, color = if (sel) Color(0xFF111111) else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center, maxLines = 1,
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(50))
-                        .background(if (sel) Color.White else Color.White.copy(alpha = 0.12f))
-                        .clickable { tab = i }.padding(vertical = 8.dp))
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialOpen) }
+    val motion = LocalMotion.current
+    // HAND-TUNING: the four sections: small label, headline value.
+    val items = listOf(
+        "Moon" to lore.name.moon.name.removeSuffix(" Moon"),
+        "Energy" to lore.phase.keywords.substringBefore(" ·"),
+        "Sign" to "${lore.sign.symbol}\uFE0E ${lore.sign.name}",
+        "Wheel" to lore.wheel.first.name,
+    )
+    Column(modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items.forEachIndexed { i, (label, value) ->
+                val sel = open == i
+                val bg by androidx.compose.animation.animateColorAsState(
+                    if (sel) Color.White.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.12f),
+                    androidx.compose.animation.core.tween(if (motion == Motion.OFF) 0 else 220), label = "chip$i")
+                val fg = if (sel) Color(0xFF14213D) else Color.White
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(bg)
+                        .clickable { open = if (sel) -1 else i }
+                        .padding(horizontal = 4.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(label, color = fg.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1)
+                    Text(value, color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
             }
         }
-        GlassCard {
-            // All four tabs are laid out on top of each other and only the chosen one is visible,
-            // so the card is always as tall as the tallest tab and nothing jumps when you switch.
-            Box {
-                for (i in tabs.indices) {
-                    val a by androidx.compose.animation.core.animateFloatAsState(if (i == tab) 1f else 0f, label = "tab$i")
-                    Column(Modifier.graphicsLayer { alpha = a }) {
-                        when (i) {
-                            0 -> LoreMoon(lore, b)
-                            1 -> LoreEnergy(lore)
-                            2 -> LoreSign(lore)
-                            else -> LoreWheel(lore)
-                        }
+        androidx.compose.animation.AnimatedContent(
+            targetState = open,
+            transitionSpec = {
+                val d = if (motion == Motion.OFF) 0 else 280
+                (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(d, delayMillis = d / 3)) togetherWith
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(d / 2)))
+                    .using(androidx.compose.animation.SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.tween(d, easing = EaseOutSmooth) })
+            },
+            label = "lore",
+        ) { i ->
+            if (i < 0) Spacer(Modifier.fillMaxWidth())
+            else GlassCard(Modifier.padding(top = 10.dp)) {
+                // Long sections scroll inside the card so the moon above never gets squeezed out.
+                Column(Modifier.heightIn(max = 300.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                    when (i) {
+                        0 -> LoreMoon(lore, b)
+                        1 -> LoreEnergy(lore)
+                        2 -> LoreSign(lore)
+                        else -> LoreWheel(lore)
                     }
                 }
             }
@@ -448,15 +466,12 @@ private fun LoreWheel(lore: LoreNight) {
 
 /**
  * The moon view opened from the Moon card when Moon mode is off. One screen, no scrolling: a
- * starry sky, the moon with its stats and timeline, and (with Moon lover on) the lore as tabs.
+ * starry sky, the moon with its stats and timeline, and (with Moon lover on) the row of lore
+ * sections under the timeline.
  */
 @Composable
 fun MoonScreen(b: WeatherBundle, settings: io.github.lionblaze55.aquilo.data.AppSettings, onBack: () -> Unit) {
     var offset by remember { mutableStateOf(0f) }
-    val ctx = LocalContext.current
-    val motion = LocalMotion.current
-    // "Hide details" collapses the moon lover cards; remembered between visits.
-    var loreShown by remember { mutableStateOf(!LorePrefs.hidden(ctx)) }
     Box(Modifier.fillMaxSize()) {
         WeatherBackground(io.github.lionblaze55.aquilo.data.Sky.CLEAR, night = true, golden = false, animated = settings.animatedBackground, sunAlt = -18f)
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(bottom = 12.dp)) {
@@ -466,84 +481,10 @@ fun MoonScreen(b: WeatherBundle, settings: io.github.lionblaze55.aquilo.data.App
                 }
                 Text("Moon · ${b.place.name}", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 1,
                     modifier = Modifier.weight(1f))
-                if (settings.moonLover) LoreToggle(loreShown, Modifier.padding(end = 10.dp)) {
-                    loreShown = !loreShown; LorePrefs.setHidden(ctx, !loreShown)
-                }
             }
-            MoonHero(b, settings.distUnit, Dp.Unspecified, offset, { offset = it }, Modifier.weight(1f), insetTop = false, daylight = 0f)
-            if (settings.moonLover) {
-                val spec = androidx.compose.animation.core.tween<androidx.compose.ui.unit.IntSize>(if (motion == Motion.OFF) 0 else 380, easing = EaseOutSmooth)
-                val fade = androidx.compose.animation.core.tween<Float>(if (motion == Motion.OFF) 0 else 260)
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = loreShown,
-                    enter = androidx.compose.animation.expandVertically(spec, expandFrom = Alignment.Top) + androidx.compose.animation.fadeIn(fade),
-                    exit = androidx.compose.animation.shrinkVertically(spec, shrinkTowards = Alignment.Top) + androidx.compose.animation.fadeOut(fade),
-                ) {
-                    MoonLoreTabs(b, offset, Modifier.padding(horizontal = 14.dp))
-                }
-            }
+            MoonHero(b, settings.distUnit, Dp.Unspecified, offset, { offset = it }, Modifier.weight(1f), insetTop = false, daylight = 0f,
+                lore = settings.moonLover)
         }
     }
 }
 
-/**
- * The Show/Hide details button: a tiny moon in tonight's phase that does a little turn when you
- * tap, a label that rolls between "Show" and "Hide", and a chevron that flips. While the details
- * are hidden it glows softly to invite a tap (not with animations off).
- */
-@Composable
-internal fun LoreToggle(shown: Boolean, modifier: Modifier = Modifier, onToggle: () -> Unit) {
-    val motion = LocalMotion.current
-    val phase = remember { Astronomy.moonIllumination(System.currentTimeMillis()).phase.toFloat() }
-    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val dur = if (motion == Motion.OFF) 0 else 1
-    val press by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.94f else 1f, tween(120 * dur), label = "press")
-    val chevron by androidx.compose.animation.core.animateFloatAsState(if (shown) 180f else 0f, tween(320 * dur, easing = EaseOutSmooth), label = "chevron")
-    // The moon does a full turn each time the state changes.
-    val spin by androidx.compose.animation.core.animateFloatAsState(if (shown) 0f else 360f, tween(600 * dur, easing = EaseOutSmooth), label = "spin")
-    val glow = if (!shown && motion == Motion.FULL) {
-        val inf = rememberInfiniteTransition(label = "loreGlow")
-        inf.animateFloat(0.15f, 0.6f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Reverse), label = "glow").value
-    } else 0f
-    Row(
-        modifier
-            .graphicsLayer { scaleX = press; scaleY = press }
-            .clip(RoundedCornerShape(50))
-            .background(Color.White.copy(alpha = if (shown) 0.12f else 0.2f))
-            .border(1.dp, Color(0xFFFFE9B0).copy(alpha = glow), RoundedCornerShape(50))
-            .clickable(interactionSource = interaction, indication = null, onClick = onToggle)
-            .padding(start = 6.dp, end = 10.dp, top = 5.dp, bottom = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Canvas(Modifier.size(20.dp).graphicsLayer { rotationZ = spin }) {
-            drawCircle(Color(0xFF0A0E19).copy(alpha = 0.8f), size.minDimension / 2f)
-            val img = MoonRender.disc(phase.coerceIn(0.001f, 0.999f), 128)
-            drawImage(img, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()))
-        }
-        androidx.compose.animation.AnimatedContent(
-            targetState = shown,
-            transitionSpec = {
-                val dir = if (targetState) 1 else -1
-                (androidx.compose.animation.slideInVertically(tween(260 * dur)) { h -> dir * h } + androidx.compose.animation.fadeIn(tween(200 * dur)))
-                    .togetherWith(androidx.compose.animation.slideOutVertically(tween(260 * dur)) { h -> -dir * h } + androidx.compose.animation.fadeOut(tween(160 * dur)))
-                    .using(androidx.compose.animation.SizeTransform(clip = true))
-            },
-            label = "loreLabel",
-            modifier = Modifier.padding(start = 7.dp),
-        ) { s ->
-            Text(if (s) "Hide details" else "Show details", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        }
-        androidx.compose.material3.Icon(
-            androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, null, tint = Color.White,
-            modifier = Modifier.padding(start = 2.dp).size(18.dp).graphicsLayer { rotationZ = chevron },
-        )
-    }
-}
-
-/** Small UI memory that isn't a setting: whether the moon lover details are collapsed. */
-internal object LorePrefs {
-    private fun prefs(ctx: android.content.Context) = ctx.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
-    fun hidden(ctx: android.content.Context) = prefs(ctx).getBoolean("moonLoreHidden", false)
-    fun setHidden(ctx: android.content.Context, v: Boolean) = prefs(ctx).edit().putBoolean("moonLoreHidden", v).apply()
-}

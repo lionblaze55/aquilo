@@ -43,17 +43,17 @@ gets through `LocalGlass`.
 
 ## Moon mode
 
-When it's on, each page starts with `MoonHero` (`ui/MoonHero.kt`). With **Moon lover** also on,
-`MoonLoreSection` follows it, with text from `data/MoonLore.kt`. The night picked on the timeline
-(`moonOffset`) is held by `WeatherPage`, so the moon and the lore show the same night.
+When it's on, each page starts with `MoonHero` (`ui/MoonHero.kt`). The night picked on the
+timeline (`moonOffset`) is held by `WeatherPage`.
 
 With Moon mode off, tapping the Moon card opens `MoonScreen` (`Screen.Moon`): the same `MoonHero`
-filling one non-scrolling screen, plus `MoonLoreTabs` when Moon lover is on. The tab card stacks all
-four tabs so it is always as tall as the tallest one, and switching never resizes the layout.
+filling one non-scrolling screen.
 
-With Moon lover on, a **Hide details** button in the top bar collapses the tabs
-(`AnimatedVisibility`, remembered in the small `ui` preferences file by `LorePrefs`). The moon
-area takes the freed space. The button itself is `LoreToggle`.
+With **Moon lover** on, `MoonHero(lore = true)` adds `MoonLoreRow` under the timeline, in both
+places: four buttons (Moon, Energy, Sign, Wheel) that each show their headline, with text from
+`data/MoonLore.kt`. Tapping one opens its details in a card below (`AnimatedContent`); tapping it
+again closes it. Nothing is open at first. The moon canvas has `weight(1f)`, so it shrinks to make
+room while a section is open and grows back when it closes. Long sections scroll inside their card.
 
 In Moon mode the Moon card is also shown on the weather page; tapping it animates the page back
 to the top (`scroll.animateScrollTo(0)`), where the moon is. Scrolling uses a custom

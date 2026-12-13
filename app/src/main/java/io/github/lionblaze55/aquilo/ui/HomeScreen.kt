@@ -441,7 +441,7 @@ internal fun WeatherPage(
     drawBackground: Boolean = true,
     onProgress: (Float) -> Unit = {},
     onNight: (Float) -> Unit = {},
-    /** Frosted glass of the Moon mode sky, for the moon lore cards. */
+    /** Frosted glass of the Moon mode sky, for the moon lover section cards. */
     nightGlass: Glass? = null,
     glass: Glass? = null,
 ) {
@@ -460,16 +460,11 @@ internal fun WeatherPage(
     val gapPx = with(density) { 12.dp.toPx() }
     val moonMode = settings.moonMode
     val moonLover = moonMode && settings.moonLover
-    // Night previewed on the moon timeline (0 = tonight); shared by the moon and the lore below it.
+    // Night previewed on the moon timeline (0 = tonight); the moon lover sections follow it.
     var moonOffset by remember { mutableStateOf(0f) }
-    var loreH by remember { mutableStateOf(0) }
-    // Moon lover: the details under the moon can be hidden with the button at the top right.
-    // Shared with the moon view, so hiding them in one place hides them in both.
-    val ctx = LocalContext.current
-    var loreShown by remember { mutableStateOf(!LorePrefs.hidden(ctx)) }
-    /** Scroll position where the weather starts in Moon mode (past the moon and any moon lore). */
-    val heroStop = if (moonMode) heroPx + gapPx + (if (moonLover && loreShown && loreH > 0) loreH + gapPx else 0f) else 0f
-    /** Where a fling from the moon lands: the lore if it's shown, otherwise the weather. */
+    /** Scroll position where the weather starts in Moon mode (just past the moon). */
+    val heroStop = if (moonMode) heroPx + gapPx else 0f
+    /** Where a fling from the moon lands: the start of the weather. */
     val moonStop = if (moonMode) heroPx + gapPx else 0f
     // How far the page has scrolled past its header (0..1). In Moon mode the moon comes first,
     // so this only starts once the moon has scrolled away.
@@ -478,13 +473,12 @@ internal fun WeatherPage(
     }
     // Moon mode: how far the moon has scrolled away (0..1).
     val heroGone by remember(heroPx) { derivedStateOf { (scroll.value / heroPx).coerceIn(0f, 1f) } }
-    // Moon mode: the moon and its lore sit on the clear Moon mode sky (1), fading to
-    // the real sky (0) as the weather comes up. With the lore shown it stays night until the lore
-    // is in place, then fades as you scroll on; without it, over the second half of the moon.
-    val nightK by remember(moonMode, heroStop, moonStop, loreH, moonLover, loreShown) {
+    // Moon mode: the moon sits on the clear Moon mode sky (1), fading to the real sky (0) over
+    // the second half of the moon's scroll, as the weather comes up.
+    val nightK by remember(moonMode, heroStop) {
         derivedStateOf {
             if (!moonMode) 0f else {
-                val start = if (moonLover && loreShown && loreH > 0) moonStop else heroPx * 0.35f
+                val start = heroPx * 0.35f
                 1f - ((scroll.value - start) / (heroStop - start).coerceAtLeast(1f)).coerceIn(0f, 1f)
             }
         }
@@ -595,26 +589,12 @@ internal fun WeatherPage(
                         translationY = scroll.value.toFloat().coerceAtMost(heroPx) * 0.45f
                         scaleX = 1f - 0.1f * e; scaleY = scaleX
                     }) {
-                        MoonHero(bundle, settings.distUnit, heroDp, moonOffset, { moonOffset = it })
-                        // Hide/Show details, top right, just under the status bar.
-                        if (moonLover) LoreToggle(loreShown, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 4.dp)) {
-                            loreShown = !loreShown; LorePrefs.setHidden(ctx, !loreShown)
-                        }
-                    }
-                    // The lore cards are frosted against the Moon mode sky they sit on.
-                    val moonColors = remember(args?.sunAlt?.roundToInt()) { skyPalette(Sky.CLEAR, (args?.sunAlt ?: -18f).roundToInt().toFloat()).gradient }
-                    if (moonLover) androidx.compose.runtime.CompositionLocalProvider(
-                        LocalCardFill provides (if (nightGlass != null) glassTint(moonColors) else cardFillFor(moonColors)),
-                        LocalGlass provides nightGlass,
-                    ) {
-                        val motionNow2 = LocalMotion.current
-                        val spec = androidx.compose.animation.core.tween<androidx.compose.ui.unit.IntSize>(if (motionNow2 == io.github.lionblaze55.aquilo.data.Motion.OFF) 0 else 380, easing = EaseOutSmooth)
-                        val fade = androidx.compose.animation.core.tween<Float>(if (motionNow2 == io.github.lionblaze55.aquilo.data.Motion.OFF) 0 else 260)
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = loreShown,
-                            enter = androidx.compose.animation.expandVertically(spec, expandFrom = Alignment.Top) + androidx.compose.animation.fadeIn(fade),
-                            exit = androidx.compose.animation.shrinkVertically(spec, shrinkTowards = Alignment.Top) + androidx.compose.animation.fadeOut(fade),
-                        ) { MoonLoreSection(bundle, moonOffset, Modifier.onSizeChanged { loreH = it.height }) }
+                        // The lore sections are frosted against the Moon mode sky they sit on.
+                        val moonColors = remember(args?.sunAlt?.roundToInt()) { skyPalette(Sky.CLEAR, (args?.sunAlt ?: -18f).roundToInt().toFloat()).gradient }
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            LocalCardFill provides (if (nightGlass != null) glassTint(moonColors) else cardFillFor(moonColors)),
+                            LocalGlass provides nightGlass,
+                        ) { MoonHero(bundle, settings.distUnit, heroDp, moonOffset, { moonOffset = it }, lore = moonLover) }
                     }
                 }
                 Header(bundle, f, pageIndex, pageCount, if (moonMode) (screenH * 0.34f).dp else headerDp, error, is24h,

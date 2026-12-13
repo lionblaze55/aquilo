@@ -54,7 +54,7 @@ look is softened to match the painted art: gentle contrast, slight warmth, a sof
   at the place's real sun altitude, `sunShown = { 0f }` and `clouds = false`. It is laid over the
   real sky with alpha `nightK` (1 while the moon and lore are on screen, fading to 0 as the weather
   scrolls up; `WeatherPage` reports it to `SharedSky` like `progress`). While it fully covers the
-  real sky, the real sky stops animating. Its frosted glass is passed down for the lore cards.
+  real sky, the real sky stops animating. Its frosted glass is passed down for the moon lover section cards.
 - It's always drawn from one of three fixed sizes (128, 256 or 512 px) and scaled to fit, so a
   moon that grows or shrinks with the layout never re-renders mid-animation.
 - While Moon mode's moon sweeps through the phases, it uses the 256 px copy, then full detail when it stops.

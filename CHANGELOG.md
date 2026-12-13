@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.8
+- Moon lover is compact now: a row of four buttons under the moon's timeline (Moon, Energy, Sign,
+  Wheel), each showing its headline, like "Cold" or "Aquarius". Tap one to open its details
+  underneath; the moon shrinks a little to make room and grows back when you close it. Same in
+  Moon mode and the moon view.
+- The stacked lore cards, the tabs and the Hide details button are gone; the row replaces them.
+
 ## 1.2.7
 - Snow looks more like real falling snow: mostly small soft flakes at different depths, with
   small snow crystals turning as they fall close up, instead of a few big crystals. Heavier

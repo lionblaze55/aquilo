@@ -258,12 +258,15 @@ class ScreenshotTest {
         shot("15c_moon_view") { io.github.lionblaze55.aquilo.ui.MoonScreen(b, Fixture.settings, onBack = {}) }
     }
 
-    @Test fun moonViewLoverHidden() {
+    @Test fun moonViewLoverOpen() {
         val b = Fixture.bundle(0, false)
-        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
-        ctx.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE).edit().putBoolean("moonLoreHidden", true).commit()
-        try { shot("15e_moon_view_lover_hidden") { io.github.lionblaze55.aquilo.ui.MoonScreen(b, Fixture.settings.copy(moonLover = true), onBack = {}) } }
-        finally { ctx.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE).edit().clear().commit() }
+        shot("15e_moon_view_lover_open") {
+            Box(Modifier.fillMaxSize()) {
+                io.github.lionblaze55.aquilo.ui.WeatherBackground(Sky.CLEAR, true, false, animated = false, sunAlt = -18f)
+                io.github.lionblaze55.aquilo.ui.MoonHero(b, Fixture.settings.distUnit, androidx.compose.ui.unit.Dp.Unspecified, 0f, {},
+                    daylight = 0f, lore = true, loreOpen = 1)
+            }
+        }
     }
 
     @Test fun moonViewLover() {
@@ -276,7 +279,7 @@ class ScreenshotTest {
         val b = Fixture.bundle(0, false)
         shot("15b_moon_lover") {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF101A38)).padding(14.dp)) {
-                io.github.lionblaze55.aquilo.ui.MoonLoreSection(b, 0f)
+                io.github.lionblaze55.aquilo.ui.MoonLoreRow(b, 0f, initialOpen = 0)
             }
         }
     }
