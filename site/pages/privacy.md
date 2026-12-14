@@ -1,35 +1,35 @@
 # Privacy
 
-Aquilo has no account, no analytics, no ads and no crash reporting. It doesn't send anything about
-you to the people who make it, because there's nowhere for it to go.
+Aquilo has no account and no analytics. It shows no ads and sends no crash reports. Nothing about
+you is sent to the people who make it because there's nowhere for it to go.
 
 ## What leaves your phone
 
-To show the weather, Aquilo asks these services for data about a place. Each request contains
-the place's coordinates and nothing that identifies you.
+To show the weather Aquilo asks these services about a place. Each request holds the place's
+coordinates and nothing that identifies you.
 
 | Service | What it's asked for |
 |---|---|
-| [Open-Meteo](https://open-meteo.com/en/terms) | Forecasts, air quality, pollen, city search |
-| [US National Weather Service](https://www.weather.gov/) | Severe weather alerts (US places only) |
-| [OpenStreetMap Nominatim](https://osmfoundation.org/wiki/Privacy_Policy) | A place name for your GPS position, if Android can't provide one |
-| [RainViewer](https://www.rainviewer.com/) and [NASA GIBS](https://earthdata.nasa.gov/gibs) | Radar and satellite map tiles, only when you open the map |
+| [Open-Meteo](https://open-meteo.com/en/terms) | Forecasts, air quality, pollen and city search |
+| [US National Weather Service](https://www.weather.gov/) | Severe weather alerts for US places |
+| [OpenStreetMap Nominatim](https://osmfoundation.org/wiki/Privacy_Policy) | A place name for your GPS position when Android can't give one |
+| [RainViewer](https://www.rainviewer.com/) and [NASA GIBS](https://earthdata.nasa.gov/gibs) | Radar and satellite map tiles when you open the map |
 
-Like any website, these services see your IP address when your phone connects. Their own privacy
-policies apply.
+These services see your IP address when your phone connects, like any website does. Their own
+privacy policies apply.
 
 ## Location
 
-If you allow it, Aquilo reads your location to show the weather where you are. It's used for that
-request and stored only on your phone, as your "current location" place.
+If you allow it, Aquilo reads your location to show the weather where you are. It's only used for
+that request. It stays on your phone as your "current location" place.
 
 ## On your phone
 
-Your places, settings and the last forecast are stored in the app's private storage. Uninstalling
-Aquilo removes them. **Export settings** in the menu writes a file you choose; nothing is backed
-up anywhere else.
+Your places, settings and last forecast are kept in the app's private storage. Uninstalling
+Aquilo removes them. **Export settings** in the menu writes a file that you choose. Nothing is
+backed up anywhere else.
 
 ## Gadgetbridge
 
-If Gadgetbridge is installed and the option is on, Aquilo hands the forecast to it on your phone.
-Nothing is sent over the internet for this.
+If Gadgetbridge is installed and the option is on, Aquilo hands it the forecast on your phone.
+Nothing goes over the internet for this.

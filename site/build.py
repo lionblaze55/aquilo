@@ -200,8 +200,8 @@ def build_download(releases):
 <h2>Installing</h2>
 <ol>
   <li>Download the APK on your phone.</li>
-  <li>Open it. Android asks once to allow installs from your browser or file manager; allow it.</li>
-  <li>Updates install over the top and keep your locations and settings.</li>
+  <li>Open it. Android asks once if your browser may install apps. Allow it.</li>
+  <li>Updates install over the top and keep your places and settings.</li>
 </ol>
 <p class="muted">Needs Android 8.0 or newer. No Google Play Services required.</p>''')
 
@@ -216,7 +216,7 @@ def build_download(releases):
   <div class="prose">{md(r["body"])}</div>
   {f'<p><a href="{r["apk"]}">{html.escape(r["apk_name"])}</a> · {mb(r["size"])}</p>' if r["apk"] else ""}
 </details>''')
-    parts.append(f'<p class="muted small">Every release, with checksums: <a href="{REPO_URL}/releases">GitHub releases</a>.</p>')
+    parts.append(f'<p class="muted small">Every release and its checksum is on <a href="{REPO_URL}/releases">GitHub</a>.</p>')
     parts.append("</section>")
     page("download.html", "Download · Aquilo", "\n".join(parts), "download")
 
