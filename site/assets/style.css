@@ -71,24 +71,53 @@ p { margin: 0 0 1em; }
 .btn.ghost:hover { background: rgba(255, 255, 255, 0.1); }
 .meta { color: rgba(255, 255, 255, 0.75); font-size: 0.9rem; }
 
-/* Hero: a day sky with drifting cloud layers, fading into the night-blue page */
+/* Hero: a sky that follows the visitor's time of day (site.js sets .dusk or .night on <html>),
+   fading into the night-blue page. The day version is a deep afternoon blue rather than a bright
+   midday one, so it isn't glaring on a phone. */
 .hero {
   position: relative; overflow: hidden;
-  background: linear-gradient(180deg, #2a66c9 0%, #4a8fe6 45%, #79b4f0 75%, var(--night) 100%);
+  background: linear-gradient(180deg, #1d4f9e 0%, #3474c9 48%, #5c98dc 78%, var(--night) 100%);
   padding: 80px 0 40px;
 }
+.dusk .hero { background: linear-gradient(180deg, #1b2a5c 0%, #4a4f8c 45%, #c97f73 80%, var(--night) 100%); }
+.night .hero { background: linear-gradient(180deg, #050b1c 0%, #0b1834 55%, #12254a 85%, var(--night) 100%); }
 .hero-sky { position: absolute; inset: 0; pointer-events: none; }
 .clouds {
   position: absolute; left: 0; right: 0;
   background: url("clouds.webp") repeat-x;
   animation: drift linear infinite;
 }
-.clouds.far { top: 34%; height: 260px; background-size: 800px 260px; opacity: 0.55; animation-duration: 240s; }
-.clouds.near { top: -4%; height: 520px; background-size: 1600px 520px; opacity: 0.8; animation-duration: 150s; }
+.clouds.far { top: 34%; height: 260px; background-size: 800px 260px; opacity: 0.45; animation-duration: 240s; }
+.clouds.near { top: -4%; height: 520px; background-size: 1600px 520px; opacity: 0.6; animation-duration: 150s; }
+.dusk .clouds { filter: sepia(0.35) hue-rotate(-20deg) brightness(0.85); }
+.night .clouds { filter: brightness(0.28) saturate(0.6); }
+.night .clouds.near { opacity: 0.45; }
 @keyframes drift { from { background-position-x: 0; } to { background-position-x: 1600px; } }
 .clouds.far { animation-name: drift-far; }
 @keyframes drift-far { from { background-position-x: 0; } to { background-position-x: 800px; } }
+/* Stars, only at night. */
+.stars { position: absolute; inset: 0 0 30% 0; opacity: 0; transition: opacity 0.6s;
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 18%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 27% 42%, #dfe8ff 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 44% 12%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 58% 36%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 71% 8%, #e8eeff 50%, transparent 51%),
+    radial-gradient(1px 1px at 83% 28%, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 92% 52%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 6% 60%, #cfdaff 50%, transparent 51%),
+    radial-gradient(1px 1px at 36% 68%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 64% 58%, #fff 50%, transparent 51%);
+  background-size: 420px 420px;
+}
+.night .stars { opacity: 0.85; }
 @media (prefers-reduced-motion: reduce) { .clouds { animation: none; } }
+/* Phones: smaller, fainter clouds that stay behind the title instead of smearing across the text. */
+@media (max-width: 700px) {
+  .clouds.near { top: -2%; height: 300px; background-size: 920px 300px; opacity: 0.4; }
+  .clouds.far { top: 22%; height: 150px; background-size: 460px 150px; opacity: 0.3; }
+  .night .clouds.near { opacity: 0.3; }
+}
 
 .hero-grid { position: relative; display: grid; grid-template-columns: 1fr 1.1fr; gap: 40px; align-items: center; }
 .hero-copy h1 { margin-bottom: 0.2em; text-shadow: 0 2px 24px rgba(0, 30, 80, 0.35); }

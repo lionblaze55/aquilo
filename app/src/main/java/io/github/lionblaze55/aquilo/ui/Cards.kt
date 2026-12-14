@@ -72,24 +72,29 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as JTextStyle
 import java.util.Locale
 
+/** Colour for precipitation chances and amounts. */
 val PrecipBlue = Color(0xFF8CCBFF)
 
+/** "Today", "Tomorrow" or the weekday name for a date in the place's time zone. */
 fun dayLabel(b: WeatherBundle, date: LocalDate): String = when (date) {
     b.today -> "Today"
     b.today.plusDays(1) -> "Tomorrow"
     else -> date.dayOfWeek.getDisplayName(JTextStyle.SHORT, Locale.getDefault())
 }
 
+/** Stamps a cached weather icon centred on [center], [sizePx] square. */
 fun DrawScope.drawIcon(kind: IconKind, center: Offset, sizePx: Float) {
     val img = IconCache.get(kind, sizePx.toInt())
     drawImage(img, topLeft = Offset(center.x - img.width / 2f, center.y - img.height / 2f))
 }
 
+/** Draws [text] centred horizontally on [cx], with its top at [top]. */
 fun DrawScope.drawCentered(m: TextMeasurer, text: String, cx: Float, top: Float, style: TextStyle) {
     val r = m.measure(text, style)
     drawText(r, topLeft = Offset(cx - r.size.width / 2f, top))
 }
 
+/** A small raindrop shape, [h] tall, centred on ([cx], [cy]). */
 fun DrawScope.drawDrop(cx: Float, cy: Float, h: Float, color: Color) {
     val p = Path().apply {
         moveTo(cx, cy - h * 0.55f)
@@ -104,6 +109,7 @@ fun DrawScope.drawDrop(cx: Float, cy: Float, h: Float, color: Color) {
 
 // ------------------------------------------------------------------ Alerts
 
+/** The orange alert banner at the top of the page when there's an active weather alert. */
 @Composable
 fun AlertBanner(b: WeatherBundle, f: Fmt, is24h: Boolean, onClick: () -> Unit) {
     val a = b.alerts.first()
@@ -125,10 +131,14 @@ fun AlertBanner(b: WeatherBundle, f: Fmt, is24h: Boolean, onClick: () -> Unit) {
 
 // ------------------------------------------------------------------ Hourly
 
+/** One column in the hourly strip: an hour, or a sunrise/sunset that falls between two hours. */
 sealed interface Slot { val time: Long; val temp: Double }
+/** An ordinary hour. */
 data class HourSlot(val p: HourlyPoint) : Slot { override val time get() = p.time; override val temp get() = p.temp }
+/** Sunrise or sunset, with the temperature interpolated between the hours either side. */
 data class SunSlot(override val time: Long, val rise: Boolean, override val temp: Double) : Slot
 
+/** The hourly strip's columns: each hour, with sunrise and sunset slotted in where they fall. */
 fun buildSlots(b: WeatherBundle, hours: List<HourlyPoint>): List<Slot> {
     val out = mutableListOf<Slot>()
     hours.forEachIndexed { i, h ->
@@ -145,6 +155,7 @@ fun buildSlots(b: WeatherBundle, hours: List<HourlyPoint>): List<Slot> {
     return out
 }
 
+/** The hourly forecast card: a one-line summary and the next 24 hours. */
 @Composable
 fun HourlyCard(b: WeatherBundle, f: Fmt, is24h: Boolean) {
     val start = b.nowHourIndex
@@ -159,6 +170,10 @@ fun HourlyCard(b: WeatherBundle, f: Fmt, is24h: Boolean) {
     }
 }
 
+/**
+ * The scrolling hourly strip: time, icon, temperature on a smooth line, and precipitation chance.
+ * Used by the hourly card and the day details screen.
+ */
 @Composable
 fun HourlyStrip(b: WeatherBundle, f: Fmt, is24h: Boolean, hours: List<HourlyPoint>, showNow: Boolean) {
     val slots = remember(b, hours) { buildSlots(b, hours) }
@@ -234,6 +249,7 @@ fun HourlyStrip(b: WeatherBundle, f: Fmt, is24h: Boolean, hours: List<HourlyPoin
 
 // ------------------------------------------------------------------ Nowcast (next 2 hours)
 
+/** The two-hour rain nowcast: a bar per 15 minutes and when rain starts or stops. */
 @Composable
 fun NowcastCard(b: WeatherBundle, f: Fmt, is24h: Boolean) {
     val now = System.currentTimeMillis() / 1000
@@ -269,6 +285,7 @@ fun NowcastCard(b: WeatherBundle, f: Fmt, is24h: Boolean) {
 
 // ------------------------------------------------------------------ Daily
 
+/** The 10-day forecast card. Tapping a day opens its details. */
 @Composable
 fun DailyCard(b: WeatherBundle, f: Fmt, onClick: (Int) -> Unit) {
     val days = b.forecastDays.take(10)
@@ -298,6 +315,7 @@ fun DailyCard(b: WeatherBundle, f: Fmt, onClick: (Int) -> Unit) {
 
 // ------------------------------------------------------------------ Radar entry
 
+/** The small radar preview card that opens the radar map. */
 @Composable
 fun RadarCard(onClick: () -> Unit) {
     GlassCard(onClick = onClick) {
@@ -320,6 +338,7 @@ fun RadarCard(onClick: () -> Unit) {
 
 // ------------------------------------------------------------------ Footer
 
+/** Credits and update time at the bottom of the page. */
 @Composable
 fun Footer(b: WeatherBundle, is24h: Boolean) {
     val ctx = LocalContext.current

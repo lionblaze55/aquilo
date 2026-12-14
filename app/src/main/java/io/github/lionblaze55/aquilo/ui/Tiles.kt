@@ -60,8 +60,10 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private val UvColors = listOf(Color(0xFF55C46B), Color(0xFFF2D43D), Color(0xFFF59A3B), Color(0xFFE8453C), Color(0xFFA35BD6))
+/** Colours for the AQI levels, good to hazardous. */
 val AqiColors = listOf(Color(0xFF4CC46A), Color(0xFFF2D03B), Color(0xFFF5973A), Color(0xFFE8453C), Color(0xFF9C4FC9), Color(0xFF8A2442))
 
+/** A half-width detail tile with a title. */
 @Composable
 private fun Tile(title: String, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     // Grows with large font sizes instead of clipping; rows give both tiles the same height.
@@ -72,6 +74,7 @@ private fun Tile(title: String, modifier: Modifier, content: @Composable ColumnS
     }
 }
 
+/** The large value in a tile, with an optional unit. */
 @Composable
 private fun BigValue(text: String, unit: String? = null) {
     Row(verticalAlignment = Alignment.Bottom) {
@@ -80,12 +83,14 @@ private fun BigValue(text: String, unit: String? = null) {
     }
 }
 
+/** The explanation line at the bottom of a tile. */
 @Composable
 private fun ColumnScope.Footnote(text: String) {
     Spacer(Modifier.weight(1f))
     Text(text, color = TextDim, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
 }
 
+/** A coloured scale bar with a marker at [fraction] (UV, AQI). */
 private fun DrawScope.scaleBar(colors: List<Color>, fraction: Float) {
     val h = 6.dp.toPx(); val y = size.height / 2 - h / 2
     drawRoundRect(Brush.horizontalGradient(colors), Offset(0f, y), Size(size.width, h), CornerRadius(h / 2))
@@ -94,6 +99,7 @@ private fun DrawScope.scaleBar(colors: List<Color>, fraction: Float) {
     drawCircle(Color.White, h * 0.8f, Offset(x, size.height / 2))
 }
 
+/** The grid of detail tiles: UV index, humidity, wind, feels like and the rest. */
 @Composable
 fun DetailTiles(b: WeatherBundle, f: Fmt) {
     val c = b.current
@@ -183,6 +189,7 @@ fun DetailTiles(b: WeatherBundle, f: Fmt) {
     }
 }
 
+/** Wind direction dial with a needle. */
 @Composable
 private fun Compass(dir: Int, modifier: Modifier) {
     val m = rememberTextMeasurer()
@@ -216,6 +223,7 @@ private fun Compass(dir: Int, modifier: Modifier) {
     }
 }
 
+/** Pressure dial: the reading marked on a 270° arc running from 960 to 1060 hPa. */
 @Composable
 private fun PressureGauge(hpa: Double, modifier: Modifier) {
     Canvas(modifier) {
@@ -233,6 +241,7 @@ private fun PressureGauge(hpa: Double, modifier: Modifier) {
 
 // ------------------------------------------------------------------ Sun
 
+/** Sunrise and sunset with the sun's arc across the day. */
 @Composable
 fun SunCard(b: WeatherBundle, is24h: Boolean) {
     val d = b.todayDaily ?: return
@@ -299,6 +308,7 @@ fun SunCard(b: WeatherBundle, is24h: Boolean) {
 
 // ------------------------------------------------------------------ Moon
 
+/** A flat moon phase icon: dark disc with the lit part on top. */
 fun DrawScope.drawMoonPhase(phase: Double, center: Offset, r: Float) {
     drawCircle(Color(0xFF3A3F4B), r, center)
     val t = cos(2 * PI * phase).toFloat()
@@ -316,6 +326,10 @@ fun DrawScope.drawMoonPhase(phase: Double, center: Offset, r: Float) {
     drawCircle(Color.White.copy(alpha = 0.12f), r, center, style = Stroke(1.dp.toPx()))
 }
 
+/**
+ * The Moon card: tonight's moon, its phase, moonrise and moonset. Tapping it opens the moon view,
+ * or in Moon mode scrolls back up to the moon.
+ */
 @Composable
 fun MoonCard(b: WeatherBundle, is24h: Boolean, onClick: (() -> Unit)? = null) {
     val today = b.todayDaily ?: return
@@ -352,6 +366,7 @@ fun MoonCard(b: WeatherBundle, is24h: Boolean, onClick: (() -> Unit)? = null) {
     }
 }
 
+/** A label and value in the Moon card. */
 @Composable
 private fun MoonStat(label: String, value: String, modifier: Modifier) {
     Column(modifier) {
@@ -362,6 +377,7 @@ private fun MoonStat(label: String, value: String, modifier: Modifier) {
 
 // ------------------------------------------------------------------ Air quality
 
+/** The air quality card: index, level, advice and the main pollutants. */
 @Composable
 fun AirQualityCard(b: WeatherBundle, s: AppSettings) {
     val air = b.air ?: return
@@ -415,6 +431,7 @@ fun AirQualityCard(b: WeatherBundle, s: AppSettings) {
     }
 }
 
+/** The pollen card: each pollen type with its level. */
 @Composable
 fun PollenCard(b: WeatherBundle) {
     val pollen = b.air?.pollen ?: return

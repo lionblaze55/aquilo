@@ -23,8 +23,13 @@ class WeatherRepository(private val context: Context, private val settings: Sett
     private val locks = ConcurrentHashMap<String, kotlinx.coroutines.sync.Mutex>()
     private val dir = File(context.filesDir, "weather").apply { mkdirs() }
 
+    /** Cache file for a place id, with unsafe characters replaced. */
     private fun file(id: String) = File(dir, "${id.replace(Regex("[^A-Za-z0-9_\\-]"), "_")}.json")
 
+    /**
+     * The last saved forecast for a place, from memory or disk, or null if there isn't one (or the
+     * place has moved since it was saved).
+     */
     fun cached(place: Place): WeatherBundle? {
         mem[place.id]?.let { if (samePlace(it.place, place)) return it.copy(place = place) }
         val f = file(place.id)
@@ -38,8 +43,14 @@ class WeatherRepository(private val context: Context, private val settings: Sett
         }.getOrNull()
     }
 
+    /** Whether two places are close enough (about 5 km) to share a cached forecast. */
     private fun samePlace(a: Place, b: Place) = kotlin.math.abs(a.lat - b.lat) < 0.05 && kotlin.math.abs(a.lon - b.lon) < 0.05
 
+    /**
+     * Whether a forecast should be fetched again: missing, older than [maxAgeMin] minutes, or from
+     * a
+     * different forecast model than the one now chosen.
+     */
     fun isStale(b: WeatherBundle?, maxAgeMin: Int = 15): Boolean =
         b == null || System.currentTimeMillis() - b.fetchedAt > maxAgeMin * 60_000L || b.model != settings.value.model
 
@@ -55,10 +66,15 @@ class WeatherRepository(private val context: Context, private val settings: Sett
         }
     }
 
+    /** Mutex.withLock that also works from an inline function returning from its caller. */
     private suspend inline fun <T> kotlinx.coroutines.sync.Mutex.withLockCompat(block: () -> T): T {
         lock(); try { return block() } finally { unlock() }
     }
 
+    /**
+     * Fetches forecast, air quality and alerts for a place, saves the raw responses and returns the
+     * bundle.
+     */
     private suspend fun fetch(place: Place): Result<WeatherBundle> =
         runCatching {
             val model = settings.value.model
@@ -86,6 +102,7 @@ class WeatherRepository(private val context: Context, private val settings: Sett
             }
         }
 
+    /** Forgets a place's cached forecast (when the place is removed). */
     fun delete(id: String) {
         mem.remove(id)
         file(id).delete()

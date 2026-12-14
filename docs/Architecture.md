@@ -20,7 +20,7 @@ work/      background jobs          (refresh, notifications, Gadgetbridge)
    then sets `ready`. `MainActivity` holds its first frame until then (max 0.8 s), so the app
    appears complete instead of assembling on screen.
 4. **Screens** (`ui/`) read the view-model's flows. `AppRoot` in `MainActivity.kt` switches
-   between Home, Locations, Search, Day, Radar and Alerts with motion-aware transitions.
+   between Home, Locations, Search, Day, Radar, Alerts and Moon with motion-aware transitions.
 5. **Background work** (`work/Work.kt`) refreshes on a schedule, then updates notifications,
    widgets and Gadgetbridge.
 
@@ -29,9 +29,11 @@ work/      background jobs          (refresh, notifications, Gadgetbridge)
 ```
 HomeScreen
 ├─ SharedSky                one animated sky behind all pages; cross-fades while you swipe
+│                           (plus Moon mode's clear sky, faded by nightK)
 ├─ HorizontalPager          one WeatherPage per place
 │   └─ WeatherPage
 │       ├─ Column (scroll)  [MoonHero] · Header · alert · hourly · nowcast · 10-day · tiles · …
+│       ├─ [MoonSky]        Moon mode's clear sky over the real one while the moon shows
 │       ├─ top fade         dark gradient under the status bar
 │       └─ location pill    appears once you scroll past the header
 ├─ BottomBar                locations/menu · page dots · search
@@ -43,23 +45,25 @@ gets through `LocalGlass`.
 
 ## Moon mode
 
-When it's on, each page starts with `MoonHero` (`ui/MoonHero.kt`), as tall as the window minus the
-navigation bar and the bottom bar (`heroPx` in `WeatherPage`), so the slider sits near the bottom
-and the moon (up to 360 dp) takes the rest. The night picked on the
-timeline (`moonOffset`) is held by `WeatherPage`.
+When it's on, each page starts with `MoonHero` (`ui/MoonHero.kt`). It's as tall as the window
+minus the navigation bar and the bottom bar (`heroPx` in `WeatherPage`), so the slider sits near
+the bottom of the screen and the moon (up to 360 dp) takes the rest. The night picked on the
+timeline (`moonOffset`) is held by `WeatherPage`. Behind the moon is Moon mode's own clear sky
+(`MoonSky`, see [Rendering](Rendering.md#moon-modes-sky-moonsky-uihomescreenkt)).
 
 With Moon mode off, tapping the Moon card opens `MoonScreen` (`Screen.Moon`): the same `MoonHero`
-filling one non-scrolling screen.
+filling one screen that doesn't scroll.
 
 With **Moon lover** on, `MoonHero(lore = true)` adds a frosted bar between the stats and the
-timeline (`LoreChips`), in both places, split into four equal sections: Moon, Energy, Sign and
-Wheel, each with a symbol and chevron above its headline. Font scaling is capped at 115% inside
-the bar so it keeps its height. Text comes from `data/MoonLore.kt`. Tapping one opens its details in a panel that slides
-up over the moon and its stats from just above the buttons (`LoreSheet`), leaving the buttons and
-the timeline uncovered; the open button is lit and its chevron
-flips. Tapping the button again, or the moon around the panel, closes it. The panel overlays the moon instead
-of taking space, so the hero keeps its height and the page scrolls the same whether a section is
-open or not. Long sections scroll inside the panel.
+timeline (`LoreChips`), in both places. It's split into four equal sections (Moon, Energy, Sign,
+Wheel), each with a symbol and chevron above its headline. Font scaling is capped at 115% inside
+the bar so it keeps its height with large system fonts. The text comes from `data/MoonLore.kt`.
+
+Tapping a section opens its details in a panel (`LoreSheet`) that slides up over the moon and its
+stats from just above the bar, leaving the bar and the timeline uncovered. The open section is lit
+and its chevron flips. Tapping it again, or the moon around the panel, closes it. The panel
+overlays the moon instead of taking space, so the moon area keeps its height and the page scrolls
+the same whether a section is open or not. Long sections scroll inside the panel.
 
 In Moon mode the Moon card is also shown on the weather page; tapping it animates the page back
 to the top (`scroll.animateScrollTo(0)`), where the moon is. Scrolling uses a custom

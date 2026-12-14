@@ -1,3 +1,14 @@
+// The hero sky follows the visitor's local time: day, dusk (around sunrise and sunset) or night.
+(function () {
+  var h = new Date().getHours();
+  var cls = h >= 20 || h < 6 ? "night" : (h >= 17 || h < 8 ? "dusk" : "");
+  if (cls) document.documentElement.classList.add(cls);
+  // At night, lead with the darker screenshots so the page isn't a bright daytime screen.
+  if (cls === "night") document.querySelectorAll("img[data-night]").forEach(function (img) {
+    img.src = img.getAttribute("data-night");
+  });
+})();
+
 // Keeps the download buttons current between site builds: asks GitHub for the latest release
 // and updates the links if a newer one is out. If the request fails, the built links stay.
 (function () {

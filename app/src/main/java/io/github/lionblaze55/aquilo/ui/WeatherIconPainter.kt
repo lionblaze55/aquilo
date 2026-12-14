@@ -30,6 +30,7 @@ object WeatherIconPainter {
     }
     private val cache = LruCache<String, Bitmap>(80)
 
+    /** The icon as a bitmap of [px] pixels square. */
     fun bitmap(kind: IconKind, px: Int): Bitmap {
         val key = "${kind.name}-$px"
         cache.get(key)?.let { return it }
@@ -39,6 +40,10 @@ object WeatherIconPainter {
         return bmp
     }
 
+    /**
+     * Draws an icon onto a canvas [size] pixels square. All shapes are drawn on a 100-unit grid and
+     * scaled.
+     */
     @Synchronized
     fun draw(c: Canvas, size: Float, kind: IconKind) {
         c.save()
@@ -73,6 +78,7 @@ object WeatherIconPainter {
         c.restore()
     }
 
+    /** A sun with an optional ring of rays. */
     private fun sun(c: Canvas, cx: Float, cy: Float, r: Float, rays: Boolean) {
         fill.color = -1; fill.shader = RadialGradient(cx, cy, r * 2.1f, intArrayOf(0x55FFC83D, 0x22FFB020, 0x00FFB020), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
         c.drawCircle(cx, cy, r * 2.1f, fill)
@@ -93,6 +99,7 @@ object WeatherIconPainter {
         fill.shader = null
     }
 
+    /** A crescent moon. */
     private fun moon(c: Canvas, cx: Float, cy: Float, r: Float) {
         val p = Path().apply { addCircle(cx, cy, r, Path.Direction.CW) }
         val cut = Path().apply { addCircle(cx + r * 0.58f, cy - r * 0.38f, r * 0.86f, Path.Direction.CW) }
@@ -104,6 +111,7 @@ object WeatherIconPainter {
         fill.shader = null
     }
 
+    /** The outline of one cloud, [w] wide, centred on ([cx], [cy]). */
     private fun cloudPath(cx: Float, cy: Float, w: Float): Path {
         val p = Path()
         p.addCircle(cx - w * 0.22f, cy + w * 0.03f, w * 0.19f, Path.Direction.CW)
@@ -115,6 +123,7 @@ object WeatherIconPainter {
         return p
     }
 
+    /** A cloud with soft shading; [dark] for storm and rain clouds. */
     private fun cloud(c: Canvas, cx: Float, cy: Float, w: Float, dark: Boolean) {
         val p = cloudPath(cx, cy, w)
         val top = cy - w * 0.37f; val bottom = cy + w * 0.22f
@@ -129,6 +138,7 @@ object WeatherIconPainter {
         fill.shader = null
     }
 
+    /** [n] raindrops under a cloud, [len] long, at the given x positions or spread evenly. */
     private fun drops(c: Canvas, n: Int, len: Float, top: Float = 64f, xs: FloatArray? = null) {
         stroke.color = -1; stroke.shader = LinearGradient(0f, top, 0f, top + len + 8, 0xFF7CC4FF.toInt(), 0xFF2F86F0.toInt(), Shader.TileMode.CLAMP)
         stroke.strokeWidth = 5.2f
@@ -144,6 +154,7 @@ object WeatherIconPainter {
         stroke.shader = null
     }
 
+    /** One small six-armed snowflake. */
     private fun flake(c: Canvas, x: Float, y: Float, r: Float) {
         stroke.shader = null
         stroke.color = 0xFFFFFFFF.toInt()
@@ -157,12 +168,14 @@ object WeatherIconPainter {
         c.drawCircle(x, y, r * 0.18f, stroke)
     }
 
+    /** [n] snowflakes under a cloud. */
     private fun flakes(c: Canvas, n: Int, top: Float = 66f) {
         val pts = if (n == 3) listOf(32f to top + 4, 50f to top + 18, 68f to top + 4)
         else listOf(24f to top + 2, 40f to top + 16, 56f to top + 2, 72f to top + 16, 48f to top + 30)
         pts.forEach { (x, y) -> flake(c, x, y, 7.5f) }
     }
 
+    /** A lightning bolt. */
     private fun bolt(c: Canvas, x: Float, y: Float) {
         val p = Path().apply {
             moveTo(x + 4f, y); lineTo(x - 12f, y + 22f); lineTo(x - 1f, y + 22f)
@@ -173,12 +186,14 @@ object WeatherIconPainter {
         fill.shader = null
     }
 
+    /** Hail stones under a cloud. */
     private fun hail(c: Canvas) {
         fill.shader = null
         fill.color = 0xFFE6F3FF.toInt()
         listOf(28f to 70f, 72f to 72f, 36f to 88f, 66f to 90f).forEach { (x, y) -> c.drawCircle(x, y, 4.6f, fill) }
     }
 
+    /** Fog lines. */
     private fun fog(c: Canvas) {
         stroke.shader = null
         stroke.color = 0xFFE3E9F0.toInt()
@@ -188,6 +203,7 @@ object WeatherIconPainter {
         c.drawLine(14f, 92f, 66f, 92f, stroke)
     }
 
+    /** Sun on the horizon with an arrow, for sunrise or sunset. */
     private fun horizon(c: Canvas, rise: Boolean) {
         c.save()
         c.clipRect(0f, 0f, 100f, 66f)

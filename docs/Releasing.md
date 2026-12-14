@@ -43,6 +43,9 @@ The site is built by `site/build.py` and published by the **Website** workflow w
 
 - Landing page: `site/pages/index.html`. Shared header and footer: `site/template.html`.
 - Styles: `site/assets/style.css`. Screenshots: `site/assets/shots/`.
+- The landing page's sky follows the visitor's local time (day, dusk or night with stars) and at
+  night leads with the darker screenshots; both are set by a small script in `site/template.html`
+  and `site/assets/site.js`. Phones get smaller, fainter clouds (`@media (max-width: 700px)`).
 - Wiki pages are the files in `docs/`; add new ones to the `WIKI` list in `site/build.py`.
 
 To preview locally:

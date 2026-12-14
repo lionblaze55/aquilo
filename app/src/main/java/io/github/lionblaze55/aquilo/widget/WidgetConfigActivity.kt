@@ -73,6 +73,7 @@ class WidgetConfigActivity : ComponentActivity() {
         setContent { AquiloTheme { ConfigScreen(id) } }
     }
 
+    /** The widget settings screen: a live preview, then place, background and opacity. */
     @Composable
     private fun ConfigScreen(id: Int) {
         val c = LocalListColors.current
@@ -83,6 +84,7 @@ class WidgetConfigActivity : ComponentActivity() {
         val places = remember { allPlaces() }
         val scope = rememberCoroutineScope()
 
+        /** Saves the settings, redraws the widget and closes. */
         fun done() {
             WidgetPrefs.set(this, id, WidgetConfig(placeId, bg, opacity))
             scope.launch {
@@ -144,6 +146,7 @@ class WidgetConfigActivity : ComponentActivity() {
         }
     }
 
+    /** The small sample shown for each background choice. */
     private fun swatch(b: WidgetBg): Brush = when (b) {
         WidgetBg.WEATHER -> Brush.verticalGradient(skyGradient(Sky.PARTLY, false, false))
         WidgetBg.LIGHT -> Brush.verticalGradient(listOf(Color(0xFFFCFCFC), Color(0xFFF0F0F0)))
@@ -151,6 +154,7 @@ class WidgetConfigActivity : ComponentActivity() {
         WidgetBg.NONE -> Brush.linearGradient(listOf(Color(0xFFD0D0D0), Color.White, Color(0xFFD0D0D0), Color.White))
     }
 
+    /** A preview of the widget with the chosen settings. */
     @Composable
     private fun Preview(placeId: String?, bg: WidgetBg, opacity: Int) {
         val place = placeId?.let { id -> allPlaces().firstOrNull { it.id == id } } ?: primaryPlace()

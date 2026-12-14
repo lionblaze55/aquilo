@@ -1,8 +1,10 @@
 /*
  * The animated sky behind everything. Two layers:
- *   1. Landscape: a soft painted sky (gradient, horizon glow, cloud field), painted once per weather
- *      and light level on a background thread, cached, and shared with the frosted cards.
- *   2. The live layer on top: drifting clouds, sun, moon, stars, rain, snow, fog, lightning.
+ *   1. Landscape: a painted sky (gradient, horizon glow, a textured cloud field on cloudy skies with
+ *      the sun under it), painted once per weather and light level on a background thread, cached,
+ *      and shared with the frosted cards (with a dim sun glow added to their copy).
+ *   2. The live layer on top: two seamless cloud layers drifting with the wind, the sun, moon,
+ *      stars, rain and snow (as much as is actually falling), fog and lightning.
  * Per-weather amounts are in the scene() table (search "HAND-TUNING"). Performance rule: nothing
  * in the per-frame draw block should allocate; build brushes, paths and bitmaps in drawWithCache
  * or once in SkyArt.
@@ -67,6 +69,7 @@ import kotlin.random.Random
 
 /** Small, fast value noise used to paint the scene. */
 internal object Noise {
+    /** A repeatable pseudo-random value in 0..1 for lattice point ([x], [y]) and seed [s]. */
     private fun hash(x: Int, y: Int, s: Int): Float {
         var h = x * 374761393 + y * 668265263 + s * 1442695041
         h = (h xor (h ushr 13)) * 1274126177
@@ -74,6 +77,7 @@ internal object Noise {
         return (h and 0xFFFFFF) / 16777215f
     }
 
+    /** Smooth value noise at ([x], [y]): random values on a grid, blended with a smoothstep. */
     fun value(x: Float, y: Float, s: Int): Float {
         val fx = floor(x); val fy = floor(y)
         val xi = fx.toInt(); val yi = fy.toInt()
@@ -83,6 +87,10 @@ internal object Noise {
         return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
     }
 
+    /**
+     * Fractal noise: [oct] layers of value noise, each twice as fine and half as strong. Gives the
+     * clouds their billowy detail.
+     */
     fun fbm(x: Float, y: Float, s: Int, oct: Int = 5): Float {
         var sum = 0f; var amp = 0.5f; var f = 1f; var norm = 0f
         for (i in 0 until oct) { sum += amp * value(x * f, y * f, s + i * 17); norm += amp; amp *= 0.5f; f *= 2.03f }
@@ -90,12 +98,15 @@ internal object Noise {
     }
 }
 
+/** Smoothstep from [a] to [b] (works with a > b too, as a falling edge). */
 private fun sstep(a: Float, b: Float, x: Float): Float {
     val t = ((x - a) / (b - a)).coerceIn(0f, 1f)
     return t * t * (3 - 2 * t)
 }
 
+/** Linear blend from [a] to [b]. */
 private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
+/** Linear blend between two colours, alpha included. */
 private fun lerpColor(a: Color, b: Color, t: Float) = Color(lerp(a.red, b.red, t), lerp(a.green, b.green, t), lerp(a.blue, b.blue, t), lerp(a.alpha, b.alpha, t))
 
 /**
@@ -111,6 +122,7 @@ internal object Landscape {
     /** Tests paint synchronously so screenshots are deterministic. */
     @Volatile var synchronous = false
 
+    /** A painted sky: the full image and a small blurred copy for the frosted cards. */
     class Painted(val scene: ImageBitmap, val glass: ImageBitmap)
 
     private val cache = android.util.LruCache<String, Painted>(10)
@@ -122,14 +134,20 @@ internal object Landscape {
     const val W = 360
     const val H = 800
 
+    /**
+     * Cache key for a painted sky. Altitude is rounded to a degree and sun position to a tenth, so
+     * the sky is only repainted when the change would show.
+     */
     fun key(sky: Sky, alt: Float, sunPos: Float, w: Int = W, h: Int = H) =
         "${sky.name}|${alt.roundToInt()}|${(sunPos * 10).roundToInt()}|$w|$h"
 
     /** The frosted-glass copy for a sky if it's already painted, so cards look right from the first frame. */
     fun cachedGlass(sky: Sky, alt: Float, sunPos: Float): ImageBitmap? = cache.get(key(sky, alt, sunPos))?.glass
 
+    /** A painted sky by cache key, if it's been painted. */
     fun cached(key: String): Painted? = cache.get(key)
 
+    /** The painted sky for a weather type and sun position, from the cache or painted now. */
     fun render(sky: Sky, alt: Float, sunPos: Float, w: Int = W, h: Int = H): Painted {
         val k = key(sky, alt, sunPos, w, h)
         cache.get(k)?.let { return it }
@@ -161,10 +179,19 @@ internal object Landscape {
         else -> 0f
     }
 
+    /** This colour as an RGB float array, for per-pixel maths. */
     private fun Color.f() = floatArrayOf(red, green, blue)
+    /** Linear blend between two RGB arrays. */
     private fun mixA(a: FloatArray, b: FloatArray, t: Float) = FloatArray(3) { a[it] + (b[it] - a[it]) * t }
+    /** An RGB array scaled by [k]. */
     private fun scale(a: FloatArray, k: Float) = FloatArray(3) { a[it] * k }
 
+    /**
+     * Paints the still sky: gradient for the sun's altitude, the sun's glow near the horizon, the
+     * textured cloud field on cloudy skies (with the sun painted under it), fog, and a little
+     * dither to
+     * stop banding. Pixel by pixel on the CPU; runs once per sky and is cached.
+     */
     fun paint(sky: Sky, alt: Float, sunPos: Float, w: Int, h: Int): Bitmap {
         val p = skyPalette(sky, alt)
         val l = ((alt + 6f) / 20f).coerceIn(0.08f, 1f)
@@ -277,6 +304,7 @@ internal object Landscape {
         return out
     }
 
+    /** The frosted-glass copy: shrunk to a fifth and box-blurred three times. */
     private fun glass(src: Bitmap): Bitmap {
         val w = max(8, src.width / 5); val h = max(8, src.height / 5)
         val half = Bitmap.createScaledBitmap(src, max(8, src.width / 2), max(8, src.height / 2), true)
@@ -287,8 +315,10 @@ internal object Landscape {
         return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
     }
 
+    /** In-place box blur of radius [r] over packed ARGB pixels, horizontal then vertical. */
     private fun boxBlur(px: IntArray, w: Int, h: Int, r: Int) {
         val tmp = IntArray(px.size)
+        /** One blur pass along rows or columns, using a running sum. */
         fun pass(src: IntArray, dst: IntArray, horizontal: Boolean) {
             val n = if (horizontal) w else h; val lines = if (horizontal) h else w
             for (line in 0 until lines) for (i in 0 until n) {
@@ -385,6 +415,7 @@ internal object SkyArt {
         val xj = (xi + 1) % period
         val xf = x - fx; val yf = y - fy
         val u = xf * xf * (3 - 2 * xf); val v = yf * yf * (3 - 2 * yf)
+        /** Lattice value for a wrapped grid point. */
         fun h(a: Int, b: Int): Float {
             var k = a * 374761393 + b * 668265263 + s * 1442695041
             k = (k xor (k ushr 13)) * 1274126177
@@ -395,6 +426,7 @@ internal object SkyArt {
         return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
     }
 
+    /** Fractal version of [pvalue], still repeating every [period] cells (each octave doubles it). */
     private fun pfbm(x: Float, y: Float, period: Int, s: Int, oct: Int): Float {
         var sum = 0f; var amp = 0.5f; var f = 1; var norm = 0f
         for (i in 0 until oct) { sum += amp * pvalue(x * f, y * f, period * f, s + i * 17); norm += amp; amp *= 0.5f; f *= 2 }
@@ -433,6 +465,7 @@ internal object SkyArt {
         return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
     }
 
+    /** A soft horizontal haze band, stretched across the screen for fog. */
     private fun fogBitmap(): Bitmap {
         val bmp = Bitmap.createBitmap(1000, 200, Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(bmp)
@@ -443,6 +476,7 @@ internal object SkyArt {
         return bmp
     }
 
+    /** A soft round dot with a bright centre: star glints, falling snow and bokeh. */
     private fun bokehBitmap(): Bitmap {
         val bmp = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -452,6 +486,7 @@ internal object SkyArt {
         return bmp
     }
 
+    /** A thin vertical streak that fades at both ends: one raindrop. */
     private fun streakBitmap(): Bitmap {
         val bmp = Bitmap.createBitmap(4, 160, Bitmap.Config.ARGB_8888)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -463,6 +498,10 @@ internal object SkyArt {
 
 }
 
+/**
+ * One raindrop, snowflake or star: position (0..1), depth [z] (0 far, 1 near), a random
+ * [phase] and which of the [variant] designs to use.
+ */
 private class Particle(val x: Float, val y: Float, val z: Float, val phase: Float, val variant: Int)
 
 // =============================================================================================
@@ -489,9 +528,12 @@ private data class Scene(
 // equivalent). Light rain is about 0.5 mm/h, moderate 2.5, heavy 8+. Snow is measured as melted
 // water, so 1 mm/h is already steady snow. Logarithmic: the step from none to light shows the most.
 private fun dropsFor(rate: Double): Float = (25 + 175 * ln(1 + rate.coerceAtLeast(0.0))).toFloat().coerceIn(25f, 480f)
+/** Snowflakes on screen for a snowfall rate in mm/h of water; same idea as [dropsFor]. */
 private fun flakesFor(rate: Double): Float = (50 + 170 * ln(1 + 1.5 * rate.coerceAtLeast(0.0))).toFloat().coerceIn(50f, 480f)
+/** Rounded to the nearest [step], and at least [step]. */
 private fun Float.roundTo(step: Int): Int = ((this / step).roundToInt() * step).coerceAtLeast(step)
 
+/** Which effects each weather type gets: cloud layers, rain, snow, fog, lightning. HAND-TUNING. */
 private fun scene(sky: Sky) = when (sky) {
     Sky.CLEAR -> Scene(farClouds = 0.3f)
     Sky.PARTLY -> Scene(nearClouds = 0.95f, farClouds = 0.8f)
@@ -675,6 +717,7 @@ private class SunArt(scope: androidx.compose.ui.draw.CacheDrawScope, x: Float, v
         } else { rays = null; rayBrush = null }
     }
 
+    /** Draws the sun: bloom, glow, rays (slowly turning when animated) and core. [shown] fades it. */
     fun draw(d: DrawScope, t: Float, animated: Boolean, shown: Float = 1f) = with(d) {
         val pulse = (if (animated) 0.95f + 0.05f * sin(t * 0.6f) else 1f) * shown
         drawCircle(bloom, bloomR, c, alpha = shown)
@@ -709,6 +752,7 @@ private fun DrawScope.drawCloudLayer(img: ImageBitmap, t: Float, speed: Float, d
     }
 }
 
+/** Draws the moon in the sky (when Moon mode isn't showing it): its phase disc and a soft glow. */
 private fun DrawScope.drawMoon(phase: Float, visibility: Float, horizonY: Float, glow: Brush) {
     val c = Offset(size.width * 0.76f, horizonY * 0.2f)
     val r = size.width * 0.055f
@@ -720,6 +764,7 @@ private fun DrawScope.drawMoon(phase: Float, visibility: Float, horizonY: Float,
 
 private val StarColors = listOf(Color.White, Color.White, Color(0xFFDDE7FF), Color(0xFFFFF1DA), Color(0xFFCFE0FF))
 
+/** Draws the stars, twinkling when animated. [visibility] fades them in through dusk. */
 private fun DrawScope.drawStars(stars: List<Particle>, t: Float, visibility: Float, animated: Boolean) {
     stars.forEach { s ->
         val tw = if (animated) 0.45f + 0.55f * abs(sin(t * (0.4f + s.z * 1.4f) + s.phase)) else 0.5f + 0.5f * s.z
@@ -750,6 +795,7 @@ private fun DrawScope.drawStars(stars: List<Particle>, t: Float, visibility: Flo
     }
 }
 
+/** Draws the falling rain: streaks at several depths, longer and wider up close, slanted by the wind. */
 private fun DrawScope.drawRain(rain: List<Particle>, t: Float, drift: Float, heavy: Boolean, fade: Float) {
     val angle = (drift * 18f).coerceIn(-18f, 18f)
     val img = SkyArt.streak
@@ -809,6 +855,7 @@ private fun DrawScope.drawSnow(snow: List<Particle>, t: Float, drift: Float, fad
     }
 }
 
+/** Draws six soft fog banks drifting slowly sideways around the horizon. */
 private fun DrawScope.drawFog(t: Float, horizonY: Float) {
     val img = SkyArt.fog
     for (i in 0 until 6) {
@@ -822,6 +869,10 @@ private fun DrawScope.drawFog(t: Float, horizonY: Float) {
     }
 }
 
+/**
+ * How bright the lightning flash is at time [t] (0 most of the time, a quick double flicker now and
+ * then).
+ */
 private fun lightningFlash(t: Float): Float {
     val period = 6.8f
     val ph = t % period
@@ -834,12 +885,14 @@ private fun lightningFlash(t: Float): Float {
     }.coerceIn(0f, 1f)
 }
 
+/** Draws a lightning bolt and the sky flash while [flash] is above zero. */
 private fun DrawScope.drawLightning(t: Float, flash: Float, horizonY: Float) {
     drawRect(Color(0xFFDDE6FF).copy(alpha = 0.16f * flash))
     val k = (t / 6.8f).toInt()
     val r = Random(k)
     val steps = 10
     val stepY = horizonY * 0.9f / steps
+    /** One branching bolt segment from [start]: [n] jagged steps, with an occasional side branch. */
     fun bolt(start: Offset, n: Int, spread: Float, width: Float, alphaMul: Float, branch: Boolean) {
         val path = Path(); path.moveTo(start.x, start.y)
         var x = start.x; var y = start.y

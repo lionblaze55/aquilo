@@ -31,13 +31,22 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** The state of the city search. */
 sealed interface SearchState {
+    /** Nothing typed yet. */
     data object Idle : SearchState
+    /** Waiting for results. */
     data object Loading : SearchState
+    /** Places found for the query. */
     data class Results(val places: List<Place>) : SearchState
+    /** The search failed; [message] says why. */
     data class Error(val message: String) : SearchState
 }
 
+/**
+ * Holds the places, their weather, errors and the search state for the main screens, and
+ * runs the refreshes.
+ */
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val settingsStore = AquiloApp.settings
@@ -50,6 +59,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         (if (s.useCurrentLocation && cur != null) listOf(cur) else emptyList()) + saved
     }.stateIn(viewModelScope, SharingStarted.Eagerly, currentList())
 
+    /** The current-location place (if any) followed by the saved places. */
     private fun currentList(): List<Place> {
         val cur = placeStore.current.value
         return (if (settingsStore.value.useCurrentLocation && cur != null) listOf(cur) else emptyList()) + placeStore.saved.value
@@ -109,11 +119,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (settings.value.moonMode) runCatching { MoonRender.warm(); MoonRender.disc(0.25f, 256); MoonRender.disc(0.25f, 512) }
     }
 
+    /** Puts cached forecasts for these places on screen straight away, before any refresh. */
     private fun loadCaches(list: List<Place>) {
         val loaded = list.filter { _weather.value[it.id] == null }.mapNotNull { p -> repo.cached(p)?.let { p.id to it } }
         if (loaded.isNotEmpty()) _weather.update { cur -> loaded.filter { cur[it.first] == null }.toMap() + cur }
     }
 
+    /** Refreshes one place and records the result or the error. */
     private suspend fun refreshOne(p: Place, force: Boolean) {
         repo.refresh(p, force).onSuccess { b ->
             _weather.update { it + (p.id to b) }
@@ -123,6 +135,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Refreshes every place; [force] ignores the cache age. */
     fun refreshAll(force: Boolean = true) {
         if (_refreshing.value) return
         viewModelScope.launch {
@@ -137,6 +150,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Refreshes one place now. */
     fun refresh(p: Place) = viewModelScope.launch {
         _refreshing.value = true
         try {
@@ -164,6 +178,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Called when the location permission dialog closes; finds the location if it was granted. */
     fun onLocationPermission(granted: Boolean) {
         settingsStore.update { it.copy(onboarded = true, useCurrentLocation = granted && it.useCurrentLocation) }
         if (granted) viewModelScope.launch {
@@ -172,11 +187,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Saves a new place and fetches its weather. */
     fun addPlace(p: Place) {
         placeStore.add(p)
         viewModelScope.launch { refreshOne(p, true); afterRefresh() }
     }
 
+    /** Removes places and their cached forecasts. */
     fun removePlaces(ids: Set<String>) {
         if (Place.CURRENT_ID in ids) settingsStore.update { it.copy(useCurrentLocation = false) }
         placeStore.remove(ids)
@@ -185,8 +202,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         afterRefresh()
     }
 
+    /** Saves the saved places in a new order (the current-location place always stays first). */
     fun reorder(saved: List<Place>) = placeStore.reorder(saved.filterNot { it.isCurrent })
 
+    /** Changes settings, then refreshes if the forecast model changed or current location was just
+     * turned on; otherwise just redraws notification and widgets with the new units. */
     fun updateSettings(block: (AppSettings) -> AppSettings) {
         val before = settingsStore.value
         settingsStore.update(block)
@@ -197,6 +217,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!before.useCurrentLocation && after.useCurrentLocation) refreshAll(true)
     }
 
+    /** After a refresh: updates the notification, the widgets and Gadgetbridge. */
     private fun afterRefresh() {
         val ctx = getApplication<Application>()
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {

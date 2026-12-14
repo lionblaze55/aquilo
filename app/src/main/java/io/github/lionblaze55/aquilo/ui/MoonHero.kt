@@ -1,6 +1,8 @@
 /*
- * Moon mode's first screen: the big moon (sweeps to tonight's phase on open), phase name, rise,
- * set and distance, and the 30-night timeline slider (drag sideways or tap to preview a night).
+ * Moon mode's first screen and the moon view: the big moon (sweeps to tonight's phase on open,
+ * pale and blended into the sky by day), phase name, rise, set and distance, the 30-night timeline
+ * slider (drag sideways or tap to preview a night) and, with Moon lover, a bar of four lore
+ * sections whose details slide up over the moon. Also the moon view screen (MoonScreen).
  */
 package io.github.lionblaze55.aquilo.ui
 
@@ -155,6 +157,11 @@ fun DrawScope.drawRealMoon(phase: Float, c: Offset, r: Float, glow: Float = 1f, 
     }
 }
 
+/**
+ * The big moon at the top of Moon mode and in the moon view: the moon lit for the night picked
+ * on the timeline, its phase name and stats, the timeline itself, and (with Moon lover) the row of
+ * lore sections. [offsetDays] is the night being previewed (0 = tonight).
+ */
 @Composable
 fun MoonHero(
     b: WeatherBundle,
@@ -259,6 +266,7 @@ fun MoonHero(
     }
 }
 
+/** A label over a value, centred (moonrise, moonset, distance). */
 @Composable
 private fun Stat(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -286,6 +294,7 @@ private fun MoonTimeline(b: WeatherBundle, now: Long, offsetDays: Float, onPick:
     val measurer = rememberTextMeasurer()
     val df = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
     val sel = offsetDays.roundToInt().coerceIn(0, days - 1)
+    /** The night under a touch at [x] on a track [w] wide. */
     fun dayAt(x: Float, w: Float) = (x / w * days - 0.5f).roundToInt().coerceIn(0, days - 1).toFloat()
     androidx.compose.foundation.layout.Spacer(
         Modifier.fillMaxWidth().height(104.dp).padding(horizontal = 18.dp)
@@ -353,6 +362,7 @@ class LoreNight(b: WeatherBundle, offsetDays: Float) {
     val wheel = MoonLore.nextSabbat(Instant.ofEpochMilli(ms).atZone(b.zone).toLocalDate(), b.place.lat)
 }
 
+/** The lore for the night [offsetDays] ahead, recomputed only when the night changes. */
 @Composable
 internal fun rememberLore(b: WeatherBundle, offsetDays: Float): LoreNight {
     val day = offsetDays.roundToInt()
@@ -463,6 +473,10 @@ private fun androidx.compose.foundation.layout.BoxScope.LoreSheet(lore: LoreNigh
     }
 }
 
+/**
+ * The "This moon" section: the month's moon name, its other name, when it's full, and its
+ * theme, crystal, herb and colour.
+ */
 @Composable
 private fun LoreMoon(lore: LoreNight, b: WeatherBundle) {
     val m = lore.name.moon
@@ -494,6 +508,7 @@ private fun LoreMoon(lore: LoreNight, b: WeatherBundle) {
     }
 }
 
+/** The "Energy" section: what the phase means and a small ritual to try. */
 @Composable
 private fun LoreEnergy(lore: LoreNight) {
     CardTitle(if (lore.day == 0) "Tonight's energy" else "Energy that night")
@@ -504,6 +519,7 @@ private fun LoreEnergy(lore: LoreNight) {
     Text(lore.phase.ritual, color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(top = 2.dp))
 }
 
+/** The "Sign" section: the zodiac sign the moon is in and its mood. */
 @Composable
 private fun LoreSign(lore: LoreNight) {
     CardTitle("Moon sign")
@@ -512,6 +528,7 @@ private fun LoreSign(lore: LoreNight) {
     Text("The mood leans ${lore.sign.mood}.", color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
 }
 
+/** The "Wheel" section: the next festival on the Wheel of the Year, when it is, and ideas for it. */
 @Composable
 private fun LoreWheel(lore: LoreNight) {
     val (sabbat, date, days) = lore.wheel

@@ -31,10 +31,15 @@ import java.time.ZoneId
 import kotlin.math.PI
 import kotlin.math.sin
 
+/**
+ * Made-up weather for the screenshot tests: a full bundle for any weather code, day or night,
+ * with optional rain nowcast and alerts. No network involved.
+ */
 object Fixture {
     val zone: ZoneId = ZoneId.of("America/New_York")
     val settings = AppSettings(TempUnit.F, WindUnit.MPH, PressureUnit.INHG, PrecipUnit.IN, DistUnit.MI, AqiScale.US, motion = Motion.OFF)
 
+    /** A complete forecast for one place with weather [code], built from smooth curves. */
     fun bundle(code: Int, isDay: Boolean, name: String = "Columbus", rain: Boolean = false, alerts: Boolean = false, current: Boolean = true): WeatherBundle {
         val place = Place(if (current) Place.CURRENT_ID else name, name, "Ohio", "United States", "US", 39.96, -83.0, isCurrent = current)
         val start = LocalDate.now(zone).minusDays(1)
@@ -65,12 +70,17 @@ object Fixture {
     }
 }
 
+/**
+ * Renders every screen offline with Robolectric and saves PNGs to app/build/screens/. They're
+ * for looking at, not pixel comparison: a quick way to see every screen after a change.
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w400dp-h860dp-xhdpi", application = android.app.Application::class)
 class ScreenshotTest {
     @get:Rule val rule = androidx.compose.ui.test.junit4.createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
+    /** Renders [content] full screen and saves it as app/build/screens/[name].png. */
     private fun shot(name: String, content: @Composable () -> Unit) {
         io.github.lionblaze55.aquilo.ui.Landscape.synchronous = true
         io.github.lionblaze55.aquilo.ui.MoonRender.context = androidx.test.core.app.ApplicationProvider.getApplicationContext()
@@ -85,6 +95,7 @@ class ScreenshotTest {
 
     private val actions = HomeActions({}, {}, {}, { _, _ -> }, {}, {}, {})
 
+    /** A full weather page for [b], with the shared sky behind it. */
     private fun page(name: String, b: WeatherBundle) = shot(name) {
         WeatherPage(b.place, b, Fixture.settings, 0, 3, true, false, null, {}, actions)
     }
@@ -94,8 +105,10 @@ class ScreenshotTest {
         val day = java.time.LocalDate.now(java.time.ZoneOffset.ofHours(-5)).atStartOfDay(java.time.ZoneOffset.ofHours(-5)).toEpochSecond() * 1000
         io.github.lionblaze55.aquilo.ui.skyClockOverride = day + (hour * 3_600_000).toLong()
     }
+    /** Unpins the sky's clock after each test. */
     @org.junit.After fun resetClock() { io.github.lionblaze55.aquilo.ui.skyClockOverride = null }
 
+    /** Main page: partly cloudy morning with an alert. */
     @Test fun home_partly_day() { at(11.5); page("01_home_partly_day", Fixture.bundle(2, true, alerts = true)) }
     @Test fun home_rain_night() { at(23.0); page("02_home_rain_night", Fixture.bundle(63, false, rain = true)) }
     @Test fun home_clear_day() { at(13.0); page("03_home_clear_day", Fixture.bundle(0, true)) }
@@ -104,6 +117,7 @@ class ScreenshotTest {
     @Test fun home_sunset() { at(17.1); page("04c_home_sunset", Fixture.bundle(0, true)) }
     @Test fun home_clear_night() { at(22.0); page("04d_home_clear_night", Fixture.bundle(0, false)) }
 
+    /** The cards further down the page (tall canvas). */
     @Test @Config(qualifiers = "w400dp-h2900dp-xhdpi")
     fun cards() {
         val b = Fixture.bundle(2, true, rain = true, alerts = true)
@@ -121,6 +135,7 @@ class ScreenshotTest {
         }
     }
 
+    /** The last cards on the page. */
     @Test @Config(qualifiers = "w400dp-h1500dp-xhdpi")
     fun cards2() {
         val b = Fixture.bundle(2, false)
@@ -133,9 +148,11 @@ class ScreenshotTest {
         }
     }
 
+    /** Day details screen. */
     @Test @Config(qualifiers = "w400dp-h1700dp-xhdpi")
     fun day() { val b = Fixture.bundle(2, true); shot("07_day") { DayDetailScreen(b, Fixture.settings, 3) {} } }
 
+    /** Saved places list. */
     @Test
     fun locations() {
         val list = listOf(Fixture.bundle(2, true), Fixture.bundle(63, false, "London", current = false), Fixture.bundle(0, true, "Phoenix", current = false), Fixture.bundle(73, true, "Denver", current = false))
@@ -151,6 +168,7 @@ class ScreenshotTest {
         }
     }
 
+    /** Every weather icon, day and night. */
     @Test
     fun icons() = shot("09_icons") {
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3B6FB0))) {
@@ -162,11 +180,14 @@ class ScreenshotTest {
         }
     }
 
+    /** Weather alert details. */
     @Test
     fun alerts() { val b = Fixture.bundle(73, true, alerts = true); shot("10_alerts") { AlertsScreen(b) {} } }
 
+    /** First-run welcome screen. */
     @Test fun welcome() = shot("11_welcome") { WelcomeScreen({}, {}, animated = false) }
 
+    /** The side drawer. */
     @Test
     fun drawer() {
         val list = listOf(Fixture.bundle(2, true), Fixture.bundle(63, false, "London", current = false), Fixture.bundle(0, true, "Phoenix", current = false))
@@ -177,6 +198,7 @@ class ScreenshotTest {
         }
     }
 
+    /** Writes the Gadgetbridge broadcast payload to a JSON file for inspection. */
     @Test
     fun gadgetbridgePayload() {
         val b = Fixture.bundle(2, true, rain = true)
@@ -188,8 +210,10 @@ class ScreenshotTest {
         org.junit.Assert.assertEquals(24, o.getJSONArray("hourly").length())
     }
 
+    /** Every weather type's sky at several times of day, in a grid. */
     @Test @Config(qualifiers = "w720dp-h1320dp-mdpi")
     fun skies() {
+        /** One tile in the skies grid: its label, weather, sun altitude and sun position. */
         data class Cell(val label: String, val sky: Sky, val alt: Float, val pos: Float)
         val cells = listOf(
             Cell("Clear · noon", Sky.CLEAR, 45f, 0.5f), Cell("Clear · morning", Sky.CLEAR, 12f, 0.2f), Cell("Clear · golden", Sky.CLEAR, 3f, 0.92f),
@@ -217,6 +241,7 @@ class ScreenshotTest {
         }
     }
 
+    /** Rain and snow at light, moderate and heavy rates side by side. */
     @Test
     fun precipLevels() {
         val cells = listOf(Sky.RAIN to 0.3, Sky.RAIN to 2.5, Sky.RAIN to 10.0, Sky.SNOW to 0.2, Sky.SNOW to 1.0, Sky.SNOW to 4.0)
@@ -236,28 +261,33 @@ class ScreenshotTest {
         }
     }
 
+    /** Moon mode at the top of the page. */
     @Test fun moonMode() {
         val b = Fixture.bundle(0, false)
         shot("15_moon_mode") { WeatherPage(b.place, b, Fixture.settings.copy(moonMode = true), 0, 3, true, false, null, {}, actions) }
     }
 
+    /** Moon mode with Moon lover's bar at night. */
     @Test fun moonModeLover() {
         at(21.0)
         val b = Fixture.bundle(0, false)
         shot("15g_moon_mode_lover") { WeatherPage(b.place, b, Fixture.settings.copy(moonMode = true, moonLover = true), 0, 3, true, false, null, {}, actions) }
     }
 
+    /** Moon mode in the daytime (clear Moon mode sky, daytime moon). */
     @Test fun moonModeDay() {
         at(12.5)
         val b = Fixture.bundle(0, true)
         shot("15f_moon_mode_day") { WeatherPage(b.place, b, Fixture.settings.copy(moonMode = true), 0, 3, true, false, null, {}, actions) }
     }
 
+    /** The moon view opened from the Moon card. */
     @Test fun moonView() {
         val b = Fixture.bundle(0, false)
         shot("15c_moon_view") { io.github.lionblaze55.aquilo.ui.MoonScreen(b, Fixture.settings, onBack = {}) }
     }
 
+    /** Moon lover with the Energy section open over the moon. */
     @Test fun moonViewLoverOpen() {
         val b = Fixture.bundle(0, false)
         shot("15e_moon_view_lover_open") {
@@ -269,6 +299,7 @@ class ScreenshotTest {
         }
     }
 
+    /** Moon lover on a night with long headlines, to check they fit. */
     @Test fun moonViewLoverLongNames() {
         // Mid-June: Strawberry moon, and whatever sign and festival that brings, to check long
         // headlines are shown whole.
@@ -284,6 +315,7 @@ class ScreenshotTest {
         }
     }
 
+    /** Moon lover with a large system font and "This moon" open. */
     @Test @Config(fontScale = 1.3f)
     fun moonViewLoverBigFont() {
         // Larger system font, with "This moon" open: the bar must stay tidy and the panel readable.
@@ -297,11 +329,13 @@ class ScreenshotTest {
         }
     }
 
+    /** Moon lover's bar, nothing open. */
     @Test fun moonViewLover() {
         val b = Fixture.bundle(0, false)
         shot("15d_moon_view_lover") { io.github.lionblaze55.aquilo.ui.MoonScreen(b, Fixture.settings.copy(moonLover = true), onBack = {}) }
     }
 
+    /** The moon render through a whole cycle. */
     @Test @Config(qualifiers = "w720dp-h200dp-mdpi")
     fun moonPhases() = shot("16_moon_phases") {
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF0A1330))) {
@@ -312,6 +346,7 @@ class ScreenshotTest {
         }
     }
 
+    /** Day details skies for each weather type. */
     @Test @Config(qualifiers = "w1240dp-h860dp-xhdpi")
     fun daySkies() = shot("17_day_skies") {
         androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {

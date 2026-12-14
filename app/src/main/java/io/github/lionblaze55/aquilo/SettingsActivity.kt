@@ -69,6 +69,7 @@ private const val REQ_NOTIF = 52
 private const val REQ_EXPORT = 61
 private const val REQ_IMPORT = 62
 
+/** All settings, built in code as one preference screen with groups. */
 class SettingsFragment : PreferenceFragment() {
     private var pendingSwitch: String? = null
 
@@ -143,6 +144,10 @@ class SettingsFragment : PreferenceFragment() {
         addPreference(c); c.block()
     }
 
+    /**
+     * Adds a list setting with [options] as (stored value, label) pairs, showing the choice as its
+     * summary.
+     */
     private fun PreferenceCategory.list(key: String, title: String, options: List<Pair<String, String>>): ListPreference {
         val p = ListPreference(activity).apply {
             this.key = key; this.title = title; dialogTitle = title
@@ -155,6 +160,7 @@ class SettingsFragment : PreferenceFragment() {
         return p
     }
 
+    /** Adds an on/off setting. */
     private fun PreferenceCategory.switch(key: String, title: String, summary: String?): SwitchPreference {
         val p = SwitchPreference(activity).apply {
             this.key = key; this.title = title; summary?.let { this.summary = it }
@@ -164,6 +170,7 @@ class SettingsFragment : PreferenceFragment() {
         return p
     }
 
+    /** Adds a row that runs [onClick] (export, import, links). */
     private fun PreferenceCategory.action(title: String, summary: String?, onClick: () -> Unit) {
         addPreference(Preference(activity).apply {
             this.title = title; summary?.let { this.summary = it }
@@ -207,6 +214,7 @@ class SettingsFragment : PreferenceFragment() {
         )
     }
 
+    /** Lets the user pick a backup file to import. */
     private fun import() {
         startActivityForResult(
             Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
@@ -231,13 +239,16 @@ class SettingsFragment : PreferenceFragment() {
     }
 }
 
+/** About: version, data sources, licences and links. */
 class AboutFragment : PreferenceFragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val ctx = activity
         val screen = preferenceManager.createPreferenceScreen(ctx)
         preferenceScreen = screen
+        /** Adds a group to the About screen. */
         fun cat(title: String) = PreferenceCategory(ctx).apply { this.title = title }.also { screen.addPreference(it) }
+        /** Adds an About row that opens [url] when tapped, if given. */
         fun PreferenceCategory.item(title: String, summary: String, url: String? = null) = addPreference(Preference(ctx).apply {
             this.title = title; this.summary = summary
             url?.let { intent = Intent(Intent.ACTION_VIEW, Uri.parse(it)) }
@@ -266,7 +277,9 @@ class AboutFragment : PreferenceFragment() {
     }
 }
 
+/** Reads the app's version from the installed package (no generated BuildConfig needed). */
 object BuildConfigCompat {
+    /** The installed version name, like "1.2.16". */
     fun version(ctx: android.content.Context): String =
         runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: ""
 }

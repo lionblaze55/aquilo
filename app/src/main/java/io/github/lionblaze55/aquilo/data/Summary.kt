@@ -13,11 +13,13 @@ import kotlin.math.roundToInt
 /** Generates the short natural-language forecast lines shown on cards and notifications. */
 object Summary {
 
+    /** Hour label for the hourly strip ("3 PM" or "15"), in the place's time zone. */
     fun hourLabel(b: WeatherBundle, epoch: Long, is24h: Boolean): String {
         val pattern = if (is24h) "HH:mm" else "h a"
         return DateTimeFormatter.ofPattern(pattern, Locale.getDefault()).format(Instant.ofEpochSecond(epoch).atZone(b.zone))
     }
 
+    /** Clock time in the place's time zone ("6:42 PM" or "18:42"). */
     fun timeLabel(b: WeatherBundle, epoch: Long, is24h: Boolean): String {
         val pattern = if (is24h) "HH:mm" else "h:mm a"
         return DateTimeFormatter.ofPattern(pattern, Locale.getDefault()).format(Instant.ofEpochSecond(epoch).atZone(b.zone))
@@ -41,8 +43,13 @@ object Summary {
         else "$word continuing for the next 2 hours."
     }
 
+    /** Minutes rounded up to the next 5, for friendlier "in about 20 min" wording. */
     private fun roundMin(m: Long) = ((m + 4) / 5 * 5)
 
+    /**
+     * The one-line summary under the hourly card title: rain starting or stopping soon from the
+     * nowcast, otherwise what the next hours hold.
+     */
     fun headline(b: WeatherBundle, f: Fmt, is24h: Boolean): String {
         val parts = mutableListOf<String>()
         nowcast(b)?.let { parts += it }
@@ -91,16 +98,19 @@ object Summary {
         return parts.take(2).joinToString(" ")
     }
 
+    /** Today in one sentence: conditions, high and low, and the chance of rain if it's 20% or more. */
     fun dailyLine(b: WeatherBundle, f: Fmt): String {
         val d = b.todayDaily ?: return Conditions.describe(b.current.code, b.current.isDay)
         val chance = if (d.precipProbMax >= 20) " · ${d.precipProbMax}% chance of precipitation" else ""
         return "${Conditions.describe(d.code)}. High ${f.temp(d.tMax)}, low ${f.temp(d.tMin)}$chance."
     }
 
+    /** UV index level name (Low … Extreme). */
     fun uvLevel(uv: Double): String = when (uv.roundToInt()) {
         in 0..2 -> "Low"; in 3..5 -> "Moderate"; in 6..7 -> "High"; in 8..10 -> "Very high"; else -> "Extreme"
     }
 
+    /** What to do about the current UV level. */
     fun uvAdvice(uv: Double): String = when (uv.roundToInt()) {
         in 0..2 -> "No protection needed."
         in 3..5 -> "Wear sunscreen if outside for long."
@@ -108,6 +118,7 @@ object Summary {
         else -> "Avoid the midday sun."
     }
 
+    /** Plain-language visibility ("Clear view.", "Slightly hazy.", "Fog is limiting visibility."). */
     fun visibilityText(m: Double): String = when {
         m.isNaN() -> ""
         m >= 20000 -> "Perfectly clear view."
@@ -117,6 +128,7 @@ object Summary {
         else -> "Fog is limiting visibility."
     }
 
+    /** Why the feels-like temperature differs from the real one (wind, humidity), or that it doesn't. */
     fun feelsText(c: CurrentWeather): String {
         val d = c.feelsLike - c.temp
         return when {
@@ -128,8 +140,10 @@ object Summary {
         }
     }
 
+    /** Text for the humidity card. */
     fun humidityText(c: CurrentWeather, f: Fmt) = "The dew point is ${f.temp(c.dewPoint)} right now."
 
+    /** Category name and level (0–5) for an AQI value on the chosen scale. */
     fun aqiCategory(v: Int, scale: AqiScale): Pair<String, Int> = if (scale == AqiScale.US) when {
         v <= 50 -> "Good" to 0
         v <= 100 -> "Moderate" to 1
@@ -146,6 +160,7 @@ object Summary {
         else -> "Extremely poor" to 5
     }
 
+    /** Health advice for an AQI level. */
     fun aqiAdvice(level: Int) = when (level) {
         0 -> "Air quality is ideal for outdoor activities."
         1 -> "Unusually sensitive people should limit prolonged exertion outdoors."
@@ -155,6 +170,7 @@ object Summary {
         else -> "Stay indoors and keep windows closed."
     }
 
+    /** Level name and number (0–3) for a pollen count of a given type. */
     fun pollenLevel(type: String, v: Double): Pair<String, Int> {
         val (low, high) = when (type) {
             "Grass" -> 20.0 to 200.0

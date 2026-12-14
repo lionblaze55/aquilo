@@ -83,12 +83,14 @@ import java.util.Locale
  * widget settings and new forecasts don't show until the launcher restarts.
  */
 object WidgetUpdater {
+    /** Redraws every Aquilo widget on the home screen with the latest weather and settings. */
     suspend fun updateAll(ctx: Context) {
         listOf(CompactWidget(), SummaryWidget(), StripWidget(), WideWidget(), DailyWidget(), ForecastWidget()).forEach { w ->
             runCatching { refresh(ctx, w) }
         }
     }
 
+    /** Redraws every placed instance of one widget type, bumping its revision so Glance recomposes. */
     private suspend fun refresh(ctx: Context, widget: GlanceAppWidget) {
         GlanceAppWidgetManager(ctx).getGlanceIds(widget.javaClass).forEach { id ->
             androidx.glance.appwidget.state.updateAppWidgetState(ctx, id) { it[RevisionKey] = System.currentTimeMillis() }
@@ -118,6 +120,7 @@ class AppUpdatedReceiver : android.content.BroadcastReceiver() {
 /** Bumped on every update so Glance knows the widget needs redrawing (see WidgetUpdater). */
 internal val RevisionKey = androidx.datastore.preferences.core.longPreferencesKey("aquilo_revision")
 
+/** The ↻ time on a widget: refreshes the weather now. */
 class RefreshCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         Scheduler.refreshNow(context)
@@ -126,13 +129,18 @@ class RefreshCallback : ActionCallback {
 
 // ----------------------------------------------------------------------------- per-widget settings
 
+/** Widget background choices in the widget settings. */
 enum class WidgetBg(val label: String) { WEATHER("Weather colours"), LIGHT("White"), DARK("Black"), NONE("Transparent") }
 
+/** One widget's settings: which place (null = the first place), background and opacity (0–100). */
 data class WidgetConfig(val placeId: String?, val bg: WidgetBg, val opacity: Int)
 
+/** Per-widget settings, stored by app widget id. */
 object WidgetPrefs {
+    /** The widget settings file. */
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("widgets", Context.MODE_PRIVATE)
 
+    /** Settings for widget [id], with defaults if it hasn't been set up. */
     fun get(ctx: Context, id: Int): WidgetConfig {
         val p = prefs(ctx)
         return WidgetConfig(
@@ -142,6 +150,7 @@ object WidgetPrefs {
         )
     }
 
+    /** Saves settings for widget [id]. */
     fun set(ctx: Context, id: Int, c: WidgetConfig) {
         prefs(ctx).edit().putString("loc_$id", c.placeId).putString("bg_$id", c.bg.name).putInt("alpha_$id", c.opacity).apply()
     }
@@ -149,9 +158,12 @@ object WidgetPrefs {
 
 // ----------------------------------------------------------------------------- shared rendering
 
+/** Text colour on dark and weather backgrounds. */
 internal val WhiteText = ColorProvider(Color.White)
+/** Text colour on the white background. */
 internal val DarkText = ColorProvider(Color(0xFF111111))
 
+/** Everything a widget needs to draw: the weather, formatting, its background bitmap and colours. */
 internal class WidgetData(
     val b: WeatherBundle,
     val f: Fmt,
@@ -185,6 +197,7 @@ internal fun backgroundBitmap(b: WeatherBundle, cfg: WidgetConfig, size: DpSize)
     return bmp
 }
 
+/** Reads a widget's settings and cached weather. Null when there's no place or no forecast yet. */
 private fun load(ctx: Context, appWidgetId: Int, size: DpSize): WidgetData? {
     val cfg = WidgetPrefs.get(ctx, appWidgetId)
     val place = cfg.placeId?.let { id -> allPlaces().firstOrNull { it.id == id } } ?: primaryPlace() ?: return null
@@ -201,8 +214,10 @@ private fun load(ctx: Context, appWidgetId: Int, size: DpSize): WidgetData? {
     )
 }
 
+/** A weather icon as a widget image. */
 private fun icon(kind: IconKind, px: Int = 144) = ImageProvider(WeatherIconPainter.bitmap(kind, px))
 
+/** Text style for widgets, in the widget's text colours. */
 private fun WidgetData.st(size: Int, weight: FontWeight = FontWeight.Normal, dim: Boolean = false, align: TextAlign = TextAlign.Start) =
     TextStyle(color = if (dim) this.dim else text, fontSize = size.sp, fontWeight = weight, textAlign = align)
 
@@ -238,6 +253,10 @@ private fun PlaceLabel(d: WidgetData, size: Int) {
     }
 }
 
+/**
+ * Shared setup for every Aquilo widget: exact sizing, loading the data, the background and the
+ * tap-to-open action. Subclasses only draw [Body].
+ */
 abstract class BaseWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
@@ -259,6 +278,10 @@ abstract class BaseWidget : GlanceAppWidget() {
         }
     }
 
+    /**
+     * The widget's outer box: background, rounded corners and tap to open the app, or a prompt to
+     * open Aquilo when there's nothing to show yet.
+     */
     @Composable
     private fun Frame(d: WidgetData?) {
         val open = actionStartActivity<MainActivity>()
@@ -274,10 +297,12 @@ abstract class BaseWidget : GlanceAppWidget() {
         Box(if (d.bg != null) base.background(ImageProvider(d.bg), ContentScale.FillBounds) else base) { Body(d) }
     }
 
+    /** The widget's own layout, drawn inside [Frame]. */
     @Composable
     internal abstract fun Body(d: WidgetData)
 }
 
+/** When the weather was last updated; tap to refresh. */
 @Composable
 private fun UpdatedTime(d: WidgetData) {
     Text("↻ ${Summary.timeLabel(d.b, d.b.fetchedAt / 1000, d.is24h)}", style = d.st(11, dim = true, align = TextAlign.End),
@@ -305,6 +330,7 @@ private fun Header(d: WidgetData, big: Int) {
     }
 }
 
+/** The next [count] hours: time, icon and temperature in columns. */
 @Composable
 private fun HourlyRow(d: WidgetData, count: Int) {
     val b = d.b
@@ -320,6 +346,7 @@ private fun HourlyRow(d: WidgetData, count: Int) {
     }
 }
 
+/** The next [count] days: weekday, icon, high and low in columns. */
 @Composable
 private fun DailyColumns(d: WidgetData, count: Int) {
     val b = d.b
@@ -361,6 +388,7 @@ class CompactWidget : BaseWidget() {
 
 /** Small filled arrow for the current location, matching the text colour. */
 private val arrowCache = HashMap<Int, Bitmap>()
+/** The arrow bitmap for a text colour, cached. */
 private fun arrow(color: Int): Bitmap = synchronized(arrowCache) {
     arrowCache.getOrPut(color) {
         val s = 40
@@ -465,6 +493,7 @@ class ForecastWidget : BaseWidget() {
     }
 }
 
+/** One day in the daily list widget: weekday, precipitation chance, day and night icons, high and low. */
 @Composable
 private fun ColumnScope.DayRow(d: WidgetData, day: io.github.lionblaze55.aquilo.data.DailyPoint) {
     Row(GlanceModifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -478,9 +507,15 @@ private fun ColumnScope.DayRow(d: WidgetData, day: io.github.lionblaze55.aquilo.
     }
 }
 
+/** Registers the compact widget with Android. */
 class CompactWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = CompactWidget() }
+/** Registers the hourly strip widget with Android. */
 class StripWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = StripWidget() }
+/** Registers the wide widget with Android. */
 class WideWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = WideWidget() }
+/** Registers the daily list widget with Android. */
 class DailyWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = DailyWidget() }
+/** Registers the forecast widget with Android. */
 class ForecastWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = ForecastWidget() }
+/** Registers the 2×2 summary widget with Android. */
 class SummaryWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = SummaryWidget() }

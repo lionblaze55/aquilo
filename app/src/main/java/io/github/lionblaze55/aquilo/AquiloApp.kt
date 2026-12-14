@@ -15,6 +15,11 @@ import io.github.lionblaze55.aquilo.work.Scheduler
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
+/**
+ * Application entry point: holds the shared settings, places and repository, warms caches,
+ * schedules background work, and keeps notifications, widgets and Gadgetbridge in step with
+ * settings.
+ */
 class AquiloApp : Application() {
     private val scope = MainScope()
 

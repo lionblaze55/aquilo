@@ -47,6 +47,7 @@ import io.github.lionblaze55.aquilo.data.WindUnit
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
+/** The full text of each active weather alert for a place. */
 @Composable
 fun AlertsScreen(b: WeatherBundle, onBack: () -> Unit) {
     val c = LocalListColors.current

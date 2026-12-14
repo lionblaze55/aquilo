@@ -27,6 +27,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
+/**
+ * Renders every widget through the real Glance-to-RemoteViews path and saves PNGs, and checks the
+ * widget picker previews inflate (a layout the launcher can't inflate shows "Can't load widget").
+ */
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -34,6 +38,7 @@ import java.io.File
 class WidgetRenderTest {
     private val ctx get() = ApplicationProvider.getApplicationContext<android.app.Application>()
 
+    /** Renders [widget] at a size with settings and weather, the way a launcher would, to a bitmap. */
     private fun render(widget: BaseWidget, wDp: Int, hDp: Int, cfg: WidgetConfig, code: Int, night: Boolean): Bitmap {
         val b = Fixture.bundle(code, !night)
         val size = DpSize(wDp.dp, hDp.dp)
@@ -59,6 +64,7 @@ class WidgetRenderTest {
         return bmp
     }
 
+    /** Every widget, in each background, day and night, saved to app/build/screens/. */
     @Test
     fun widgets() {
         val dens = ctx.resources.displayMetrics.density

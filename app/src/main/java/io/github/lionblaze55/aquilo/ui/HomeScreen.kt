@@ -1,7 +1,8 @@
 /*
  * The main screen: swipeable pages (one per place) over one shared animated sky, the left-aligned
- * header, cards, floating bottom bar, location pill when scrolled, drawer menu, and Moon mode's
- * scroll behaviour (a single fling that lands on the moon or on the weather).
+ * header, cards, floating bottom bar, location pill when scrolled, drawer menu, and Moon mode:
+ * the moon on its own clear sky (fading to the real sky as the weather scrolls up) and a single
+ * fling that lands on the moon or on the weather.
  */
 package io.github.lionblaze55.aquilo.ui
 
@@ -106,6 +107,7 @@ import io.github.lionblaze55.aquilo.data.Place
 import io.github.lionblaze55.aquilo.data.Sky
 import io.github.lionblaze55.aquilo.data.Summary
 
+/** What the home screen can ask the app to do: open screens, refresh, share and so on. */
 data class HomeActions(
     val openLocations: () -> Unit,
     val openSettings: () -> Unit,
@@ -120,6 +122,7 @@ data class HomeActions(
     val openMoon: (placeId: String) -> Unit = {},
 )
 
+/** The home screen: a pager of places over the shared sky, the bottom bar and the side drawer. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(vm: MainViewModel, pager: PagerState, actions: HomeActions) {
@@ -140,6 +143,7 @@ fun HomeScreen(vm: MainViewModel, pager: PagerState, actions: HomeActions) {
     val scope = rememberCoroutineScope()
     BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
 
+    /** Shares the current place's weather as text. */
     fun share() {
         val place = places.getOrNull(pager.currentPage) ?: return
         val b = weather[place.id] ?: return
@@ -301,6 +305,7 @@ private fun BottomBar(page: Int, count: Int, firstIsCurrent: Boolean, onList: ()
     }
 }
 
+/** The side drawer: places with their weather, and links to radar, settings and other screens. */
 @Composable
 internal fun AquiloDrawer(
     places: List<Place>,
@@ -375,6 +380,7 @@ internal fun AquiloDrawer(
     }
 }
 
+/** One link row in the drawer. */
 @Composable
 private fun DrawerRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     val c = LocalListColors.current
@@ -405,7 +411,7 @@ fun WelcomeScreen(onContinue: () -> Unit, onSearchInstead: () -> Unit, animated:
             WelcomePoint(Icons.Filled.Info, "Weather data comes from open sources: Open-Meteo, the National Weather Service, RainViewer and NASA. No ads and no tracking.")
             Spacer(Modifier.height(24.dp))
             Text(
-                "Continue", color = OneBlue, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                "Continue", color = AccentBlue, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color.White).clickable(onClick = onContinue).padding(vertical = 15.dp),
             )
             Text(
@@ -417,6 +423,7 @@ fun WelcomeScreen(onContinue: () -> Unit, onSearchInstead: () -> Unit, animated:
     }
 }
 
+/** One line on the welcome screen: an icon and a short sentence. */
 @Composable
 private fun WelcomePoint(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.Top) {
@@ -425,6 +432,10 @@ private fun WelcomePoint(icon: androidx.compose.ui.graphics.vector.ImageVector, 
     }
 }
 
+/**
+ * One place's page: the sky header (or the moon in Moon mode), then all the cards. A plain
+ * scrolling column with every card built up front, so scrolling never has to compose anything.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WeatherPage(
@@ -560,7 +571,7 @@ internal fun WeatherPage(
                 PullToRefreshDefaults.Indicator(
                     state = pullState, isRefreshing = refreshing && isCurrentPage,
                     modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 48.dp),
-                    containerColor = Color.White, color = OneBlue,
+                    containerColor = Color.White, color = AccentBlue,
                 )
             },
         ) {
@@ -661,20 +672,24 @@ internal fun WeatherPage(
     }
 }
 
+/** Soft shadow behind large white text on the sky. */
 val HeaderShadow = androidx.compose.ui.graphics.Shadow(Color(0x40000000), androidx.compose.ui.geometry.Offset(0f, 2f), 10f)
 
+/** Whether the 15-minute nowcast shows rain in the next two hours (so the nowcast card is worth showing). */
 fun hasNowcast(b: WeatherBundle): Boolean {
     val now = System.currentTimeMillis() / 1000
     val pts = b.minutely.filter { it.time >= now - 900 }.take(9)
     return pts.size >= 4 && pts.any { it.precip >= 0.05 }
 }
 
+/** Whether it's within 40 minutes of sunrise or sunset at this place (the golden-hour sky). */
 fun isGolden(b: WeatherBundle): Boolean {
     val now = System.currentTimeMillis() / 1000
     val d = b.todayDaily ?: return false
     return kotlin.math.abs(now - d.sunrise) < 40 * 60 || kotlin.math.abs(now - d.sunset) < 40 * 60
 }
 
+/** The top of a page: place name, big temperature, conditions, high and low, and feels-like. */
 @Composable
 private fun Header(b: WeatherBundle, f: Fmt, page: Int, count: Int, height: androidx.compose.ui.unit.Dp, error: String?, is24h: Boolean, compact: Boolean = false, modifier: Modifier) {
     val c = b.current
@@ -708,6 +723,7 @@ private fun Header(b: WeatherBundle, f: Fmt, page: Int, count: Int, height: andr
     }
 }
 
+/** The page dots in the bottom bar; the current-location page gets a small pin instead of a dot. */
 @Composable
 private fun PageDots(page: Int, count: Int, firstIsCurrent: Boolean) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -720,6 +736,7 @@ private fun PageDots(page: Int, count: Int, firstIsCurrent: Boolean) {
     }
 }
 
+/** Shown when there are no places yet: a short welcome and ways to add one. */
 @Composable
 private fun EmptyHome(locating: Boolean, actions: HomeActions) {
     Box(Modifier.fillMaxSize()) {
@@ -739,8 +756,8 @@ private fun EmptyHome(locating: Boolean, actions: HomeActions) {
                     Modifier.clip(RoundedCornerShape(50)).background(Color.White).clickable(onClick = actions.openSearch).padding(horizontal = 26.dp, vertical = 13.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Filled.Search, null, tint = OneBlue, modifier = Modifier.size(20.dp))
-                    Text("Search for a city", color = OneBlue, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+                    Icon(Icons.Filled.Search, null, tint = AccentBlue, modifier = Modifier.size(20.dp))
+                    Text("Search for a city", color = AccentBlue, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
                 }
             }
         }
@@ -751,6 +768,7 @@ private fun EmptyHome(locating: Boolean, actions: HomeActions) {
     }
 }
 
+/** Fades its content in and out with [visible]. */
 @Composable
 fun FadeIn(visible: Boolean, content: @Composable () -> Unit) =
     AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut()) { content() }

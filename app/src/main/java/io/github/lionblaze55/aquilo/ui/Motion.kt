@@ -13,6 +13,10 @@ import io.github.lionblaze55.aquilo.data.Motion
 /** Effective motion level for the UI (the user's setting, forced Off by the system's "Remove animations"). */
 val LocalMotion = staticCompositionLocalOf { Motion.FULL }
 
+/**
+ * The motion level to use: the user's setting, lowered to Off when Android's "Remove animations"
+ * accessibility option is on.
+ */
 fun effectiveMotion(ctx: Context, setting: Motion): Motion {
     val scale = runCatching { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f)
     return if (scale == 0f) Motion.OFF else setting

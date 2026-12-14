@@ -42,14 +42,21 @@ object Astronomy {
     private const val J2000 = 2451545.0
     private const val E = RAD * 23.4397
 
+    /** Days since the J2000 epoch for a time in milliseconds. */
     private fun toDays(ms: Long) = ms / DAY_MS - 0.5 + J1970 - J2000
+    /** Right ascension for ecliptic longitude [l] and latitude [b] (radians). */
     private fun ra(l: Double, b: Double) = atan2(sin(l) * cos(E) - tan(b) * sin(E), cos(l))
+    /** Declination for ecliptic longitude [l] and latitude [b] (radians). */
     private fun dec(l: Double, b: Double) = asin(sin(b) * cos(E) + cos(b) * sin(E) * sin(l))
+    /** Sidereal time at [d] days for west longitude [lw] (radians). */
     private fun sidereal(d: Double, lw: Double) = RAD * (280.16 + 360.9856235 * d) - lw
+    /** Altitude above the horizon for hour angle [h], latitude [phi] and declination [dec] (radians). */
     private fun altitude(h: Double, phi: Double, dec: Double) = asin(sin(phi) * sin(dec) + cos(phi) * cos(dec) * cos(h))
 
+    /** Equatorial coordinates (radians) and distance (km for the moon). */
     private class Coords(val ra: Double, val dec: Double, val dist: Double)
 
+    /** The sun's equatorial coordinates at [d] days since J2000. */
     private fun sunCoords(d: Double): Coords {
         val m = RAD * (357.5291 + 0.98560028 * d)
         val c = RAD * (1.9148 * sin(m) + 0.02 * sin(2 * m) + 0.0003 * sin(3 * m))
@@ -57,6 +64,7 @@ object Astronomy {
         return Coords(ra(l, 0.0), dec(l, 0.0), 149598000.0)
     }
 
+    /** The moon's equatorial coordinates and distance at [d] days since J2000. */
     private fun moonCoords(d: Double): Coords {
         val l0 = RAD * (218.316 + 13.176396 * d)
         val m = RAD * (134.963 + 13.064993 * d)
@@ -67,6 +75,7 @@ object Astronomy {
         return Coords(ra(l, b), dec(l, b), dt)
     }
 
+    /** The moon's altitude above the horizon in radians, corrected for parallax and refraction. */
     private fun moonAltitude(ms: Long, lat: Double, lon: Double): Double {
         val d = toDays(ms)
         val c = moonCoords(d)
@@ -94,8 +103,10 @@ object Astronomy {
         return ((l % 360.0) + 360.0) % 360.0
     }
 
+    /** How much of the moon is lit (0–1) and where it is in its cycle (0 new, 0.5 full, back to 1). */
     data class MoonIllumination(val fraction: Double, val phase: Double)
 
+    /** The moon's lit fraction and phase at [ms]. */
     fun moonIllumination(ms: Long): MoonIllumination {
         val d = toDays(ms)
         val s = sunCoords(d)
@@ -106,6 +117,7 @@ object Astronomy {
         return MoonIllumination((1 + cos(inc)) / 2, 0.5 + 0.5 * inc * (if (angle < 0) -1 else 1) / PI)
     }
 
+    /** The everyday name for a phase ("Waxing crescent", "Full moon"). */
     fun phaseName(phase: Double): String = when {
         phase < 0.02 || phase > 0.98 -> "New moon"
         phase < 0.23 -> "Waxing crescent"
@@ -138,6 +150,7 @@ object Astronomy {
     /** Narrow a crossing found in a coarse step down to about 10 seconds (bisection). */
     private fun refine(lo0: Long, hi0: Long, target: Double): Long {
         var lo = lo0; var hi = hi0
+        /** Whether the moon has passed the target phase at [t] epoch seconds. */
         fun past(t: Long): Boolean {
             val p = moonIllumination(t * 1000).phase
             return if (target == 0.0) p < 0.5 else p >= target

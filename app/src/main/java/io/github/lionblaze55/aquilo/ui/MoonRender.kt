@@ -29,6 +29,7 @@ internal object MoonRender {
     /** Where to read the lunar map from; the app by default. */
     @Volatile var context: android.content.Context? = null
 
+    /** The decoded moon texture: pixels and size. */
     private class Map(val px: IntArray, val w: Int, val h: Int)
 
     private val map: Map? by lazy {
@@ -64,6 +65,7 @@ internal object MoonRender {
         return img
     }
 
+    /** Smoothstep from [a] to [b]. */
     private fun smooth(a: Float, b: Float, x: Float): Float {
         val t = ((x - a) / (b - a)).coerceIn(0f, 1f)
         return t * t * (3 - 2 * t)
@@ -74,6 +76,10 @@ internal object MoonRender {
 
     private val spheres = android.util.LruCache<Int, Sphere>(6)
 
+    /**
+     * The parts of the moon render that don't depend on the phase, for an [n]-pixel disc: surface
+     * normals, the soft edge and the texture's brightness. Built once per size and cached.
+     */
     private fun sphere(n: Int): Sphere {
         spheres.get(n)?.let { return it }
         val m = map
@@ -115,6 +121,10 @@ internal object MoonRender {
         return Sphere(nxA, nzA, edgeA, alb).also { spheres.put(n, it) }
     }
 
+    /**
+     * Lights the cached sphere for a phase: Lommel–Seeliger shading with a soft terminator, plus
+     * earthshine on the dark side at night. [day] gives the pale daytime look.
+     */
     private fun render(phase: Float, n: Int, day: Boolean): Bitmap {
         val sp = sphere(n)
         val out = IntArray(n * n)

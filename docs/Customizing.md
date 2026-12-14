@@ -19,8 +19,10 @@ Search the code for **`HAND-TUNING`** to find the values meant for hand-editing.
 | Frosted card tint | `glassTint()` in `ui/Theme.kt` |
 | Card corner radius | `CardShape` in `ui/Components.kt` |
 | Header layout (name, temperature, lines below) | `Header()` in `ui/HomeScreen.kt` |
-| Order of cards on the main screen | the `LazyColumn` items in `WeatherPage()` in `ui/HomeScreen.kt` |
+| Order of cards on the main screen | the scrolling `Column` in `WeatherPage()` in `ui/HomeScreen.kt` |
 | Moon timeline (nights shown, labels) | `MoonTimeline()` in `ui/MoonHero.kt` |
+| How tall Moon mode's moon area is (room left for the bottom bar) and the moon's largest size | `heroPx` in `WeatherPage()` (`ui/HomeScreen.kt`) and the `Canvas` size in `MoonHero()` |
+| Moon mode's own sky (clear, no sun or clouds) and when it fades to the real sky | `MoonSky()` and `nightK` in `ui/HomeScreen.kt` |
 | Moon lover text: phase meanings and rituals, monthly moon names, correspondences, signs, Wheel of the Year | tables in `data/MoonLore.kt` |
 | Moon lover buttons (symbols, headlines) and the details panel | `LoreChips()` and `LoreSheet()` in `ui/MoonHero.kt` |
 | Moon view (from the Moon card) | `MoonScreen()` in `ui/MoonHero.kt` |
@@ -29,6 +31,7 @@ Search the code for **`HAND-TUNING`** to find the values meant for hand-editing.
 | Radar zoom, opacity, tiles in memory, frames loaded at once | `HAND-TUNING` block in `ui/RadarScreen.kt` |
 | Widget layouts | the widget classes in `widget/Widgets.kt` |
 | Default settings | `AppSettings` in `data/Stores.kt` |
+| Website text, look and time-of-day sky | `site/pages/index.html`, `site/assets/style.css`, `site/assets/site.js` (see [Releasing](Releasing.md#the-website)) |
 | A new setting | field in `AppSettings` → row in `SettingsActivity.kt` |
 | Animation level behaviour | `Motion` in `data/Stores.kt`, `ui/Motion.kt` |
 | Raindrops and snowflakes for a given rain or snow rate | `dropsFor()` and `flakesFor()` in `ui/WeatherBackground.kt` |

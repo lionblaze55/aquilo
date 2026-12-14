@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import io.github.lionblaze55.aquilo.data.IconKind
 
+/** A weather icon, drawn once per kind and size and cached (see IconCache). */
 @Composable
 fun WeatherIcon(kind: IconKind, modifier: Modifier = Modifier) {
     Canvas(modifier) {
@@ -81,6 +82,7 @@ fun WeatherIcon(kind: IconKind, modifier: Modifier = Modifier) {
 /** Weather icons rendered once per kind and size, so lists and charts just stamp a bitmap. */
 object IconCache {
     private val cache = android.util.LruCache<Long, androidx.compose.ui.graphics.ImageBitmap>(96)
+    /** The icon bitmap for a kind at [px] pixels square, from the cache or drawn now. */
     fun get(kind: IconKind, px: Int): androidx.compose.ui.graphics.ImageBitmap {
         val n = px.coerceAtLeast(1)
         val key = kind.ordinal.toLong() shl 32 or n.toLong()
@@ -91,8 +93,11 @@ object IconCache {
     }
 }
 
+/** Corner shape shared by all cards. */
 val CardShape = RoundedCornerShape(26.dp)
+/** Secondary text colour on the sky. */
 val TextDim = Color.White.copy(alpha = 0.72f)
+/** Tertiary text colour on the sky (labels, small print). */
 val TextFaint = Color.White.copy(alpha = 0.62f)
 
 /** Translucent card used on the weather screens. */
@@ -153,6 +158,7 @@ internal fun FrostLayer(glass: Glass, modifier: Modifier) {
     )
 }
 
+/** The small title at the top of a card, with optional content on the right. */
 @Composable
 fun CardTitle(text: String, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) {
     Row(modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -165,6 +171,7 @@ fun CardTitle(text: String, modifier: Modifier = Modifier, trailing: @Composable
 // List screens: large title in the top third that collapses into an app bar.
 // ---------------------------------------------------------------------------------------
 
+/** A settings-style screen: title bar with back button and a scrolling list. */
 @Composable
 fun ListScreen(
     title: String,
@@ -219,6 +226,7 @@ fun ListScreen(
     }
 }
 
+/** Section title above a [ListGroup]. */
 @Composable
 fun GroupHeader(text: String) {
     Text(
@@ -227,6 +235,7 @@ fun GroupHeader(text: String) {
     )
 }
 
+/** A rounded group of list rows. */
 @Composable
 fun ListGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
@@ -236,9 +245,11 @@ fun ListGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
     )
 }
 
+/** Thin divider between rows in a [ListGroup]. */
 @Composable
 fun GroupDivider() = HorizontalDivider(Modifier.padding(horizontal = 20.dp), thickness = 0.6.dp, color = LocalListColors.current.divider)
 
+/** A tappable list row: title, optional summary, and optional content on the right. */
 @Composable
 fun SettingRow(
     title: String,
@@ -266,6 +277,7 @@ fun SettingRow(
     }
 }
 
+/** A list row with a switch. */
 @Composable
 fun SwitchRow(title: String, summary: String? = null, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     SettingRow(title, summary, summaryAccent = false, enabled = enabled, onClick = { onChange(!checked) }) {
@@ -310,5 +322,6 @@ fun <T> ChoiceDialog(title: String, options: List<Pair<T, String>>, selected: T,
     }
 }
 
+/** A small coloured dot (AQI and pollen levels). */
 @Composable
 fun Dot(color: Color, size: Int = 6) = Box(Modifier.size(size.dp).clip(RoundedCornerShape(50)).background(color))

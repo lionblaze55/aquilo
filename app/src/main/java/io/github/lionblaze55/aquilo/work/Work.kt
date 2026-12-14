@@ -51,16 +51,19 @@ fun primaryPlace(): Place? {
     return if (s.useCurrentLocation && cur != null) cur else AquiloApp.places.saved.value.firstOrNull()
 }
 
+/** Every place the app shows: the current location (if it's on) followed by the saved places. */
 fun allPlaces(): List<Place> {
     val s = AquiloApp.settings.value
     val cur = AquiloApp.places.current.value
     return (if (s.useCurrentLocation && cur != null) listOf(cur) else emptyList()) + AquiloApp.places.saved.value
 }
 
+/** Schedules the background work: the periodic refresh and the morning notification. */
 object Scheduler {
     private const val REFRESH = "aquilo-refresh"
     private const val DAILY = "aquilo-daily"
 
+    /** (Re)schedules background work to match the current settings. */
     fun apply(ctx: Context) {
         val s = AquiloApp.settings.value
         val wm = WorkManager.getInstance(ctx)
@@ -85,6 +88,7 @@ object Scheduler {
         } else wm.cancelUniqueWork(DAILY)
     }
 
+    /** Refreshes every place once, now, in the background. */
     fun refreshNow(ctx: Context) {
         WorkManager.getInstance(ctx).enqueueUniqueWork(
             "aquilo-refresh-now", ExistingWorkPolicy.REPLACE,
@@ -95,6 +99,7 @@ object Scheduler {
     }
 }
 
+/** Background refresh: fetches every place, then updates the notification, widgets and Gadgetbridge. */
 class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val s = AquiloApp.settings.value
@@ -116,6 +121,7 @@ class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
     }
 }
 
+/** Posts the daily forecast notification at the chosen hour. */
 class DailyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val p = primaryPlace() ?: return Result.success()
@@ -125,6 +131,10 @@ class DailyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
     }
 }
 
+/**
+ * All of Aquilo's notifications: the ongoing temperature in the status bar, the daily forecast
+ * and weather alerts.
+ */
 object Notifier {
     private const val CH_CURRENT = "current"
     private const val CH_DAILY = "daily"
@@ -132,6 +142,7 @@ object Notifier {
     private const val ID_CURRENT = 1
     private const val ID_DAILY = 2
 
+    /** Creates the notification channels (needed once, on Android 8 and later). */
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannels(listOf(
@@ -143,21 +154,25 @@ object Notifier {
         ))
     }
 
+    /** Whether notifications may be posted: permission granted (Android 13+) and not blocked. */
     private fun allowed(ctx: Context): Boolean =
         (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
             NotificationManagerCompat.from(ctx).areNotificationsEnabled()
 
+    /** A tap action that opens the app on [placeId]. */
     private fun openIntent(ctx: Context, placeId: String?, req: Int): PendingIntent {
         val i = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         placeId?.let { i.putExtra(MainActivity.EXTRA_PLACE, it) }
         return PendingIntent.getActivity(ctx, req, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
+    /** Updates the status bar notification and posts any new weather alerts. */
     fun updateAll(ctx: Context) {
         statusBar(ctx)
         alerts(ctx)
     }
 
+    /** A small icon showing the temperature as text, for the status bar. */
     private fun tempIcon(text: String): IconCompat {
         val size = 96
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -171,6 +186,7 @@ object Notifier {
         return IconCompat.createWithBitmap(bmp)
     }
 
+    /** Shows or removes the ongoing current-temperature notification, as set in settings. */
     private fun statusBar(ctx: Context) {
         val nm = NotificationManagerCompat.from(ctx)
         val s = AquiloApp.settings.value
@@ -197,6 +213,7 @@ object Notifier {
         runCatching { nm.notify(ID_CURRENT, n) }
     }
 
+    /** Posts today's forecast for a place. */
     fun daily(ctx: Context, b: WeatherBundle) {
         if (!allowed(ctx)) return
         val f = Fmt(AquiloApp.settings.value)
@@ -213,6 +230,7 @@ object Notifier {
         runCatching { NotificationManagerCompat.from(ctx).notify(ID_DAILY, n) }
     }
 
+    /** Posts a notification for each new weather alert, once per alert. */
     private fun alerts(ctx: Context) {
         val s = AquiloApp.settings.value
         if (!s.alertNotifications || !allowed(ctx)) return

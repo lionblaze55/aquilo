@@ -32,6 +32,7 @@ object Gadgetbridge {
         "com.espruino.gadgetbridge.banglejs.nightly",
     )
 
+    /** Which Gadgetbridge builds (stable, nightly) are installed. */
     fun installed(ctx: Context): List<String> = PACKAGES.filter {
         runCatching { ctx.packageManager.getPackageInfo(it, 0); true }.getOrElse { e -> e !is PackageManager.NameNotFoundException && false }
     }
@@ -58,6 +59,7 @@ object Gadgetbridge {
         return targets.size
     }
 
+    /** Kelvin, rounded, as Gadgetbridge expects temperatures. */
     private fun k(c: Double) = (c + 273.15).roundToInt()
 
     /** WMO weather code → OpenWeatherMap condition code. */
@@ -75,6 +77,7 @@ object Gadgetbridge {
         else -> 804
     }
 
+    /** The weather in Gadgetbridge's format, with hourly data if [withHourly]. */
     internal fun spec(b: WeatherBundle, withHourly: Boolean): JSONObject {
         val c = b.current
         val today = b.todayDaily

@@ -28,6 +28,7 @@ data class Place(
     }
 }
 
+/** Conditions right now, as reported by the forecast model. Metric units throughout. */
 data class CurrentWeather(
     val time: Long,
     val temp: Double,
@@ -46,6 +47,7 @@ data class CurrentWeather(
     val uv: Double,
 )
 
+/** One hour of the forecast. [time] is the start of the hour in epoch seconds. */
 data class HourlyPoint(
     val time: Long,
     val temp: Double,
@@ -66,6 +68,7 @@ data class HourlyPoint(
     val pressure: Double,
 )
 
+/** One day of the forecast, in the place's own time zone. */
 data class DailyPoint(
     val date: LocalDate,
     val code: Int,
@@ -87,8 +90,10 @@ data class DailyPoint(
     val sunshineSec: Double = Double.NaN,
 )
 
+/** Precipitation for one 15-minute step of the nowcast: [precip] mm in the 15 minutes before [time]. */
 data class MinutelyPoint(val time: Long, val precip: Double)
 
+/** Air quality and pollen for a place: current index and pollutants plus hourly pollen counts. */
 data class AirQuality(
     val usAqi: Int?,
     val euAqi: Int?,
@@ -103,6 +108,7 @@ data class AirQuality(
     val hourlyEu: List<Pair<Long, Int>>,
 )
 
+/** A weather alert from the US National Weather Service. */
 data class WeatherAlert(
     val id: String,
     val event: String,
@@ -115,6 +121,10 @@ data class WeatherAlert(
     val expires: Long,
 )
 
+/**
+ * Everything Aquilo knows about one place's weather, from one fetch. Cached to disk as the raw
+ * responses (see Repository) and rebuilt from them.
+ */
 data class WeatherBundle(
     val place: Place,
     val fetchedAt: Long,
@@ -132,6 +142,7 @@ data class WeatherBundle(
         runCatching { ZoneId.of(timezone) }.getOrElse { ZoneOffset.ofTotalSeconds(utcOffsetSec) }
     }
 
+    /** The calendar date of [epochSec] in this place's time zone. */
     fun localDate(epochSec: Long): LocalDate = Instant.ofEpochSecond(epochSec).atZone(zone).toLocalDate()
 
     val today: LocalDate get() = Instant.now().atZone(zone).toLocalDate()

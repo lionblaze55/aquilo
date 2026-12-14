@@ -1,5 +1,5 @@
 <section class="hero">
-  <div class="hero-sky" aria-hidden="true"><div class="clouds far"></div><div class="clouds near"></div></div>
+  <div class="hero-sky" aria-hidden="true"><div class="stars"></div><div class="clouds far"></div><div class="clouds near"></div></div>
   <div class="wrap hero-grid">
     <div class="hero-copy">
       <p class="eyebrow">Weather for Android</p>
@@ -13,9 +13,10 @@
       <p class="meta">{{download_meta}} · Android 8.0+</p>
     </div>
     <div class="phones" aria-label="Screenshots">
-      <figure class="phone back-left"><img src="assets/shots/home-rain-night.webp" alt="Rain at night over Columbus" width="270" height="581" loading="eager"></figure>
-      <figure class="phone front"><img src="assets/shots/home-partly.webp" alt="Main screen on a partly cloudy morning" width="270" height="581" loading="eager"></figure>
-      <figure class="phone back-right"><img src="assets/shots/moon-view.webp" alt="The moon view with tonight's phase and moon lore" width="270" height="581" loading="eager"></figure>
+      <!-- At night (see site.js) the front phone shows the moon and the back ones the night sky. -->
+      <figure class="phone back-left"><img src="assets/shots/home-rain-night.webp" data-night="assets/shots/home-partly.webp" alt="Rain at night over Columbus" width="270" height="581" loading="eager"></figure>
+      <figure class="phone front"><img src="assets/shots/home-partly.webp" data-night="assets/shots/moon-mode.webp" alt="Main screen on a partly cloudy morning" width="270" height="581" loading="eager"></figure>
+      <figure class="phone back-right"><img src="assets/shots/moon-view.webp" data-night="assets/shots/home-rain-night.webp" alt="The moon view with tonight's phase and moon lore" width="270" height="581" loading="eager"></figure>
     </div>
   </div>
 </section>

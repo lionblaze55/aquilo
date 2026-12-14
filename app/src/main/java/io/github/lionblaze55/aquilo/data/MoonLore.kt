@@ -15,6 +15,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
+/**
+ * Moon lover content: phase meanings, the traditional moon names, zodiac signs and the Wheel of
+ * the Year, plus the small calculations that pick which applies to a night. The text tables are
+ * marked HAND-TUNING and are meant to be edited.
+ */
 object MoonLore {
 
     // =========================================================================================
@@ -111,6 +116,7 @@ object MoonLore {
     /** The full moon after the Harvest Moon. */
     val HUNTERS = MonthMoon("Hunter's Moon", "Blood Moon", "Remembering, intuition and the thinning veil.", "Obsidian", "Mugwort", "Black and deep red")
 
+    /** Which named moon a night belongs to, and what's special about that full moon. */
     data class MoonName(
         /** The moon to show for this night. */
         val moon: MonthMoon,
@@ -152,6 +158,7 @@ object MoonLore {
         return MoonName(moon, fullAt, blue, supermoon = dist < 362_000, micromoon = dist > 404_000)
     }
 
+    /** The full moon closest to [sec] (before or after), epoch seconds. */
     private fun nearestFull(sec: Long): Long {
         val before = Astronomy.previousPhase(sec, 0.5)
         val after = Astronomy.nextPhase(sec, 0.5)
@@ -178,6 +185,7 @@ object MoonLore {
         Sign("Pisces", "♓", "dreamy, intuitive and soft"),
     )
 
+    /** The zodiac sign the moon is in at [ms] (tropical, from its ecliptic longitude). */
     fun moonSign(ms: Long): Sign = SIGNS[(Astronomy.moonEclipticLongitude(ms) / 30.0).toInt().coerceIn(0, 11)]
 
     // =========================================================================================
@@ -186,6 +194,7 @@ object MoonLore {
     // =========================================================================================
     data class Sabbat(val name: String, val season: String, val about: String, val ideas: String)
 
+    /** A sabbat's date, with the festival it marks in each hemisphere (they're six months apart). */
     private data class WheelDate(val month: Int, val day: Int, val north: Sabbat, val south: Sabbat)
 
     private val SAMHAIN = Sabbat("Samhain", "Autumn's end", "The last harvest and the start of the dark half of the year. A night for remembering and for cosy candlelight.", "Carve a lantern, light a candle for someone you miss, eat apples and soul cakes.")

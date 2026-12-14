@@ -80,6 +80,7 @@ import io.github.lionblaze55.aquilo.data.Summary
 import io.github.lionblaze55.aquilo.data.WeatherBundle
 import java.time.Instant
 
+/** The saved places list: tap to open, long-press to select, drag to reorder, delete in edit mode. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LocationsScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (Int) -> Unit, onAdd: () -> Unit) {
@@ -93,6 +94,7 @@ fun LocationsScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (Int) -> Unit
     LaunchedEffect(places, editing) { if (!editing) { order.clear(); order.addAll(places) } }
     val is24h = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
 
+    /** Leaves edit mode and saves the new order. */
     fun exitEdit() {
         vm.reorder(order.toList())
         editing = false; selected.clear()
@@ -205,6 +207,7 @@ private fun ReorderableColumn(
     }
 }
 
+/** One place in the list: its sky colours behind the name, time, conditions and temperature. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LocationCard(
@@ -224,8 +227,8 @@ internal fun LocationCard(
         if (editing) {
             Box(
                 Modifier.size(24.dp).clip(CircleShape)
-                    .background(if (checked) OneBlue else Color.Transparent)
-                    .border(2.dp, if (checked) OneBlue else Color.White.copy(alpha = 0.8f), CircleShape),
+                    .background(if (checked) AccentBlue else Color.Transparent)
+                    .border(2.dp, if (checked) AccentBlue else Color.White.copy(alpha = 0.8f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) { if (checked) Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(16.dp)) }
             Spacer(Modifier.width(12.dp))
@@ -266,6 +269,7 @@ internal fun LocationCard(
 
 // --------------------------------------------------------------------------- Search
 
+/** City search: type to search, or use the current location. */
 @Composable
 fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onPicked: (Place) -> Unit, onUseCurrent: () -> Unit) {
     val c = LocalListColors.current
@@ -329,6 +333,7 @@ fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onPicked: (Place) -> Uni
     }
 }
 
+/** [text] with the part matching [query] highlighted. */
 private fun highlight(text: String, query: String, color: Color) = buildAnnotatedString {
     val i = text.indexOf(query.trim(), ignoreCase = true)
     if (query.isBlank() || i < 0) { append(text); return@buildAnnotatedString }

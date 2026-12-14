@@ -57,17 +57,30 @@ import android.widget.Toast
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
+/** The screens the app can show. The back stack in AppRoot is a list of these. */
 sealed interface Screen {
+    /** The weather pages. */
     data object Home : Screen
+    /** The saved places list. */
     data object Locations : Screen
+    /** City search. */
     data object Search : Screen
+    /** The first-run welcome screen. */
     data object Welcome : Screen
+    /** Day details for one place, starting on day [index]. */
     data class Day(val placeId: String, val index: Int) : Screen
+    /** The radar map, centred on a place. */
     data class Radar(val placeId: String) : Screen
+    /** The full text of a place's weather alerts. */
     data class Alerts(val placeId: String) : Screen
+    /** The moon view for a place (opened from the Moon card). */
     data class Moon(val placeId: String) : Screen
 }
 
+/**
+ * The app's only activity. Holds the screen stack, system bar styling and permission requests;
+ * the screens are Compose (settings are a separate activity, see SettingsActivity).
+ */
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
     private val openPlace = MutableStateFlow<String?>(null)
@@ -96,10 +109,12 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
     }
 
+    /** Opens the place a notification or widget pointed at. */
     private fun handleIntent(i: Intent?) {
         i?.getStringExtra(EXTRA_PLACE)?.let { openPlace.value = it }
     }
 
+    /** White status and navigation bar icons over the sky, or automatic ones on list screens. */
     private fun setBars(onWeather: Boolean) {
         if (onWeather) enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         else enableEdgeToEdge(
@@ -113,6 +128,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Picks the screen from the top of the stack, with slide transitions between screens. */
 @Composable
 private fun AppRoot(vm: MainViewModel, openPlace: MutableStateFlow<String?>, setBars: (Boolean) -> Unit) {
     val ctx = LocalContext.current
@@ -124,8 +140,11 @@ private fun AppRoot(vm: MainViewModel, openPlace: MutableStateFlow<String?>, set
     val pager = rememberPagerState { places.size.coerceAtLeast(1) }
     val scope = rememberCoroutineScope()
 
+    /** Opens a screen on top of the current one. */
     fun push(s: Screen) { forward = true; stack.add(s) }
+    /** Goes back one screen. */
     fun pop() { if (stack.size > 1) { forward = false; stack.removeAt(stack.lastIndex) } }
+    /** Returns to the weather pages, optionally on [page]. */
     fun home(page: Int? = null) {
         forward = false
         while (stack.size > 1) stack.removeAt(stack.lastIndex)
@@ -135,6 +154,7 @@ private fun AppRoot(vm: MainViewModel, openPlace: MutableStateFlow<String?>, set
     val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         vm.onLocationPermission(r.values.any { it })
     }
+    /** Asks for location permission (or uses it if already granted). */
     fun requestLocation() {
         vm.updateSettings { it.copy(useCurrentLocation = true) }
         if (LocationHelper.hasPermission(ctx)) vm.refreshAll(true)
@@ -146,6 +166,7 @@ private fun AppRoot(vm: MainViewModel, openPlace: MutableStateFlow<String?>, set
         if (ok) pendingNotif?.invoke()
         pendingNotif = null
     }
+    /** Asks for notification permission on Android 13+, then runs [then]. */
     fun requestNotifications(then: () -> Unit) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -155,6 +176,7 @@ private fun AppRoot(vm: MainViewModel, openPlace: MutableStateFlow<String?>, set
         } else then()
     }
 
+    /** Opens the settings activity, optionally on the About page or straight into an action. */
     fun openSettings(about: Boolean = false, action: String? = null) {
         ctx.startActivity(Intent(ctx, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_ABOUT, about)
             .apply { action?.let { putExtra(SettingsActivity.EXTRA_ACTION, it) } })

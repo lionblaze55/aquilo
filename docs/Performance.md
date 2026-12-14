@@ -35,6 +35,11 @@ Newest first. Add a line whenever you make something faster.
 
 | Version | Change | Why |
 |---|---|---|
+| 1.2.13 | Day details cards are frosted, with the sun's glow baked into the blurred copy | No extra pass: the glow is painted once per sky, while the copy is made |
+| 1.2.12 | Cloud layer copies placed edge to edge instead of overlapping by a pixel | Not a speed-up, but the overlap was drawn twice and showed as a line |
+| 1.2.6 | Raindrop and snowflake counts follow the real rate on a log scale, capped (480 drops) | Heavy rain stays affordable while light rain stays sparse |
+| 1.2.5 | Drifting clouds are two pre-made layers stamped twice each per frame, not many separate cloud sprites | Fewer draw calls, and no per-cloud colour filters |
+| 1.2.4 | Moon mode's clear sky stops the real sky animating underneath while it fully covers it | Two full-screen skies at once only while they cross-fade |
 | 1.2.2 | Moon drawn from three fixed texture sizes (128/256/512) and scaled to fit | When the moon grows or shrinks with the layout, any in-between size meant a new CPU render every frame |
 | 1.1.3 | Radar frames preloaded newest first, 3 at a time; animation starts when they're in and skips unloaded frames | Needed several loops before frames filled in; 13 frames × 3 downloads at once could get throttled |
 | 1.1.3 | Radar opens at zoom 6.6 instead of 7 | About a quarter as many tiles to load per layer |
@@ -59,4 +64,3 @@ Newest first. Add a line whenever you make something faster.
 | 1.0.6 | Frosted glass in its own small layer | Scrolling re-recorded every card's text and charts |
 | 1.0.6 | Sky painted at a third of the screen resolution | Soft anyway; ~9× fewer pixels to paint |
 | 1.0.5 | Painted sky cached per weather and light level; LRU cache | Avoid repainting on every recomposition |
-- **1.2.4:** Moon mode's own sky stops the real sky animating underneath while it fully covers it.

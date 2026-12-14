@@ -14,7 +14,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import io.github.lionblaze55.aquilo.data.Sky
 
-val OneBlue = Color(0xFF3E91FF)
+/** The app's accent blue: switches, sliders, selection marks. */
+val AccentBlue = Color(0xFF3E91FF)
 
 /** Colours for the light/dark list screens (locations, search, alerts). */
 data class ListColors(
@@ -26,22 +27,24 @@ data class ListColors(
     val accent: Color,
 )
 
+/** Colours for the settings-style list screens, light or dark to match the system. */
 val LocalListColors = staticCompositionLocalOf {
-    ListColors(Color(0xFFF2F2F2), Color.White, Color(0xFF111111), Color(0xFF737373), Color(0x14000000), OneBlue)
+    ListColors(Color(0xFFF2F2F2), Color.White, Color(0xFF111111), Color(0xFF737373), Color(0x14000000), AccentBlue)
 }
 
+/** The app theme: Material colours with the accent blue, in light or dark to follow the system, and the matching list colours. */
 @Composable
 fun AquiloTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val scheme = if (dark) darkColorScheme(
-        primary = OneBlue, background = Color.Black, surface = Color(0xFF171717),
+        primary = AccentBlue, background = Color.Black, surface = Color(0xFF171717),
         surfaceContainerHigh = Color(0xFF252525), onSurface = Color(0xFFFAFAFA),
     ) else lightColorScheme(
-        primary = OneBlue, background = Color(0xFFF2F2F2), surface = Color.White,
+        primary = AccentBlue, background = Color(0xFFF2F2F2), surface = Color.White,
         surfaceContainerHigh = Color.White, onSurface = Color(0xFF111111),
     )
     val list = if (dark) ListColors(Color.Black, Color(0xFF171717), Color(0xFFFAFAFA), Color(0xFF9A9A9A), Color(0x1FFFFFFF), Color(0xFF5DA4FF))
-    else ListColors(Color(0xFFF2F2F2), Color.White, Color(0xFF111111), Color(0xFF6F6F6F), Color(0x14000000), OneBlue)
+    else ListColors(Color(0xFFF2F2F2), Color.White, Color(0xFF111111), Color(0xFF6F6F6F), Color(0x14000000), AccentBlue)
     androidx.compose.runtime.CompositionLocalProvider(LocalListColors provides list) {
         MaterialTheme(colorScheme = scheme, content = content)
     }
@@ -64,6 +67,7 @@ data class SkyPalette(
     val gradient: List<Color> get() = listOf(top, mid, bottom)
 }
 
+/** One stop in the sky colour table: the colours for a given sun altitude (see KEYS). */
 private class Key(val alt: Float, val top: Long, val mid: Long, val bottom: Long, val glow: Long, val lit: Long, val shade: Long, val stars: Float)
 
 // HAND-TUNING: clear-sky colours by sun altitude in degrees (night → blue hour → dusk → golden
@@ -79,6 +83,7 @@ private val KEYS = listOf(
     Key(45f, 0xFF1150BE, 0xFF2A78D8, 0xFF4F94DE, 0xFFE3F0FF, 0xFFFFFFFF, 0xFFB3C2D4, 0f),
 )
 
+/** Blend between two colours. */
 private fun mix(a: Color, b: Color, t: Float) = Color(
     a.red + (b.red - a.red) * t, a.green + (b.green - a.green) * t, a.blue + (b.blue - a.blue) * t, a.alpha + (b.alpha - a.alpha) * t,
 )
@@ -97,6 +102,7 @@ private fun weatherShift(sky: Sky): Triple<Float, Float, Color> = when (sky) {
     Sky.THUNDER -> Triple(0.72f, 0.48f, Color(0xFF5C5878))
 }
 
+/** Darkens a colour in small steps until white text on it is readable (luminance at most [maxLum]). */
 private fun keepReadable(c: Color, maxLum: Float = 0.27f): Color {
     var x = c
     repeat(12) { if (x.luminance() > maxLum) x = Color(x.red * 0.94f, x.green * 0.94f, x.blue * 0.94f, x.alpha) }
@@ -109,11 +115,13 @@ fun skyPalette(sky: Sky, sunAlt: Float): SkyPalette {
     val hi = KEYS.indexOfFirst { it.alt >= a }.coerceAtLeast(1)
     val k0 = KEYS[hi - 1]; val k1 = KEYS[hi]
     val t = ((a - k0.alt) / (k1.alt - k0.alt)).coerceIn(0f, 1f)
+    /** A colour from the two table stops either side of the current altitude, blended. */
     fun c(f: (Key) -> Long) = mix(Color(f(k0)), Color(f(k1)), t)
     val (g, k, grey) = weatherShift(sky)
     // Grey is lit by the sky: at night it's dark slate, by day a mid grey.
     val dayness = ((a + 6f) / 20f).coerceIn(0.12f, 1f)
     val greyNow = Color(grey.red * dayness, grey.green * dayness, grey.blue * dayness)
+    /** A sky colour made safe for white text, optionally darker still. */
     fun w(col: Color, extraDark: Float = 0f): Color {
         val m = mix(col, greyNow, g)
         val d = 1f - k - extraDark
@@ -147,11 +155,13 @@ fun io.github.lionblaze55.aquilo.data.WeatherBundle.palette(atMs: Long = skyNow(
 fun cardFillFor(sky: List<Color>): Color =
     if (sky.last().luminance() > 0.2f) Color.Black.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.12f)
 
+/** The fill behind card content: a tint matched to the sky, or plain translucent white. */
 val LocalCardFill = staticCompositionLocalOf { Color.White.copy(alpha = 0.13f) }
 
 /** A blurred copy of the scene behind the page, and the window size it covers, for frosted cards. */
 class Glass(val image: androidx.compose.ui.graphics.ImageBitmap, val size: androidx.compose.ui.unit.IntSize)
 
+/** The frosted-glass image cards draw behind themselves, or null for plain translucent cards. */
 val LocalGlass = androidx.compose.runtime.compositionLocalOf<Glass?> { null }
 
 /** Tint laid over the frosted glass: a light frost, slightly darker on bright scenes for white text. */
@@ -161,6 +171,10 @@ fun glassTint(sky: List<Color>): Color =
 /** Where the sun is for a location: altitude (°), horizontal position across the day (0..1) and moon phase. */
 data class SkyArgs(val sunAlt: Float, val sunPos: Float, val moonPhase: Float)
 
+/**
+ * Sun altitude, the sun's position across today's daylight (0 sunrise, 1 sunset) and the moon
+ * phase for this place at [atMs], for the sky.
+ */
 fun io.github.lionblaze55.aquilo.data.WeatherBundle.skyArgs(atMs: Long = skyNow()): SkyArgs {
     val alt = io.github.lionblaze55.aquilo.data.Astronomy.sunAltitude(atMs, place.lat, place.lon).toFloat()
     val d = todayDaily

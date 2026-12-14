@@ -15,8 +15,10 @@ enum class IconKind {
     SUNRISE, SUNSET,
 }
 
+/** Maps WMO weather codes (as Open-Meteo reports them) to a sky, an icon and a description. */
 object Conditions {
 
+    /** The animated sky to show for a weather code. */
     fun sky(code: Int): Sky = when (code) {
         0, 1 -> Sky.CLEAR
         2 -> Sky.PARTLY
@@ -31,6 +33,7 @@ object Conditions {
         else -> Sky.CLOUDY
     }
 
+    /** The icon for a weather code, in its day or night version. */
     fun icon(code: Int, isDay: Boolean): IconKind = when (code) {
         0 -> if (isDay) IconKind.SUN else IconKind.MOON
         1 -> if (isDay) IconKind.SUN_SMALL_CLOUD else IconKind.MOON_SMALL_CLOUD
@@ -53,6 +56,7 @@ object Conditions {
         else -> IconKind.CLOUD
     }
 
+    /** Plain-language description of a weather code ("Light rain", "Partly cloudy"). */
     fun describe(code: Int, isDay: Boolean = true): String = when (code) {
         0 -> if (isDay) "Sunny" else "Clear"
         1 -> if (isDay) "Mostly sunny" else "Mostly clear"
@@ -93,7 +97,9 @@ object Conditions {
         else -> 3
     }
 
+    /** Whether a code means rain, drizzle, snow or storms. */
     fun isPrecip(code: Int) = code >= 51
+    /** Whether a code means snow (including snow grains and snow showers). */
     fun isSnow(code: Int) = code in listOf(71, 73, 75, 77, 85, 86)
 
     /**

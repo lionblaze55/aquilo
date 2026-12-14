@@ -82,6 +82,7 @@ import java.time.ZoneOffset
 import java.util.Date
 import java.util.Locale
 
+/** An osmdroid tile source that builds each tile URL with [url]. */
 private class UrlTileSource(name: String, minZ: Int, maxZ: Int, ext: String, private val url: (z: Int, x: Int, y: Int) -> String) :
     OnlineTileSourceBase(name, minZ, maxZ, 256, ext, arrayOf("https://localhost/")) {
     override fun getTileURLString(pMapTileIndex: Long): String =
@@ -109,6 +110,7 @@ private class GibsLiveSource(private val layer: String, private val matrixMax: I
         val o = 20037508.342789244
         val size = 2 * o / (1 shl z)
         val minX = -o + x * size; val maxY = o - y * size
+        /** Coordinates formatted for a WMS bounding box. */
         fun n(v: Double) = "%.3f".format(java.util.Locale.US, v)
         return "https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1" +
             "&LAYERS=$layer&STYLES=&FORMAT=image%2Fpng&TRANSPARENT=TRUE&SRS=EPSG:3857&WIDTH=256&HEIGHT=256" +
@@ -146,13 +148,21 @@ private const val RADAR_ALPHA = 0.78f
 /** Tiles kept in memory per layer: enough for a full screen, so nothing reloads while you watch. */
 private const val TILES_IN_MEMORY: Short = 30
 
+/** One radar or satellite frame from RainViewer: when it's for and its tile path. */
 private data class Frame(val time: Long, val path: String)
+/** The frames RainViewer currently offers. */
 private data class Frames(val host: String, val radar: List<Frame>, val infrared: List<Frame>)
 
+/** What the map shows over the base map. */
 private enum class Layer(val label: String) { RADAR("Radar"), SATELLITE("Satellite"), INFRARED("Infrared") }
 
+/** A colour filter that only changes transparency, for the radar overlay. */
 private fun alphaFilter(a: Float) = ColorMatrixColorFilter(ColorMatrix().apply { setScale(1f, 1f, 1f, a) })
 
+/**
+ * The radar and satellite map: animated rain radar from RainViewer, or live satellite and
+ * infrared from NASA GIBS, over a dark base map, with play controls and a time slider.
+ */
 @Composable
 fun RadarScreen(place: Place, onBack: () -> Unit) {
     val ctx = LocalContext.current
@@ -236,6 +246,7 @@ fun RadarScreen(place: Place, onBack: () -> Unit) {
             }
         }
     }
+    /** A live NASA GIBS layer: tiled up to its own zoom limit, then single images above it. */
     fun liveOverlay(id: String, matrixMax: Int, alpha: Float = 1f) =
         TilesOverlay(MapTileProviderBasic(ctx, GibsLiveSource(id, matrixMax, 8)), ctx).apply {
             setLoadingBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -425,7 +436,7 @@ fun RadarScreen(place: Place, onBack: () -> Unit) {
                                 onValueChange = { userTouched = true; playing = false; index = it.toInt() },
                                 valueRange = 0f..(radarOverlays.size - 1).coerceAtLeast(1).toFloat(),
                                 steps = (radarOverlays.size - 2).coerceAtLeast(0),
-                                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = OneBlue, inactiveTrackColor = Color.White.copy(alpha = 0.2f),
+                                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = AccentBlue, inactiveTrackColor = Color.White.copy(alpha = 0.2f),
                                     activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
                                 modifier = Modifier.height(32.dp),
                             )
@@ -458,6 +469,7 @@ fun RadarScreen(place: Place, onBack: () -> Unit) {
 
 private var radar24h = false
 
+/** Day and time label for a frame ("Sun 3:40 PM"), or empty when there isn't one. */
 private fun fmtTime(t: Long?): String {
     if (t == null) return ""
     return SimpleDateFormat(if (radar24h) "EEE HH:mm" else "EEE h:mm a", Locale.getDefault()).format(Date(t * 1000))

@@ -21,7 +21,8 @@ The version history is in [CHANGELOG.md](../CHANGELOG.md).
 
 ## Conventions
 
-- Every source file starts with a short comment saying what it's for.
+- Every source file starts with a short comment saying what it's for, and every class, object and
+  function has a comment saying what it does.
 - Values meant to be tweaked by hand are marked **`HAND-TUNING`** in the code. Search for it.
 - Anything subtle (a workaround, a performance trick, a licence condition) has a comment saying *why*,
   not just *what*.

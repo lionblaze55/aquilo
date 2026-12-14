@@ -13,6 +13,7 @@ object Backup {
     private const val FORMAT = "aquilo-backup"
     private val SKIP = setOf("onboarded")
 
+    /** Writes settings and saved places to [uri] as JSON. Returns how many places were exported. */
     fun export(ctx: Context, uri: Uri): Result<Int> = runCatching {
         val settings = JSONObject()
         AquiloApp.settings.exportMap().forEach { (k, v) -> if (k !in SKIP && v != null) settings.put(k, v) }

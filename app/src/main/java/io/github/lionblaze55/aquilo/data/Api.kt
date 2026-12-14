@@ -32,6 +32,7 @@ object Api {
     private const val AIR_CURRENT = "us_aqi,european_aqi,pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide," +
         "ozone,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen"
 
+    /** Downloads [url] and returns the body as text. Throws on network errors and non-2xx responses. */
     suspend fun get(url: String, accept: String = "application/json"): String = withContext(Dispatchers.IO) {
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
@@ -50,26 +51,35 @@ object Api {
         }
     }
 
+    /**
+     * Coordinates rounded to 4 decimals (about 10 m), so cached URLs match and the services see a
+     * tidy value.
+     */
     private fun coord(d: Double) = String.format(Locale.US, "%.4f", d)
 
+    /** Open-Meteo forecast request for a place: current, 15-minutely, hourly and daily data from [model]. */
     fun forecastUrl(lat: Double, lon: Double, model: String) =
         "https://api.open-meteo.com/v1/forecast?latitude=${coord(lat)}&longitude=${coord(lon)}" +
             "&current=$CURRENT&hourly=$HOURLY&daily=$DAILY&minutely_15=precipitation" +
             "&past_minutely_15=4&forecast_minutely_15=12&timezone=auto&timeformat=unixtime" +
             "&past_days=1&forecast_days=14&models=$model"
 
+    /** Open-Meteo air quality request: current AQI, pollutants and hourly pollen. */
     fun airUrl(lat: Double, lon: Double) =
         "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${coord(lat)}&longitude=${coord(lon)}" +
             "&current=$AIR_CURRENT&hourly=us_aqi,european_aqi&timezone=auto&timeformat=unixtime&forecast_days=4"
 
+    /** US National Weather Service active alerts for a point (US places only). */
     fun alertsUrl(lat: Double, lon: Double) =
         "https://api.weather.gov/alerts/active?point=${coord(lat)},${coord(lon)}"
 
+    /** Whether the NWS has alerts for this place (it covers the US and its territories). */
     fun supportsNwsAlerts(p: Place): Boolean =
         p.countryCode.equals("US", true) || p.countryCode.isBlank() && p.lat in 17.0..72.0 && p.lon in -180.0..-64.0
 
     // ---------- Geocoding ----------
 
+    /** City search through Open-Meteo's geocoding service. Returns an empty list on errors. */
     suspend fun search(query: String): List<Place> {
         val q = URLEncoder.encode(query.trim(), "UTF-8")
         val lang = Locale.getDefault().language
@@ -101,11 +111,16 @@ object Api {
 
     // ---------- Parsing ----------
 
+    /** Reads a number, or [def] when the field is missing or null. */
     private fun JSONObject.d(key: String, def: Double = Double.NaN) = if (isNull(key)) def else optDouble(key, def)
+    /** Reads an array element as a number, or [def] when it's null. */
     private fun JSONArray.d(i: Int, def: Double = Double.NaN) = if (isNull(i)) def else optDouble(i, def)
+    /** Reads an array field, or null if it's missing. */
     private fun JSONObject.arr(key: String): JSONArray? = optJSONArray(key)
+    /** This value, or [v] if it's NaN (missing in the response). */
     private fun Double.or(v: Double) = if (isNaN()) v else this
 
+    /** Turns the raw forecast, air quality and alert responses into one [WeatherBundle]. */
     fun parseBundle(place: Place, fetchedAt: Long, forecast: JSONObject, air: JSONObject?, alerts: JSONObject?): WeatherBundle {
         val tz = forecast.optString("timezone", "UTC")
         val offset = forecast.optInt("utc_offset_seconds", 0)
@@ -113,6 +128,7 @@ object Api {
         // Hourly
         val h = forecast.getJSONObject("hourly")
         val ht = h.getJSONArray("time")
+        /** An hourly series by name. */
         fun hd(key: String) = h.arr(key)
         val hTemp = hd("temperature_2m"); val hFeel = hd("apparent_temperature"); val hHum = hd("relative_humidity_2m")
         val hDew = hd("dew_point_2m"); val hProb = hd("precipitation_probability"); val hPrec = hd("precipitation")
@@ -147,6 +163,7 @@ object Api {
         // Daily
         val dj = forecast.getJSONObject("daily")
         val dt = dj.getJSONArray("time")
+        /** A daily series by name. */
         fun dd(key: String) = dj.arr(key)
         val dCode = dd("weather_code"); val dMax = dd("temperature_2m_max"); val dMin = dd("temperature_2m_min")
         val dFMax = dd("apparent_temperature_max"); val dFMin = dd("apparent_temperature_min")
@@ -226,8 +243,10 @@ object Api {
         )
     }
 
+    /** Air quality from Open-Meteo's response, or null if it has no current values. */
     private fun parseAir(o: JSONObject): AirQuality? {
         val c = o.optJSONObject("current") ?: return null
+        /** A current pollutant value, or null when missing. */
         fun v(k: String) = c.d(k).takeUnless { it.isNaN() }
         val pollenKeys = linkedMapOf(
             "grass_pollen" to "Grass", "birch_pollen" to "Birch", "alder_pollen" to "Alder",
@@ -236,6 +255,7 @@ object Api {
         val pollen = LinkedHashMap<String, Double>()
         pollenKeys.forEach { (k, label) -> v(k)?.let { pollen[label] = it } }
         val h = o.optJSONObject("hourly")
+        /** An hourly series as (epoch seconds, value) pairs, skipping gaps. */
         fun series(k: String): List<Pair<Long, Int>> {
             val t = h?.optJSONArray("time") ?: return emptyList()
             val a = h.optJSONArray(k) ?: return emptyList()
@@ -249,8 +269,10 @@ object Api {
         )
     }
 
+    /** Epoch seconds from an ISO-8601 timestamp, or 0 if it can't be read. */
     private fun iso(s: String?): Long = runCatching { OffsetDateTime.parse(s).toEpochSecond() }.getOrDefault(0L)
 
+    /** Active NWS alerts from the GeoJSON response, most severe first. */
     private fun parseAlerts(o: JSONObject): List<WeatherAlert> {
         val f = o.optJSONArray("features") ?: return emptyList()
         val now = System.currentTimeMillis() / 1000
@@ -272,8 +294,10 @@ object Api {
         }.sortedByDescending { severityRank(it.severity) }
     }
 
+    /** Sort order for NWS severities: extreme first, unknown last. */
     fun severityRank(s: String) = when (s.lowercase()) { "extreme" -> 4; "severe" -> 3; "moderate" -> 2; "minor" -> 1; else -> 0 }
 
+    /** The calendar date of [epoch] at a UTC offset of [offset] seconds. */
     @Suppress("unused")
     fun localDateOf(epoch: Long, offset: Int): LocalDate =
         java.time.Instant.ofEpochSecond(epoch).atOffset(java.time.ZoneOffset.ofTotalSeconds(offset)).toLocalDate()

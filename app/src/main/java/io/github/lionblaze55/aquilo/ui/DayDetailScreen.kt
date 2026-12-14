@@ -1,5 +1,7 @@
 /*
- * Details for one day: hour-by-hour list and that day's figures, over that day's sky.
+ * Details for one day, opened from the 10-day forecast: a day picker, the day's summary, day and
+ * night, the hourly strip, a chart of any metric and the day's facts, over that day's sky with
+ * frosted cards.
  */
 package io.github.lionblaze55.aquilo.ui
 
@@ -73,11 +75,16 @@ import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.math.roundToInt
 
+/** What the day details chart can show. */
 private enum class Metric(val label: String) {
     TEMP("Temperature"), FEELS("Feels like"), PRECIP("Precipitation"), WIND("Wind"), UV("UV index"),
     HUMIDITY("Humidity"), PRESSURE("Pressure"), VISIBILITY("Visibility"), CLOUDS("Cloud cover"),
 }
 
+/**
+ * The details for one day: a day picker, the day's summary, day and night, hourly, a chart and
+ * sunrise, sunset and other facts. Opened from the 10-day forecast.
+ */
 @Composable
 fun DayDetailScreen(b: WeatherBundle, settings: AppSettings, startIndex: Int, onBack: () -> Unit) {
     val f = remember(settings) { Fmt(settings) }
@@ -137,6 +144,7 @@ fun DayDetailScreen(b: WeatherBundle, settings: AppSettings, startIndex: Int, on
     }
 }
 
+/** The row of day buttons at the top; the selected day is lit. */
 @Composable
 private fun DaySelector(b: WeatherBundle, f: Fmt, selected: Int, onSelect: (Int) -> Unit) {
     val state = rememberLazyListState()
@@ -166,6 +174,7 @@ private fun DaySelector(b: WeatherBundle, f: Fmt, selected: Int, onSelect: (Int)
     }
 }
 
+/** The selected day's date, conditions, high and low. */
 @Composable
 private fun DayHeader(b: WeatherBundle, d: DailyPoint, f: Fmt) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -178,6 +187,7 @@ private fun DayHeader(b: WeatherBundle, d: DailyPoint, f: Fmt) {
     }
 }
 
+/** Day and night side by side. */
 @Composable
 private fun DayNightSplit(b: WeatherBundle, d: DailyPoint, hours: List<HourlyPoint>, f: Fmt) {
     val dayH = hours.filter { it.time in d.sunrise..d.sunset }
@@ -190,6 +200,7 @@ private fun DayNightSplit(b: WeatherBundle, d: DailyPoint, hours: List<HourlyPoi
     }
 }
 
+/** Half of the day/night split: icon, temperature, conditions, precipitation chance and wind. */
 @Composable
 private fun HalfCard(title: String, icon: io.github.lionblaze55.aquilo.data.IconKind, cond: String, temp: String, prob: Int, wind: Double, f: Fmt, modifier: Modifier) {
     GlassCard(modifier, padding = PaddingValues(16.dp)) {
@@ -204,6 +215,7 @@ private fun HalfCard(title: String, icon: io.github.lionblaze55.aquilo.data.Icon
     }
 }
 
+/** A chart of one metric across the day, with a picker for which one and a touch readout. */
 @Composable
 private fun MetricChart(b: WeatherBundle, hours: List<HourlyPoint>, f: Fmt, is24h: Boolean) {
     var metric by remember { mutableStateOf(Metric.TEMP) }
@@ -217,6 +229,7 @@ private fun MetricChart(b: WeatherBundle, hours: List<HourlyPoint>, f: Fmt, is24
             else -> true
         }
     }
+    /** The chosen metric's value for an hour, in display units. */
     fun value(h: HourlyPoint): Double = when (metric) {
         Metric.TEMP -> f.tempValue(h.temp).toDouble()
         Metric.FEELS -> f.tempValue(h.feelsLike).toDouble()
@@ -228,6 +241,7 @@ private fun MetricChart(b: WeatherBundle, hours: List<HourlyPoint>, f: Fmt, is24
         Metric.VISIBILITY -> h.visibility
         Metric.CLOUDS -> h.cloudCover.toDouble()
     }
+    /** The chosen metric's value for an hour, formatted with its unit. */
     fun label(h: HourlyPoint): String = when (metric) {
         Metric.TEMP -> f.temp(h.temp)
         Metric.FEELS -> f.temp(h.feelsLike)
@@ -330,6 +344,7 @@ private fun MetricChart(b: WeatherBundle, hours: List<HourlyPoint>, f: Fmt, is24
     }
 }
 
+/** Sunrise, sunset, UV, precipitation total and other facts for the day. */
 @Composable
 private fun DayFacts(b: WeatherBundle, d: DailyPoint, f: Fmt, is24h: Boolean) {
     val facts = buildList {

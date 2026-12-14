@@ -25,10 +25,12 @@ import kotlin.coroutines.resume
 /** Location without Google Play Services, so the app stays fully FOSS. */
 object LocationHelper {
 
+    /** Whether the app may read the location (fine or coarse). */
     fun hasPermission(ctx: Context) =
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+    /** Location providers to ask, best first, that are switched on. */
     private fun providers(lm: LocationManager): List<String> {
         val list = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= 31 && lm.hasProvider(LocationManager.FUSED_PROVIDER)) list += LocationManager.FUSED_PROVIDER
@@ -37,6 +39,7 @@ object LocationHelper {
         return list.filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
     }
 
+    /** The freshest location Android already has, without waiting, or null. */
     @SuppressLint("MissingPermission")
     fun lastKnown(ctx: Context): Location? {
         if (!hasPermission(ctx)) return null
@@ -45,6 +48,7 @@ object LocationHelper {
             .maxByOrNull { it.time }
     }
 
+    /** Asks for a fresh location and waits up to [timeoutMs]; falls back to the last known one. */
     @SuppressLint("MissingPermission")
     suspend fun current(ctx: Context, timeoutMs: Long = 12_000): Location? {
         if (!hasPermission(ctx)) return null
