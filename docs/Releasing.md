@@ -4,24 +4,32 @@ Releases are built on GitHub, not on someone's laptop, so every APK can be trace
 
 ## Making a release
 
-1. Add a section for the new version at the top of `CHANGELOG.md` (`## 1.2.8`, then the notes).
-2. Bump `versionCode` and `versionName` in `app/build.gradle.kts`.
-3. Push to `main`.
+1. Add a section for the new version at the top of `CHANGELOG.md` (`## 1.2.16`, then the notes).
+2. Bump `versionCode` and `versionName` in `app/build.gradle.kts`, and push to `main`.
+3. Publish it, in one of two ways:
 
-The **Release** workflow (`.github/workflows/release.yml`) notices the new `versionName`. If there's
-no tag `v<versionName>` yet, it:
+**From a signed build (how it's done now).** Run `tools/drop-release.sh`. It builds the signed
+release APK, then force-pushes it to the `apk-drop` branch together with its version and the
+`main` commit it was built from. The **Publish APK** workflow on that branch
+(`tools/publish-apk.yml`, copied onto the branch by the script) creates the tag `v<version>` and a
+GitHub release with that version's changelog section as notes, the APK and its SHA-256 checksum.
+It then rebuilds the website so the download buttons point at the new APK. The branch only ever
+holds the latest drop, so it doesn't grow.
 
-- builds the signed release APK,
-- creates the tag and a GitHub release named after the version, with that version's changelog
-  section as the notes and the APK and its SHA-256 checksum attached,
-- rebuilds the website so the download buttons point at the new APK.
+**Fully on GitHub.** If the signing key is stored in the repository secrets (below), the
+**Release** workflow (`.github/workflows/release.yml`) does all of it by itself whenever
+`versionName` changes on `main`: it builds, signs and publishes. Without the secrets it skips
+quietly and leaves releasing to the drop.
 
-Pushing without changing the version does nothing. You can also start it by hand from the Actions
-tab (**Release → Run workflow**); it still won't publish a version that already has a tag.
+Either way a version that already has a release is never published twice.
 
 ## Signing
 
-The workflow signs with the keystore stored in the repository secrets:
+All releases must be signed with the same key, or Android refuses to install them as updates.
+Keep a backup of the keystore somewhere safe (as a base64 text file, for example): if it's lost,
+the next version can't update existing installs.
+
+For the fully-on-GitHub route, the workflow reads the key from these repository secrets:
 
 | Secret | What it is |
 |---|---|
@@ -29,9 +37,6 @@ The workflow signs with the keystore stored in the repository secrets:
 | `AQUILO_KEYSTORE_PASSWORD` | Keystore password |
 | `AQUILO_KEY_ALIAS` | Key alias |
 | `AQUILO_KEY_PASSWORD` | Key password |
-
-All releases must be signed with the same key, or Android refuses to install them as updates. If the
-secrets are missing the workflow stops rather than publish an APK signed with a throwaway key.
 
 Locally, `./gradlew assembleRelease` uses the same variables if they're set (`AQUILO_KEYSTORE` is
 then a path to the file), and the debug key otherwise.
