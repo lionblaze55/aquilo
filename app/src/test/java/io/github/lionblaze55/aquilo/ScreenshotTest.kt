@@ -284,6 +284,19 @@ class ScreenshotTest {
         }
     }
 
+    @Test @Config(fontScale = 1.3f)
+    fun moonViewLoverBigFont() {
+        // Larger system font, with "This moon" open: the bar must stay tidy and the panel readable.
+        val b = Fixture.bundle(0, false)
+        shot("15i_moon_lover_big_font") {
+            Box(Modifier.fillMaxSize()) {
+                io.github.lionblaze55.aquilo.ui.WeatherBackground(Sky.CLEAR, true, false, animated = false, sunAlt = -18f)
+                io.github.lionblaze55.aquilo.ui.MoonHero(b, Fixture.settings.distUnit, androidx.compose.ui.unit.Dp.Unspecified, 0f, {},
+                    daylight = 0f, lore = true, loreOpen = 0)
+            }
+        }
+    }
+
     @Test fun moonViewLover() {
         val b = Fixture.bundle(0, false)
         shot("15d_moon_view_lover") { io.github.lionblaze55.aquilo.ui.MoonScreen(b, Fixture.settings.copy(moonLover = true), onBack = {}) }

@@ -11,6 +11,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.border
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -361,9 +362,10 @@ internal fun rememberLore(b: WeatherBundle, offsetDays: Float): LoreNight {
 private val LoreDate = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault())
 
 /**
- * Moon lover, compact: a slim row of four buttons between the moon's stats and its timeline. Each shows a small
- * symbol and its headline (this month's moon, tonight's energy, the sign, the next festival), and
- * a chevron that points up while closed and flips when open. The open button is lit.
+ * Moon lover, compact: one frosted bar split into four equal sections (Moon, Energy, Sign,
+ * Wheel). Each shows a small symbol with a chevron, and its headline underneath, so every name
+ * fits whole even in the narrow quarter. The open section is lit and its chevron flips. Text
+ * here doesn't grow past 115% with the system font size, so the bar stays one tidy height.
  */
 @Composable
 private fun LoreChips(lore: LoreNight, open: Int, modifier: Modifier = Modifier, onTap: (Int) -> Unit) {
@@ -375,39 +377,41 @@ private fun LoreChips(lore: LoreNight, open: Int, modifier: Modifier = Modifier,
         "${lore.sign.symbol}\uFE0E" to lore.sign.name,
         "\u263C\uFE0E" to lore.wheel.first.name,
     )
-    val d = if (motion == Motion.OFF) 0 else 240
-    // Each button is at least a quarter of the row and grows to fit its whole headline. If the
-    // four don't fit (long names like "Strawberry" and "Sagittarius" together), the row scrolls
-    // sideways instead of cutting words off.
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
-    val minW = (maxWidth - 24.dp - 15.dp) / 4
-    Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
-        items.forEachIndexed { i, (symbol, value) ->
-            val sel = open == i
-            val bg by androidx.compose.animation.animateColorAsState(
-                Color.White.copy(alpha = if (sel) 0.26f else 0.1f), androidx.compose.animation.core.tween(d), label = "chipBg$i")
-            val edge by androidx.compose.animation.animateColorAsState(
-                Color.White.copy(alpha = if (sel) 0.7f else 0.14f), androidx.compose.animation.core.tween(d), label = "chipEdge$i")
-            val turn by androidx.compose.animation.core.animateFloatAsState(if (sel) 180f else 0f, androidx.compose.animation.core.tween(d), label = "chev$i")
-            Row(
-                Modifier.widthIn(min = minW).height(34.dp).clip(RoundedCornerShape(50))
-                    .background(bg).border(1.dp, edge, RoundedCornerShape(50))
-                    .clickable { onTap(i) }.padding(start = 8.dp, end = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(symbol, color = Color(0xFFFFE9B0), fontSize = 13.sp)
-                    Text(value, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
-                        modifier = Modifier.padding(start = 4.dp, end = 2.dp))
+    val d = if (motion == Motion.OFF) 0 else 220
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale.coerceAtMost(1.15f)),
+    ) {
+        Row(
+            modifier.padding(horizontal = 14.dp).fillMaxWidth().height(54.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color.White.copy(alpha = 0.08f))
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(18.dp))
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            items.forEachIndexed { i, (symbol, value) ->
+                val sel = open == i
+                val bg by androidx.compose.animation.animateColorAsState(
+                    Color.White.copy(alpha = if (sel) 0.2f else 0f), androidx.compose.animation.core.tween(d), label = "segBg$i")
+                val turn by androidx.compose.animation.core.animateFloatAsState(if (sel) 180f else 0f, androidx.compose.animation.core.tween(d), label = "segChev$i")
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(15.dp)).background(bg).clickable { onTap(i) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(symbol, color = Color(0xFFFFE9B0), fontSize = 13.sp, lineHeight = 14.sp)
+                        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp, null,
+                            tint = Color.White.copy(alpha = if (sel) 0.95f else 0.45f),
+                            modifier = Modifier.padding(start = 1.dp).size(14.dp).graphicsLayer { rotationZ = turn })
+                    }
+                    Text(value, color = Color.White.copy(alpha = if (sel) 1f else 0.88f), fontSize = 13.sp, lineHeight = 15.sp,
+                        fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
                 }
-                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp, null,
-                    tint = Color.White.copy(alpha = if (sel) 1f else 0.6f),
-                    modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = turn })
             }
         }
-    }
     }
 }
 
@@ -464,7 +468,8 @@ private fun LoreMoon(lore: LoreNight, b: WeatherBundle) {
     val m = lore.name.moon
     CardTitle("This moon")
     Text(m.name, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Light)
-    Text("Also called the ${m.also} · full ${LoreDate.format(Instant.ofEpochSecond(lore.name.fullAt).atZone(b.zone))}", color = TextDim, fontSize = 13.sp)
+    Text("Also called the ${m.also}", color = TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+    Text("Full on ${LoreDate.format(Instant.ofEpochSecond(lore.name.fullAt).atZone(b.zone))}", color = TextDim, fontSize = 13.sp)
     val badges = listOfNotNull(
         "Blue moon".takeIf { lore.name.blue },
         "Supermoon".takeIf { lore.name.supermoon },
@@ -476,11 +481,16 @@ private fun LoreMoon(lore: LoreNight, b: WeatherBundle) {
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 4.dp))
         }
     }
-    Text(m.theme, color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(top = 10.dp))
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Stat("Crystal", m.crystal)
-        Stat("Herb", m.herb)
-        Stat("Colour", m.colour)
+    Text(m.theme, color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(top = 12.dp))
+    // Label on the left, value on the right, one per line, so long values wrap neatly.
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        listOf("Crystal" to m.crystal, "Herb" to m.herb, "Colour" to m.colour).forEachIndexed { i, (label, value) ->
+            if (i > 0) androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
+                Text(label, color = TextDim, fontSize = 14.sp, modifier = Modifier.width(84.dp))
+                Text(value, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+            }
+        }
     }
 }
 

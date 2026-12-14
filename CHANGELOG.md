@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.14
+- The Moon lover buttons are now one frosted bar split into four equal sections. Each shows its
+  symbol and a chevron above the headline, so names fit whole without the row running off the
+  screen. The open section is lit and its chevron flips. The bar keeps its size with larger
+  system fonts.
+- "This moon" reads better: the other name and the full moon date are on their own lines, and
+  crystal, herb and colour are listed one per line with the label on the left, instead of three
+  columns that ran into each other.
+
 ## 1.2.13
 - The sun no longer shines through cards and day buttons as a bright disc under the text. Behind a
   card it shows as a soft, dim glow in the frosted glass instead. The day details screen now has
