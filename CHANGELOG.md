@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.15
+- Fixed widgets showing "Can't load widget" after installing an update. The launcher kept the
+  widget's layout from the old version, which can point at resources that moved. Aquilo now
+  redraws every widget as soon as it's updated, and again the first time the new version starts.
+- If a widget ever fails to draw, the reason is written to the log (tag `AquiloWidget`).
+
 ## 1.2.14
 - The Moon lover buttons are now one frosted bar split into four equal sections. Each shows its
   symbol and a chevron above the headline, so names fit whole without the row running off the

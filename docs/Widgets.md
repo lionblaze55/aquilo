@@ -40,3 +40,12 @@ widget" (fixed in 1.1.0). Debug builds and the tests don't shrink code, so they 
   `BaseWidget` reads it. Always update widgets through `WidgetUpdater.updateAll` (fixed in 1.1.2).
 - **R8:** see "Release builds" above. DataStore (where Glance keeps that state) needs the same
   kind of keep rule.
+
+### "Can't load widget" right after an update
+
+The launcher stores each widget as a layout that refers to the app's resources by number.
+Installing a new version can renumber them, and the stored layout then fails to inflate until the
+widget is redrawn. `AppUpdatedReceiver` listens for `MY_PACKAGE_REPLACED` and redraws every widget
+at once, and `AquiloApp` does the same the first time a new version starts, in case the broadcast
+was missed. If a widget still fails, `BaseWidget.onCompositionError` logs the reason under the tag
+`AquiloWidget` (`adb logcat -s AquiloWidget`).

@@ -6,6 +6,7 @@
  */
 package io.github.lionblaze55.aquilo.widget
 
+import kotlinx.coroutines.launch
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -92,6 +93,24 @@ object WidgetUpdater {
         GlanceAppWidgetManager(ctx).getGlanceIds(widget.javaClass).forEach { id ->
             androidx.glance.appwidget.state.updateAppWidgetState(ctx, id) { it[RevisionKey] = System.currentTimeMillis() }
             widget.update(ctx, id)
+        }
+    }
+}
+
+/**
+ * Redraws every widget right after the app is updated.
+ *
+ * A widget on the home screen is stored by the launcher as a layout that points at resources in
+ * the app by number. Installing a new version can renumber those resources, and until the widget
+ * is redrawn the launcher can't inflate what it has stored, so it shows "Can't load widget".
+ * Android tells the app it was replaced, and this redraws the widgets straight away.
+ */
+class AppUpdatedReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: android.content.Intent) {
+        if (intent.action != android.content.Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val pending = goAsync()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+            try { WidgetUpdater.updateAll(context.applicationContext) } finally { pending.finish() }
         }
     }
 }
@@ -221,6 +240,13 @@ private fun PlaceLabel(d: WidgetData, size: Int) {
 
 abstract class BaseWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
+
+    // If drawing a widget ever fails, say why in the log (adb logcat -s AquiloWidget) before Glance
+    // shows its error layout, so a broken widget can be diagnosed instead of guessed at.
+    override fun onCompositionError(context: Context, glanceId: GlanceId, appWidgetId: Int, throwable: Throwable) {
+        android.util.Log.e("AquiloWidget", "Widget $appWidgetId (${javaClass.simpleName}) failed to draw", throwable)
+        super.onCompositionError(context, glanceId, appWidgetId, throwable)
+    }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = runCatching { GlanceAppWidgetManager(context).getAppWidgetId(id) }.getOrDefault(0)

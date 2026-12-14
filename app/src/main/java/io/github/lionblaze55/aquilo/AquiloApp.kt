@@ -25,6 +25,14 @@ class AquiloApp : Application() {
         scope.launch(kotlinx.coroutines.Dispatchers.Default) { runCatching { io.github.lionblaze55.aquilo.ui.SkyArt.warm(); io.github.lionblaze55.aquilo.ui.MoonRender.warm() } }
         Notifier.createChannels(this)
         Scheduler.apply(this)
+        // Belt and braces for AppUpdatedReceiver: the first time a new version starts, redraw the
+        // widgets so none is left showing "Can't load widget" with a layout from the old version.
+        val version = runCatching { packageManager.getPackageInfo(packageName, 0).let { androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(it) } }.getOrDefault(0L)
+        val ui = getSharedPreferences("ui", MODE_PRIVATE)
+        if (ui.getLong("widgetsDrawnFor", -1L) != version) {
+            ui.edit().putLong("widgetsDrawnFor", version).apply()
+            scope.launch(kotlinx.coroutines.Dispatchers.Default) { runCatching { WidgetUpdater.updateAll(this@AquiloApp) } }
+        }
         // Settings can change from the native settings screen, the app, or a restored backup.
         settings.onChange { old, new ->
             if (old.refreshHours != new.refreshHours || old.dailyNotification != new.dailyNotification ||

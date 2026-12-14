@@ -55,6 +55,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Redraws the widgets after an update so the launcher never keeps a stale layout. -->
+        <receiver
+            android:name=".widget.AppUpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".widget.CompactWidgetReceiver"
             android:exported="true"
