@@ -36,4 +36,4 @@ Search the code for **`HAND-TUNING`** to find the values meant for hand-editing.
 | Animation level behaviour | `Motion` in `data/Stores.kt`, `ui/Motion.kt` |
 | Raindrops and snowflakes for a given rain or snow rate | `dropsFor()` and `flakesFor()` in `ui/WeatherBackground.kt` |
 | How much the sun glows through cards | `withSunGlow()` in `ui/WeatherBackground.kt` |
-| What counts as "the rest of today" (until midnight; tonight's low until 9 AM) | `todayAhead()` and `tonightLow()` in `data/Models.kt` |
+| What counts as "the rest of today" for summaries and today's rain chance (until midnight; tonight's low until 9 AM) | `todayAhead()` and `tonightLow()` in `data/Models.kt` |

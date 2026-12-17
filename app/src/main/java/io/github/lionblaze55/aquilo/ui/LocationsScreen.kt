@@ -251,7 +251,7 @@ internal fun LocationCard(
                     WeatherIcon(Conditions.icon(b.current.code, !b.isNightNow), Modifier.size(46.dp))
                     Text(f.temp(b.current.temp), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Light)
                 }
-                b.todayAhead()?.let { Text("${f.temp(it.tMax)} / ${f.temp(it.tMin)}", color = TextDim, fontSize = 13.sp) }
+                b.todayDaily?.let { Text("${f.temp(it.tMax)} / ${f.temp(it.tMin)}", color = TextDim, fontSize = 13.sp) }
             }
         } else CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
         if (editing) {

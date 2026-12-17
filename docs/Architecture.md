@@ -43,20 +43,19 @@ HomeScreen
 Each card is a `GlassCard` (`ui/Components.kt`). It shows the blurred sky behind it, which it
 gets through `LocalGlass`.
 
-## Today counts only what's still ahead
+## Today: full-day numbers, forward-looking words
 
-Anything that describes today uses `WeatherBundle.todayAhead()` (`data/Models.kt`) instead of the
-raw daily entry. It rebuilds today from the current conditions and the hourly forecast between
-now and midnight: the high and low, the day and night icons, the chance and amount of rain or
-snow, UV and wind. A morning low, a shower that has already passed or a midday high once it's
-cooling off are all left out, so nothing on screen talks about weather that already happened.
-When the daylight is over, `dayOver` is set and only tonight is shown.
+Like most phone weather apps, today's high, low and icons are the whole calendar day's, everywhere
+they're shown: the header, the 10-day forecast, the day details, widgets, notifications and
+Gadgetbridge. Words that talk about the day look only ahead, so nothing describes weather that
+already happened. `WeatherBundle.todayAhead()` (`data/Models.kt`) rebuilds today from the current
+conditions and the hourly forecast between now and midnight, and it's used for:
 
-It feeds the header's high and low, the summaries (`Summary.headline` says "High of 50° later
-today" only while the high is still to come, otherwise "Falling to 38° tonight", using
-`tonightLow()`), the first row of the 10-day forecast (`forecastDays`), the day details screen
-for today (hours from now, "Rest of today" and "Tonight"), the widgets, the notifications and
-Gadgetbridge. Sunrise, sunset and the golden-hour sky still use the full day.
+- the summary under Hourly (`Summary.headline`): "High of 50° later today" only while the high is
+  still to come, otherwise "Falling to 38° tonight" (from `tonightLow()`);
+- the morning notification's sentence (`Summary.dailyLine`);
+- the UV tile, which mentions a peak only if it's still ahead;
+- today's chance of rain or snow in the 10-day forecast (`forecastDays`).
 
 ## Moon mode
 

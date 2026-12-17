@@ -318,7 +318,7 @@ private fun Header(d: WidgetData, big: Int) {
         Column(GlanceModifier.defaultWeight()) {
             PlaceLabel(d, 15)
             Text(Conditions.describe(c.code, !b.isNightNow), style = d.st(13, dim = true), maxLines = 1)
-            b.todayAhead()?.let { Text("${d.f.temp(it.tMax)} / ${d.f.temp(it.tMin)}", style = d.st(13, dim = true)) }
+            b.todayDaily?.let { Text("${d.f.temp(it.tMax)} / ${d.f.temp(it.tMin)}", style = d.st(13, dim = true)) }
         }
         Column(horizontalAlignment = Alignment.End) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -355,8 +355,7 @@ private fun DailyColumns(d: WidgetData, count: Int) {
             Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                 val label = if (day.date == b.today) "Today" else day.date.dayOfWeek.getDisplayName(JTextStyle.SHORT, Locale.getDefault())
                 Text(label, style = d.st(12, dim = true, align = TextAlign.Center), maxLines = 1)
-                // Today after dark shows tonight's weather, not the day that's gone.
-                Image(icon(if (day.dayOver) Conditions.icon(day.nightCode, false) else Conditions.icon(day.code, true), 96), null, GlanceModifier.size(28.dp).padding(vertical = 2.dp))
+                Image(icon(Conditions.icon(day.code, true), 96), null, GlanceModifier.size(28.dp).padding(vertical = 2.dp))
                 Text(d.f.temp(day.tMax), style = d.st(14, FontWeight.Medium, align = TextAlign.Center))
                 Text(d.f.temp(day.tMin), style = d.st(12, dim = true, align = TextAlign.Center))
             }
@@ -382,7 +381,7 @@ class CompactWidget : BaseWidget() {
             Spacer(GlanceModifier.defaultWeight())
             PlaceLabel(d, 14)
             if (!small) Text(Conditions.describe(c.code, !b.isNightNow), style = d.st(12, dim = true), maxLines = 1)
-            b.todayAhead()?.let { Text("${d.f.temp(it.tMax)} / ${d.f.temp(it.tMin)}", style = d.st(12, dim = true)) }
+            b.todayDaily?.let { Text("${d.f.temp(it.tMax)} / ${d.f.temp(it.tMin)}", style = d.st(12, dim = true)) }
         }
     }
 }
@@ -421,7 +420,7 @@ class SummaryWidget : BaseWidget() {
             Spacer(GlanceModifier.defaultWeight())
             if (!small) Image(icon(Conditions.icon(c.code, !b.isNightNow), 96), null, GlanceModifier.size(20.dp).padding(bottom = 2.dp))
             Text(Conditions.describe(c.code, !b.isNightNow), style = d.st(13, FontWeight.Medium), maxLines = 1)
-            b.todayAhead()?.let { Text("H:${d.f.temp(it.tMax)} L:${d.f.temp(it.tMin)}", style = d.st(13, FontWeight.Medium), maxLines = 1) }
+            b.todayDaily?.let { Text("H:${d.f.temp(it.tMax)} L:${d.f.temp(it.tMin)}", style = d.st(13, FontWeight.Medium), maxLines = 1) }
         }
     }
 }
@@ -437,7 +436,7 @@ class StripWidget : BaseWidget() {
             Text(d.f.temp(c.temp), style = d.st(30), modifier = GlanceModifier.padding(start = 6.dp, end = 12.dp))
             Column(GlanceModifier.defaultWeight()) {
                 PlaceLabel(d, 14)
-                Text(Conditions.describe(c.code, !b.isNightNow) + (b.todayAhead()?.let { "  ${d.f.temp(it.tMax)} / ${d.f.temp(it.tMin)}" } ?: ""),
+                Text(Conditions.describe(c.code, !b.isNightNow) + (b.todayDaily?.let { "  ${d.f.temp(it.tMax)} / ${d.f.temp(it.tMin)}" } ?: ""),
                     style = d.st(12, dim = true), maxLines = 1)
             }
             if (LocalSize.current.width > 260.dp) UpdatedTime(d)
@@ -501,9 +500,7 @@ private fun ColumnScope.DayRow(d: WidgetData, day: io.github.lionblaze55.aquilo.
         Text(dayLabel(d.b, day.date), style = d.st(14), modifier = GlanceModifier.defaultWeight(), maxLines = 1)
         Text(if (day.precipProbMax >= 10) "${day.precipProbMax}%" else "", style = TextStyle(color = d.accent, fontSize = 12.sp, textAlign = TextAlign.End),
             modifier = GlanceModifier.width(40.dp))
-        // Once today's daylight is over, only tonight is left: no daytime icon.
-        if (day.dayOver) Spacer(GlanceModifier.size(26.dp).padding(horizontal = 2.dp))
-        else Image(icon(Conditions.icon(day.code, true), 96), null, GlanceModifier.size(26.dp).padding(horizontal = 2.dp))
+        Image(icon(Conditions.icon(day.code, true), 96), null, GlanceModifier.size(26.dp).padding(horizontal = 2.dp))
         Image(icon(Conditions.icon(day.nightCode, false), 96), null, GlanceModifier.size(26.dp).padding(horizontal = 2.dp))
         Text(d.f.temp(day.tMax), style = d.st(14, FontWeight.Medium, align = TextAlign.End), modifier = GlanceModifier.width(40.dp))
         Text(d.f.temp(day.tMin), style = d.st(14, dim = true, align = TextAlign.End), modifier = GlanceModifier.width(40.dp))

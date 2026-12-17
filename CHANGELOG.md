@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.17
+- Today's high, low and icons show the whole day again, as phone weather apps do, in the header,
+  the 10-day forecast, day details, widgets, notifications and Gadgetbridge.
+- What stays forward-looking: the summary under Hourly ("High of 50° later today" only while it's
+  still ahead, otherwise where it's heading tonight), the morning notification's sentence, the UV
+  peak and today's chance of rain or snow in the 10-day forecast.
+
 ## 1.2.16
 - Today only shows weather that's still to come. The high and low, the icons, the chance of rain
   or snow, UV and wind for today are worked out from now until midnight. A morning low, a shower

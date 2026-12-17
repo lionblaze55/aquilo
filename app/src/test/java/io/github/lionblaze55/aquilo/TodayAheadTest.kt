@@ -43,10 +43,12 @@ class TodayAheadTest {
         assertEquals(later, ahead.precipProbMax)
     }
 
-    /** The 10-day list starts with the rest of today, not the whole day. */
-    @Test fun forecastDaysStartWithRestOfToday() {
+    /** The 10-day list keeps today's full high and low; only its chance of rain looks ahead. */
+    @Test fun forecastDaysKeepFullDayHighLow() {
         val first = b.forecastDays.first()
         assertEquals(LocalDate.now(Fixture.zone), first.date)
-        assertEquals(b.todayAhead()!!.tMax, first.tMax, 0.01)
+        assertEquals(b.todayDaily!!.tMax, first.tMax, 0.01)
+        assertEquals(b.todayDaily!!.tMin, first.tMin, 0.01)
+        assertEquals(b.todayAhead()!!.precipProbMax, first.precipProbMax)
     }
 }

@@ -173,6 +173,8 @@ data class WeatherBundle(
      * Anything earlier today (a morning low, a shower that has passed, a midday high when it's
      * now cooling off) is left out, so a summary or forecast never describes weather that has
      * already happened. Fixed facts like sunrise and sunset are kept. Null with no daily data.
+     * Used by the summaries, the UV tile and today's chance of rain; the displayed high and low
+     * stay the full day's, as in most phone weather apps.
      */
     fun todayAhead(nowSec: Long = System.currentTimeMillis() / 1000): DailyPoint? {
         val d = todayDaily ?: return null
@@ -211,13 +213,15 @@ data class WeatherBundle(
         return (hourly.filter { it.time in nowSec..until }.map { it.temp } + current.temp).min()
     }
 
-    /** The day at [index] in [daily] as the app should show it: today's entry is [todayAhead]. */
-    fun dayForDisplay(index: Int): DailyPoint? =
-        if (index == todayIndex) todayAhead() else daily.getOrNull(index)
-
-    /** Daily entries starting from today, with today counting only what's still to come. */
+    /**
+     * Daily entries starting from today. Like most phone weather apps, today keeps the whole
+     * day's high, low and icons; only its chance of rain or snow counts just the hours still ahead.
+     */
     val forecastDays: List<DailyPoint>
-        get() = daily.drop(todayIndex).let { days -> todayAhead()?.let { listOf(it) + days.drop(1) } ?: days }
+        get() = daily.drop(todayIndex).let { days ->
+            val ahead = todayAhead() ?: return@let days
+            listOf(days.first().copy(precipProbMax = ahead.precipProbMax)) + days.drop(1)
+        }
 
     /** Index of the hourly slot containing "now". */
     val nowHourIndex: Int

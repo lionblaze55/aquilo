@@ -91,17 +91,11 @@ fun DayDetailScreen(b: WeatherBundle, settings: AppSettings, startIndex: Int, on
     val days = b.daily
     if (days.isEmpty()) { LaunchedEffect(Unit) { onBack() }; return }
     var index by remember { mutableIntStateOf(startIndex.coerceIn(0, days.lastIndex)) }
-    // Today counts only what's still to come (see WeatherBundle.todayAhead): its hours start now,
-    // and its high, low, icons and sky describe the rest of the day, not what already happened.
-    val isToday = index == b.todayIndex
-    val d = (if (isToday) b.todayAhead() else null) ?: days[index]
+    val d = days[index]
     val dayStart = d.date.atStartOfDay(b.zone).toEpochSecond()
-    val hours = remember(index, b) {
-        val from = if (isToday) b.hourly.lastOrNull { it.time <= System.currentTimeMillis() / 1000 }?.time ?: dayStart else dayStart
-        b.hourly.filter { it.time >= from && it.time < dayStart + 86400 }
-    }
+    val hours = remember(index, b) { b.hourly.filter { it.time >= dayStart && it.time < dayStart + 86400 } }
     val is24h = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
-    val sky = Conditions.sky(if (d.dayOver) d.nightCode else d.code)
+    val sky = Conditions.sky(d.code)
     val navBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
 
     // Frosted glass of this screen's sky for the cards, as on the main page. Cards then show the
@@ -114,7 +108,7 @@ fun DayDetailScreen(b: WeatherBundle, settings: AppSettings, startIndex: Int, on
     Box(Modifier.fillMaxSize().onSizeChanged { rootSize = it }) {
         // A typical rate for that day: its total spread over the hours it actually rains or snows.
         val rate = remember(index, b) { hours.count { it.precip > 0.05 }.let { n -> if (n == 0) 0.0 else d.precipSum / n } }
-        WeatherBackground(sky, night = d.dayOver, golden = false, animated = settings.animatedBackground, dim = { 0.35f }, precipRate = rate,
+        WeatherBackground(sky, night = false, golden = false, animated = settings.animatedBackground, dim = { 0.35f }, precipRate = rate,
             onGlass = { glassImg = it })
         androidx.compose.runtime.CompositionLocalProvider(
             LocalCardFill provides (if (glass != null) glassTint(colors) else cardFillFor(colors)),
@@ -140,7 +134,7 @@ fun DayDetailScreen(b: WeatherBundle, settings: AppSettings, startIndex: Int, on
             if (hours.isNotEmpty()) item {
                 GlassCard(padding = PaddingValues(top = 16.dp, bottom = 8.dp)) {
                     CardTitle("Hourly", Modifier.padding(horizontal = 18.dp))
-                    HourlyStrip(b, f, is24h, hours, showNow = isToday)
+                    HourlyStrip(b, f, is24h, hours, showNow = false)
                 }
             }
             if (hours.size > 3) item { MetricChart(b, hours, f, is24h) }
@@ -155,10 +149,8 @@ fun DayDetailScreen(b: WeatherBundle, settings: AppSettings, startIndex: Int, on
 private fun DaySelector(b: WeatherBundle, f: Fmt, selected: Int, onSelect: (Int) -> Unit) {
     val state = rememberLazyListState()
     LaunchedEffect(Unit) { state.scrollToItem((selected - 1).coerceAtLeast(0)) }
-    // Today's button shows the rest of today, like the 10-day forecast.
-    val days = remember(b) { b.daily.indices.map { b.dayForDisplay(it) ?: b.daily[it] } }
     LazyRow(state = state, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        itemsIndexed(days) { i, d ->
+        itemsIndexed(b.daily) { i, d ->
             val on = i == selected
             val glass = LocalGlass.current
             Box(Modifier.width(62.dp).clip(RoundedCornerShape(20.dp))) {
@@ -173,7 +165,7 @@ private fun DaySelector(b: WeatherBundle, f: Fmt, selected: Int, onSelect: (Int)
                 Text(if (d.date == b.today) "Today" else d.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault()),
                     color = Color.White, fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
                 Text("${d.date.dayOfMonth}", color = TextDim, fontSize = 12.sp)
-                WeatherIcon(if (d.dayOver) Conditions.icon(d.nightCode, false) else Conditions.icon(d.code, true), Modifier.size(30.dp).padding(vertical = 2.dp))
+                WeatherIcon(Conditions.icon(d.code, true), Modifier.size(30.dp).padding(vertical = 2.dp))
                 Text(f.temp(d.tMax), color = Color.White, fontSize = 13.sp)
                 Text(f.temp(d.tMin), color = TextFaint, fontSize = 12.sp)
             }
@@ -187,31 +179,23 @@ private fun DaySelector(b: WeatherBundle, f: Fmt, selected: Int, onSelect: (Int)
 private fun DayHeader(b: WeatherBundle, d: DailyPoint, f: Fmt) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            val isToday = d.date == b.today
-            Text(d.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault())) +
-                (if (isToday) (if (d.dayOver) " · tonight" else " · rest of today") else ""), color = TextDim, fontSize = 14.sp)
-            Text(if (d.dayOver) Conditions.describe(d.nightCode, false) else Conditions.describe(d.code), color = Color.White, fontSize = 26.sp, modifier = Modifier.padding(top = 4.dp))
-            Text(if (d.dayOver) "Low ${f.temp(b.tonightLow() ?: d.tMin)}" else "${f.temp(d.tMax)} / ${f.temp(d.tMin)}", color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(top = 2.dp))
+            Text(d.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault())), color = TextDim, fontSize = 14.sp)
+            Text(Conditions.describe(d.code), color = Color.White, fontSize = 26.sp, modifier = Modifier.padding(top = 4.dp))
+            Text("${f.temp(d.tMax)} / ${f.temp(d.tMin)}", color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(top = 2.dp))
         }
-        WeatherIcon(if (d.dayOver) Conditions.icon(d.nightCode, false) else Conditions.icon(d.code, true), Modifier.size(92.dp))
+        WeatherIcon(Conditions.icon(d.code, true), Modifier.size(92.dp))
     }
 }
 
-/**
- * Day and night side by side. For today, each half covers only what's still to come, and once
- * the day is over only tonight is shown, full width.
- */
+/** Day and night side by side. */
 @Composable
 private fun DayNightSplit(b: WeatherBundle, d: DailyPoint, hours: List<HourlyPoint>, f: Fmt) {
     val dayH = hours.filter { it.time in d.sunrise..d.sunset }
     val nightH = hours.filter { it.time > d.sunset }
-    val isToday = d.date == b.today
-    val nightLow = if (isToday) b.tonightLow() ?: d.tMin else d.tMin
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (!d.dayOver) HalfCard(if (isToday) "Rest of today" else "Day", Conditions.icon(d.code, true), Conditions.describe(d.code),
-            "High ${f.temp(dayH.maxOfOrNull { it.temp }?.let { maxOf(it, if (isToday) b.current.temp else it) } ?: d.tMax)}",
+        HalfCard("Day", Conditions.icon(d.code, true), Conditions.describe(d.code), "High ${f.temp(d.tMax)}",
             dayH.maxOfOrNull { it.precipProb } ?: d.precipProbMax, dayH.maxOfOrNull { it.windSpeed } ?: d.windMax, f, Modifier.weight(1f))
-        HalfCard(if (isToday) "Tonight" else "Night", Conditions.icon(d.nightCode, false), Conditions.describe(d.nightCode, false), "Low ${f.temp(nightLow)}",
+        HalfCard("Night", Conditions.icon(d.nightCode, false), Conditions.describe(d.nightCode, false), "Low ${f.temp(d.tMin)}",
             nightH.maxOfOrNull { it.precipProb } ?: d.precipProbMax, nightH.maxOfOrNull { it.windSpeed } ?: d.windMax, f, Modifier.weight(1f))
     }
 }
