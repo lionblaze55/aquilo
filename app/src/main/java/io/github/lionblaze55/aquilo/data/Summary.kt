@@ -74,14 +74,16 @@ object Summary {
                 }
             }
         }
-        val today = b.todayDaily
+        // Temperature: only what's still ahead. The high is mentioned while it's still to come;
+        // once the day has peaked (or it's evening), tonight's low instead.
+        val ahead = b.todayAhead()
         val yesterday = b.yesterdayDaily
-        if (today != null) {
-            val hourNow = Instant.now().atZone(b.zone).hour
-            if (hourNow < 17) {
-                var s = "High of ${f.temp(today.tMax)} today"
+        if (ahead != null) {
+            val warmingStill = !ahead.dayOver && ahead.tMax >= b.current.temp + 1.0
+            if (warmingStill) {
+                var s = "High of ${f.temp(ahead.tMax)} later today"
                 if (yesterday != null) {
-                    val diff = f.tempValue(today.tMax) - f.tempValue(yesterday.tMax)
+                    val diff = f.tempValue(ahead.tMax) - f.tempValue(yesterday.tMax)
                     s += when {
                         diff >= 2 -> ", ${diff}° warmer than yesterday"
                         diff <= -2 -> ", ${abs(diff)}° cooler than yesterday"
@@ -89,8 +91,8 @@ object Summary {
                     }
                 }
                 parts += "$s."
-            } else {
-                b.forecastDays.getOrNull(1)?.let { parts += "Low of ${f.temp(today.tMin.coerceAtMost(it.tMin))} tonight." }
+            } else b.tonightLow()?.let { low ->
+                parts += if (low <= b.current.temp - 1.0) "Falling to ${f.temp(low)} tonight." else "Staying around ${f.temp(b.current.temp)} tonight."
             }
         }
         val gust = next.take(12).maxOfOrNull { it.windGust } ?: 0.0
@@ -98,11 +100,15 @@ object Summary {
         return parts.take(2).joinToString(" ")
     }
 
-    /** Today in one sentence: conditions, high and low, and the chance of rain if it's 20% or more. */
+    /**
+     * The rest of today in one sentence: what's still to come, its high and low, and the chance
+     * of rain or snow if it's 20% or more. Weather that has already happened today is left out.
+     */
     fun dailyLine(b: WeatherBundle, f: Fmt): String {
-        val d = b.todayDaily ?: return Conditions.describe(b.current.code, b.current.isDay)
+        val d = b.todayAhead() ?: return Conditions.describe(b.current.code, b.current.isDay)
         val chance = if (d.precipProbMax >= 20) " · ${d.precipProbMax}% chance of precipitation" else ""
-        return "${Conditions.describe(d.code)}. High ${f.temp(d.tMax)}, low ${f.temp(d.tMin)}$chance."
+        return if (d.dayOver) "Tonight: ${Conditions.describe(d.nightCode, false).lowercase()}. Low ${f.temp(b.tonightLow() ?: d.tMin)}$chance."
+        else "${Conditions.describe(d.code)}. High ${f.temp(d.tMax)}, low ${f.temp(d.tMin)}$chance."
     }
 
     /** UV index level name (Low … Extreme). */

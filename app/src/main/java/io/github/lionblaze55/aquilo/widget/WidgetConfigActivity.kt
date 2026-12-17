@@ -185,7 +185,7 @@ class WidgetConfigActivity : ComponentActivity() {
                 Column(Modifier.weight(1f)) {
                     Text(b?.place?.name ?: "Location", color = text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     Text(b?.let { Conditions.describe(it.current.code, !it.isNightNow) } ?: "—", color = dim, fontSize = 13.sp)
-                    b?.todayDaily?.let { Text("${f.temp(it.tMax)} / ${f.temp(it.tMin)}", color = dim, fontSize = 13.sp) }
+                    b?.todayAhead()?.let { Text("${f.temp(it.tMax)} / ${f.temp(it.tMin)}", color = dim, fontSize = 13.sp) }
                 }
                 if (b != null) {
                     WeatherIcon(Conditions.icon(b.current.code, !b.isNightNow), Modifier.size(48.dp))

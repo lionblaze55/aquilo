@@ -88,6 +88,9 @@ data class DailyPoint(
     val gustMax: Double,
     val windDir: Int,
     val sunshineSec: Double = Double.NaN,
+    /** Only for today's "rest of the day" view ([WeatherBundle.todayAhead]): daylight is over, so
+     *  only tonight is left and the day's icon and high no longer apply. */
+    val dayOver: Boolean = false,
 )
 
 /** Precipitation for one 15-minute step of the nowcast: [precip] mm in the 15 minutes before [time]. */
@@ -164,8 +167,57 @@ data class WeatherBundle(
         return hourly.lastOrNull { it.time <= nowSec }?.precip ?: current.precipitation
     }
 
-    /** Daily entries starting from today. */
-    val forecastDays: List<DailyPoint> get() = daily.drop(todayIndex)
+    /**
+     * Today, counting only what's still to come: the high, low, conditions, chance of rain or snow
+     * and wind from now until midnight, built from the hourly forecast and the current conditions.
+     * Anything earlier today (a morning low, a shower that has passed, a midday high when it's
+     * now cooling off) is left out, so a summary or forecast never describes weather that has
+     * already happened. Fixed facts like sunrise and sunset are kept. Null with no daily data.
+     */
+    fun todayAhead(nowSec: Long = System.currentTimeMillis() / 1000): DailyPoint? {
+        val d = todayDaily ?: return null
+        val midnight = d.date.plusDays(1).atStartOfDay(zone).toEpochSecond()
+        // Temperatures and conditions are instantaneous: from the current hour on. Precipitation
+        // in an hourly entry is the total for the hour before it, so those start after now.
+        val from = hourly.lastOrNull { it.time <= nowSec }?.time ?: nowSec
+        val rest = hourly.filter { it.time in from until midnight }
+        val wet = hourly.filter { it.time > nowSec && it.time <= midnight }
+        val c = current
+        val dayHours = rest.filter { it.isDay }
+        val nightHours = rest.filter { !it.isDay }
+        val dayOver = dayHours.isEmpty() && (!c.isDay || nowSec > d.sunset)
+        val temps = rest.map { it.temp } + c.temp
+        val feels = rest.map { it.feelsLike } + c.feelsLike
+        return d.copy(
+            // Daytime weather still to come: now, plus the rest of today's daylight hours.
+            code = if (dayOver) d.code else Conditions.representative(listOf(c.code) + dayHours.filter { it.time > from }.map { it.code }),
+            nightCode = if (nightHours.isEmpty()) d.nightCode else Conditions.representative(nightHours.map { it.code }),
+            tMax = temps.max(), tMin = temps.min(),
+            feelsMax = feels.max(), feelsMin = feels.min(),
+            uvMax = (rest.map { it.uv }.filter { !it.isNaN() } + c.uv).max(),
+            precipSum = wet.sumOf { it.precip },
+            snowSum = wet.sumOf { it.snowfall },
+            precipProbMax = wet.maxOfOrNull { it.precipProb } ?: 0,
+            windMax = (rest.map { it.windSpeed } + c.windSpeed).max(),
+            gustMax = (rest.map { it.windGust } + c.windGust).max(),
+            dayOver = dayOver,
+        )
+    }
+
+    /** Tonight's lowest temperature: from now until 9 AM tomorrow. Null without hourly data. */
+    fun tonightLow(nowSec: Long = System.currentTimeMillis() / 1000): Double? {
+        val d = todayDaily ?: return null
+        val until = d.date.plusDays(1).atTime(9, 0).atZone(zone).toEpochSecond()
+        return (hourly.filter { it.time in nowSec..until }.map { it.temp } + current.temp).min()
+    }
+
+    /** The day at [index] in [daily] as the app should show it: today's entry is [todayAhead]. */
+    fun dayForDisplay(index: Int): DailyPoint? =
+        if (index == todayIndex) todayAhead() else daily.getOrNull(index)
+
+    /** Daily entries starting from today, with today counting only what's still to come. */
+    val forecastDays: List<DailyPoint>
+        get() = daily.drop(todayIndex).let { days -> todayAhead()?.let { listOf(it) + days.drop(1) } ?: days }
 
     /** Index of the hourly slot containing "now". */
     val nowHourIndex: Int

@@ -110,7 +110,9 @@ fun DetailTiles(b: WeatherBundle, f: Fmt) {
                 BigValue(c.uv.roundToInt().toString())
                 Text(Summary.uvLevel(c.uv), color = Color.White, fontSize = 16.sp)
                 Canvas(Modifier.fillMaxWidth().height(18.dp).padding(top = 4.dp)) { scaleBar(UvColors, (c.uv / 11).toFloat()) }
-                Footnote(Summary.uvAdvice(b.todayDaily?.uvMax ?: c.uv).let { if ((b.todayDaily?.uvMax ?: 0.0) > c.uv + 1) "Max ${b.todayDaily!!.uvMax.roundToInt()} today. $it" else it })
+                // Only a peak that is still to come is mentioned.
+                val uvAhead = b.todayAhead()?.uvMax ?: c.uv
+                Footnote(Summary.uvAdvice(uvAhead).let { if (uvAhead > c.uv + 1) "Peaks at ${uvAhead.roundToInt()} later today. $it" else it })
             }
             Tile("Humidity", Modifier.weight(1f)) {
                 BigValue("${c.humidity}", "%")

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.16
+- Today only shows weather that's still to come. The high and low, the icons, the chance of rain
+  or snow, UV and wind for today are worked out from now until midnight. A morning low, a shower
+  that already passed or an afternoon high once it's cooling off no longer appear.
+- The summary says "High of 50° later today" only while the high is still ahead. After that it
+  says where the temperature is heading tonight.
+- In the evening, today's row in the 10-day forecast drops the daytime icon. The day details
+  screen shows "Tonight" only, with a night sky, and its hours start now.
+- The same applies to the header, the widgets, the notifications and Gadgetbridge.
+
 ## 1.2.15
 - Fixed widgets showing "Can't load widget" after installing an update. The launcher kept the
   widget's layout from the old version, which can point at resources that moved. Aquilo now

@@ -148,7 +148,7 @@ fun HomeScreen(vm: MainViewModel, pager: PagerState, actions: HomeActions) {
         val place = places.getOrNull(pager.currentPage) ?: return
         val b = weather[place.id] ?: return
         val f = Fmt(settings)
-        val d = b.todayDaily
+        val d = b.todayAhead()
         val text = "${b.place.name}: ${f.temp(b.current.temp)}, ${Conditions.describe(b.current.code, b.current.isDay)}" +
             (d?.let { ". High ${f.temp(it.tMax)}, low ${f.temp(it.tMin)}." } ?: ".") + "\n— via Aquilo (data: Open-Meteo.com)"
         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Share weather"))
@@ -351,7 +351,7 @@ internal fun AquiloDrawer(
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
                                 if (p.isCurrent) Icon(Icons.Filled.LocationOn, "Current location", tint = c.subText, modifier = Modifier.padding(start = 3.dp).size(14.dp))
                             }
-                            b?.todayDaily?.let { Text("${f.temp(it.tMax)} / ${f.temp(it.tMin)}", color = c.subText, fontSize = 13.sp) }
+                            b?.todayAhead()?.let { Text("${f.temp(it.tMax)} / ${f.temp(it.tMin)}", color = c.subText, fontSize = 13.sp) }
                         }
                         if (b != null) Text(f.temp(b.current.temp), color = c.text, fontSize = 20.sp)
                     }
@@ -693,7 +693,8 @@ fun isGolden(b: WeatherBundle): Boolean {
 @Composable
 private fun Header(b: WeatherBundle, f: Fmt, page: Int, count: Int, height: androidx.compose.ui.unit.Dp, error: String?, is24h: Boolean, compact: Boolean = false, modifier: Modifier) {
     val c = b.current
-    val today = b.todayDaily
+    // Highs and lows still to come today; a high or low that has already passed isn't shown.
+    val today = b.todayAhead()
     val shadow = androidx.compose.ui.text.TextStyle(shadow = HeaderShadow)
     Column(
         modifier.fillMaxWidth().height(height)

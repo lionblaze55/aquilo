@@ -303,7 +303,8 @@ fun DailyCard(b: WeatherBundle, f: Fmt, onClick: (Int) -> Unit) {
                         Text("${d.precipProbMax}%", color = PrecipBlue, fontSize = 13.sp, modifier = Modifier.padding(start = 3.dp))
                     }
                 }
-                WeatherIcon(Conditions.icon(d.code, true), Modifier.size(32.dp))
+                // Once today's daylight is over, only tonight is left: no daytime icon.
+                if (d.dayOver) Spacer(Modifier.size(32.dp)) else WeatherIcon(Conditions.icon(d.code, true), Modifier.size(32.dp))
                 Spacer(Modifier.width(6.dp))
                 WeatherIcon(Conditions.icon(d.nightCode, false), Modifier.size(32.dp))
                 Text(f.temp(d.tMax), color = Color.White, fontSize = 16.sp, textAlign = TextAlign.End, modifier = Modifier.width(48.dp))

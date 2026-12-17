@@ -195,7 +195,7 @@ object Notifier {
         if (!s.statusBarTemp || b == null || !allowed(ctx)) { nm.cancel(ID_CURRENT); return }
         val f = Fmt(s)
         val c = b.current
-        val d = b.todayDaily
+        val d = b.todayAhead() // only the rest of today
         val n = NotificationCompat.Builder(ctx, CH_CURRENT)
             .setSmallIcon(tempIcon(f.temp(c.temp)))
             .setLargeIcon(WeatherIconPainter.bitmap(Conditions.icon(c.code, !b.isNightNow), 128))
@@ -217,7 +217,7 @@ object Notifier {
     fun daily(ctx: Context, b: WeatherBundle) {
         if (!allowed(ctx)) return
         val f = Fmt(AquiloApp.settings.value)
-        val d = b.todayDaily ?: return
+        val d = b.todayAhead() ?: return
         val n = NotificationCompat.Builder(ctx, CH_DAILY)
             .setSmallIcon(R.drawable.ic_stat_weather)
             .setLargeIcon(WeatherIconPainter.bitmap(Conditions.icon(d.code, true), 128))
