@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.5
+- Visibility works with forecast models that leave it out. When the forecast has no visibility,
+  Aquilo fetches it from GFS, which covers the whole world, and fills the gaps.
+- Fixed a crash when tapping a tile with no data several times. A detail page with nothing to
+  show now opens and says so instead of closing itself, and a quick double tap no longer opens
+  the same page twice.
+
 ## 1.3.4
 - Detail pages show today only. The day picker and the coming-days lists are gone, since the
   10-day forecast already sums up the other days.

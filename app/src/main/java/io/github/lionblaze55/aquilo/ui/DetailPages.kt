@@ -152,7 +152,9 @@ fun DetailScreen(b: WeatherBundle, settings: AppSettings, kind: Detail, onBack: 
     val f = remember(settings) { Fmt(settings) }
     val is24h = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
     val day = remember(b, kind) { pageDay(b, kind) }
-    if (day == null) { LaunchedEffect(Unit) { onBack() }; return }
+    // Without enough data the page still opens (never closes itself, which could go wrong when
+    // tapped repeatedly) and says so.
+    if (day == null) { NoDataScreen(b, kind, settings, onBack); return }
     val page = remember(b, kind, day, settings) { buildPage(kind, b, f, day, is24h, settings) }
     val n = page.series.times.size
     val nowSec = System.currentTimeMillis() / 1000
@@ -205,6 +207,48 @@ fun DetailScreen(b: WeatherBundle, settings: AppSettings, kind: Detail, onBack: 
                     }
                 }
                 item { Extras(kind, b, f, day, page, sel, is24h, settings) }
+                item {
+                    GlassCard {
+                        CardTitle("About " + if (kind == Detail.UV) "the UV index" else kind.title.lowercase(Locale.getDefault()).replace("&", "and"))
+                        Text(about(kind), color = TextDim, fontSize = 14.sp, lineHeight = 20.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The page for a tile when today's forecast doesn't have its values. */
+@Composable
+private fun NoDataScreen(b: WeatherBundle, kind: Detail, settings: AppSettings, onBack: () -> Unit) {
+    val sky = Conditions.sky(b.current.code)
+    val colors = remember(sky) { skyGradient(sky, b.isNightNow, false) }
+    val navBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    Box(Modifier.fillMaxSize()) {
+        WeatherBackground(sky, night = b.isNightNow, golden = false, animated = settings.animatedBackground, dim = { 0.4f })
+        CompositionLocalProvider(LocalCardFill provides cardFillFor(colors)) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = navBottom + 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item {
+                    Row(Modifier.statusBarsPadding().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
+                        Column {
+                            Text(kind.title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Medium)
+                            Text(b.place.name, color = TextDim, fontSize = 13.sp)
+                        }
+                    }
+                }
+                item {
+                    GlassCard {
+                        CardTitle("No forecast right now")
+                        Text("The forecast for ${b.place.name} doesn't include ${kind.title.lowercase(Locale.getDefault())} at the moment. " +
+                            "It should come back with a later update, or try another forecast model in Settings.",
+                            color = Color.White, fontSize = 16.sp, lineHeight = 22.sp)
+                    }
+                }
                 item {
                     GlassCard {
                         CardTitle("About " + if (kind == Detail.UV) "the UV index" else kind.title.lowercase(Locale.getDefault()).replace("&", "and"))

@@ -175,6 +175,12 @@ class ScreenshotTest {
     /** The air detail page. */
     @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailAir() = detail(io.github.lionblaze55.aquilo.ui.Detail.AIR)
 
+    /** The visibility page when the forecast has no visibility at all. */
+    @Test fun detailNoData() {
+        val b = Fixture.bundle(2, true).let { it.copy(hourly = it.hourly.map { h -> h.copy(visibility = Double.NaN) }) }
+        shot("18_detail_nodata") { io.github.lionblaze55.aquilo.ui.DetailScreen(b, Fixture.settings, io.github.lionblaze55.aquilo.ui.Detail.VISIBILITY) {} }
+    }
+
     /** Day details screen. */
     @Test @Config(qualifiers = "w400dp-h1700dp-xhdpi")
     fun day() { val b = Fixture.bundle(2, true); shot("07_day") { DayDetailScreen(b, Fixture.settings, 3) {} } }

@@ -64,6 +64,46 @@ object Api {
             "&past_minutely_15=4&forecast_minutely_15=12&timezone=auto&timeformat=unixtime" +
             "&past_days=1&forecast_days=14&models=$model"
 
+    /**
+     * Visibility alone from GFS, which covers the whole world. Used when the chosen model leaves
+     * visibility out (some do); same days and time zone as [forecastUrl] so the hours line up.
+     */
+    fun visibilityUrl(lat: Double, lon: Double) =
+        "https://api.open-meteo.com/v1/forecast?latitude=${coord(lat)}&longitude=${coord(lon)}" +
+            "&current=visibility&hourly=visibility&timezone=auto&timeformat=unixtime&past_days=1&forecast_days=14&models=gfs_seamless"
+
+    /**
+     * Fills missing visibility in a forecast response from a [visibilityUrl] response, hour by
+     * hour, and the current value too. Does nothing if [vis] has none either.
+     */
+    fun mergeVisibility(forecast: JSONObject, vis: JSONObject) {
+        val vh = vis.optJSONObject("hourly") ?: return
+        val vt = vh.optJSONArray("time") ?: return
+        val vv = vh.optJSONArray("visibility") ?: return
+        val byTime = HashMap<Long, Double>()
+        for (i in 0 until vt.length()) if (!vv.isNull(i)) byTime[vt.getLong(i)] = vv.getDouble(i)
+        val h = forecast.optJSONObject("hourly") ?: return
+        val t = h.optJSONArray("time") ?: return
+        val old = h.optJSONArray("visibility")
+        val merged = org.json.JSONArray()
+        for (i in 0 until t.length()) {
+            val mine = if (old != null && i < old.length() && !old.isNull(i)) old.getDouble(i) else null
+            val v = mine ?: byTime[t.getLong(i)]
+            merged.put(v ?: JSONObject.NULL)
+        }
+        h.put("visibility", merged)
+        val cur = forecast.optJSONObject("current")
+        val vc = vis.optJSONObject("current")
+        if (cur != null && vc != null && cur.isNull("visibility") && !vc.isNull("visibility")) cur.put("visibility", vc.getDouble("visibility"))
+    }
+
+    /** True if a forecast response has no visibility at all (the model doesn't provide it). */
+    fun lacksVisibility(forecast: JSONObject): Boolean {
+        val v = forecast.optJSONObject("hourly")?.optJSONArray("visibility") ?: return true
+        for (i in 0 until v.length()) if (!v.isNull(i)) return false
+        return true
+    }
+
     /** Open-Meteo air quality request: current AQI, pollutants and hourly pollen. */
     fun airUrl(lat: Double, lon: Double) =
         "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${coord(lat)}&longitude=${coord(lon)}" +

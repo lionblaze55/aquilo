@@ -29,3 +29,11 @@ map, Settings › About) and listed in `THIRD_PARTY_NOTICES.md`.
 - **Radar slow to start (1.1.3).** All 13 frames used to download at once while the animation was
   already cycling. Now frames load newest first, three at a time, and the animation starts once
   they're in (`FRAMES_IN_PARALLEL`, `FRAME_TIMEOUT_MS`).
+
+## Visibility from GFS
+
+Some forecast models don't provide visibility. When a forecast comes back without any,
+`WeatherRepository.fetch` makes one more small request for visibility alone from GFS
+(`Api.visibilityUrl`), which covers the whole world, and `Api.mergeVisibility` fills the
+missing hours and the current value. Hours the main forecast already has are kept.
+

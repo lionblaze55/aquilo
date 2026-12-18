@@ -143,7 +143,11 @@ private fun AppRoot(vm: MainViewModel, openPlace: MutableStateFlow<String?>, set
     val scope = rememberCoroutineScope()
 
     /** Opens a screen on top of the current one. */
-    fun push(s: Screen) { forward = true; stack.add(s) }
+    fun push(s: Screen) {
+        // A quick double tap would otherwise open the same page twice.
+        if (stack.last() == s) return
+        forward = true; stack.add(s)
+    }
     /** Goes back one screen. */
     fun pop() { if (stack.size > 1) { forward = false; stack.removeAt(stack.lastIndex) } }
     /** Returns to the weather pages, optionally on [page]. */
@@ -277,11 +281,11 @@ private fun AppRoot(vm: MainViewModel, openPlace: MutableStateFlow<String?>, set
                     forward = true; stack.clear(); stack.add(Screen.Home); stack.add(Screen.Search)
                 },
             )
-            is Screen.Day -> weather[s.placeId]?.let { DayDetailScreen(it, settings, s.index, onBack = ::pop) } ?: LaunchedEffect(Unit) { pop() }
-            is Screen.Radar -> places.firstOrNull { it.id == s.placeId }?.let { RadarScreen(it, onBack = ::pop) } ?: LaunchedEffect(Unit) { pop() }
-            is Screen.Alerts -> weather[s.placeId]?.let { AlertsScreen(it, onBack = ::pop) } ?: LaunchedEffect(Unit) { pop() }
-            is Screen.Detail -> weather[s.placeId]?.let { io.github.lionblaze55.aquilo.ui.DetailScreen(it, settings, s.kind, onBack = ::pop) } ?: LaunchedEffect(Unit) { pop() }
-            is Screen.Moon -> weather[s.placeId]?.let { io.github.lionblaze55.aquilo.ui.MoonScreen(it, settings, onBack = ::pop) } ?: LaunchedEffect(Unit) { pop() }
+            is Screen.Day -> weather[s.placeId]?.let { DayDetailScreen(it, settings, s.index, onBack = ::pop) } ?: LaunchedEffect(Unit) { if (stack.last() == s) pop() }
+            is Screen.Radar -> places.firstOrNull { it.id == s.placeId }?.let { RadarScreen(it, onBack = ::pop) } ?: LaunchedEffect(Unit) { if (stack.last() == s) pop() }
+            is Screen.Alerts -> weather[s.placeId]?.let { AlertsScreen(it, onBack = ::pop) } ?: LaunchedEffect(Unit) { if (stack.last() == s) pop() }
+            is Screen.Detail -> weather[s.placeId]?.let { io.github.lionblaze55.aquilo.ui.DetailScreen(it, settings, s.kind, onBack = ::pop) } ?: LaunchedEffect(Unit) { if (stack.last() == s) pop() }
+            is Screen.Moon -> weather[s.placeId]?.let { io.github.lionblaze55.aquilo.ui.MoonScreen(it, settings, onBack = ::pop) } ?: LaunchedEffect(Unit) { if (stack.last() == s) pop() }
         }
     }
     }

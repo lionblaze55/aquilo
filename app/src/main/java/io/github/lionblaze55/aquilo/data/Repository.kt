@@ -87,6 +87,10 @@ class WeatherRepository(private val context: Context, private val settings: Sett
                     }.getOrNull() else null
                 }
                 val forecast = fc.await().put("_model", model)
+                // Some models leave visibility out; fill it in from GFS so the tile has a value.
+                if (Api.lacksVisibility(forecast)) runCatching {
+                    Api.mergeVisibility(forecast, JSONObject(Api.get(Api.visibilityUrl(place.lat, place.lon))))
+                }
                 val airJ = air.await()
                 // Keep previous alerts response if this one failed, so banners don't flicker away.
                 val alertsJ = alerts.await()
