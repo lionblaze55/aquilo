@@ -109,6 +109,7 @@ object Astronomy {
      * and then narrowing down to the second.
      */
     fun sunCrossing(dayStartSec: Long, lat: Double, lon: Double, altDeg: Double, rising: Boolean): Long? {
+        /** How far the sun is above [altDeg] at time [t]. */
         fun alt(t: Long) = sunAltitude(t * 1000, lat, lon) - altDeg
         var prev = alt(dayStartSec)
         var t = dayStartSec

@@ -240,7 +240,9 @@ private fun pageDays(b: WeatherBundle, kind: Detail): List<PageDay> {
 private fun buildPage(kind: Detail, b: WeatherBundle, f: Fmt, day: PageDay, is24h: Boolean, s: AppSettings): Page {
     val h = day.hours
     val t = h.map { it.time }
+    /** The hour at point [i], kept within the day. */
     fun at(i: Int) = h[i.coerceIn(0, h.lastIndex)]
+    /** A clock time in the place's own time zone. */
     fun time(epoch: Long) = Summary.timeLabel(b, epoch, is24h)
     return when (kind) {
         Detail.UV -> {
@@ -478,6 +480,7 @@ private fun indexAt(x: Float, width: Int, n: Int) = ((x / width.coerceAtLeast(1)
 private fun ScrubChart(b: WeatherBundle, s: Series, day: PageDay, sel: Int, nowIdx: Int?, is24h: Boolean, onPick: (Float) -> Unit) {
     val m = rememberTextMeasurer()
     val n = s.times.size
+    /** Selects the point under position [x] on a chart [w] pixels wide. */
     fun pick(x: Float, w: Int) = onPick((indexAt(x, w, n) + 0.5f) / n)
     Canvas(
         Modifier.fillMaxWidth().height(180.dp)
@@ -487,8 +490,10 @@ private fun ScrubChart(b: WeatherBundle, s: Series, day: PageDay, sel: Int, nowI
         val labelPad = 20.dp.toPx()
         val ch = size.height - labelPad
         val step = size.width / n
+        /** The horizontal centre of point [i]. */
         fun x(i: Int) = i * step + step / 2
         val lo = s.lo ?: s.values.min(); val hi = (s.hi ?: s.values.max()).let { if (it - lo < 1e-6) lo + 1 else it }
+        /** The height on the chart for value [v]. */
         fun y(v: Double) = (ch - ((v - lo) / (hi - lo)).coerceIn(0.0, 1.0) * ch).toFloat()
 
         // Night: the hours outside sunrise to sunset are shaded.
@@ -584,6 +589,7 @@ private fun TimeSlider(sel: Int, n: Int, nowIdx: Int?, onPick: (Float) -> Unit) 
 @Composable
 private fun Extras(kind: Detail, b: WeatherBundle, f: Fmt, day: PageDay, page: Page, sel: Int, is24h: Boolean, s: AppSettings) {
     val h = day.hours
+    /** The hour at point [i], kept within the day. */
     fun at(i: Int) = h[i.coerceIn(0, h.lastIndex)]
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (kind) {
