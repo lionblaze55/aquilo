@@ -26,6 +26,8 @@ Search the code for **`HAND-TUNING`** to find the values meant for hand-editing.
 | Moon lover text: phase meanings and rituals, monthly moon names, correspondences, signs, Wheel of the Year | tables in `data/MoonLore.kt` |
 | Moon lover buttons (symbols, headlines) and the details panel | `LoreChips()` and `LoreSheet()` in `ui/MoonHero.kt` |
 | Moon view (from the Moon card) | `MoonScreen()` in `ui/MoonHero.kt` |
+| Detail page charts, readouts and day summaries | `buildPage()` in `ui/DetailPages.kt` |
+| Detail page extras (scales, compass, sun times) and About text | `Extras()` and `about()` in `ui/DetailPages.kt` |
 | Weather descriptions ("Partly cloudy") | `data/Conditions.kt` |
 | Sentences like "Rain starting in about 20 min" | `data/Summary.kt` |
 | Radar zoom, opacity, tiles in memory, frames loaded at once | `HAND-TUNING` block in `ui/RadarScreen.kt` |

@@ -65,10 +65,14 @@ val AqiColors = listOf(Color(0xFF4CC46A), Color(0xFFF2D03B), Color(0xFFF5973A), 
 
 /** A half-width detail tile with a title. */
 @Composable
-private fun Tile(title: String, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun Tile(title: String, modifier: Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     // Grows with large font sizes instead of clipping; rows give both tiles the same height.
-    GlassCard(modifier.heightIn(min = 180.dp).fillMaxHeight(), padding = PaddingValues(16.dp)) {
-        Text(title, color = TextDim, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    GlassCard(modifier.heightIn(min = 180.dp).fillMaxHeight(), onClick = onClick, padding = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = TextDim, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            // A small chevron says the tile opens a page of its own.
+            if (onClick != null) Text("›", color = TextFaint, fontSize = 18.sp)
+        }
         Spacer(Modifier.height(6.dp))
         content()
     }
@@ -99,14 +103,17 @@ private fun DrawScope.scaleBar(colors: List<Color>, fraction: Float) {
     drawCircle(Color.White, h * 0.8f, Offset(x, size.height / 2))
 }
 
-/** The grid of detail tiles: UV index, humidity, wind, feels like and the rest. */
+/**
+ * The grid of detail tiles: UV index, humidity, wind, feels like and the rest. Tapping a tile
+ * calls [onOpen] with its full page (see DetailPages.kt).
+ */
 @Composable
-fun DetailTiles(b: WeatherBundle, f: Fmt) {
+fun DetailTiles(b: WeatherBundle, f: Fmt, onOpen: (Detail) -> Unit = {}) {
     val c = b.current
     val now = System.currentTimeMillis() / 1000
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tile("UV index", Modifier.weight(1f)) {
+            Tile("UV index", Modifier.weight(1f), { onOpen(Detail.UV) }) {
                 BigValue(c.uv.roundToInt().toString())
                 Text(Summary.uvLevel(c.uv), color = Color.White, fontSize = 16.sp)
                 Canvas(Modifier.fillMaxWidth().height(18.dp).padding(top = 4.dp)) { scaleBar(UvColors, (c.uv / 11).toFloat()) }
@@ -114,7 +121,7 @@ fun DetailTiles(b: WeatherBundle, f: Fmt) {
                 val uvAhead = b.todayAhead()?.uvMax ?: c.uv
                 Footnote(Summary.uvAdvice(uvAhead).let { if (uvAhead > c.uv + 1) "Peaks at ${uvAhead.roundToInt()} later today. $it" else it })
             }
-            Tile("Humidity", Modifier.weight(1f)) {
+            Tile("Humidity", Modifier.weight(1f), { onOpen(Detail.HUMIDITY) }) {
                 BigValue("${c.humidity}", "%")
                 Canvas(Modifier.fillMaxWidth().height(18.dp).padding(top = 6.dp)) {
                     val n = 10; val gap = 3.dp.toPx(); val w = (size.width - gap * (n - 1)) / n
@@ -127,7 +134,7 @@ fun DetailTiles(b: WeatherBundle, f: Fmt) {
             }
         }
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tile("Wind", Modifier.weight(1f)) {
+            Tile("Wind", Modifier.weight(1f), { onOpen(Detail.WIND) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(f.windValue(c.windSpeed), color = Color.White, fontSize = 32.sp, lineHeight = 36.sp)
@@ -137,14 +144,14 @@ fun DetailTiles(b: WeatherBundle, f: Fmt) {
                 }
                 Footnote("From ${Fmt.compass(c.windDir)}. Gusts up to ${f.wind(c.windGust)}.")
             }
-            Tile("Feels like", Modifier.weight(1f)) {
+            Tile("Feels like", Modifier.weight(1f), { onOpen(Detail.FEELS) }) {
                 BigValue(f.temp(c.feelsLike))
                 Text("Actual ${f.temp(c.temp)}", color = Color.White, fontSize = 15.sp)
                 Footnote(Summary.feelsText(c))
             }
         }
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tile("Pressure", Modifier.weight(1f)) {
+            Tile("Pressure", Modifier.weight(1f), { onOpen(Detail.PRESSURE) }) {
                 val past = b.hourly.lastOrNull { it.time <= now - 3 * 3600 }?.pressure ?: Double.NaN
                 val trend = when {
                     past.isNaN() -> ""
@@ -161,20 +168,20 @@ fun DetailTiles(b: WeatherBundle, f: Fmt) {
                 }
                 if (trend.isNotEmpty()) Text(trend, color = TextDim, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
-            Tile("Visibility", Modifier.weight(1f)) {
+            Tile("Visibility", Modifier.weight(1f), { onOpen(Detail.VISIBILITY) }) {
                 if (c.visibility.isNaN()) BigValue("--") else BigValue(f.distValue(c.visibility), f.s.distUnit.label)
                 Footnote(Summary.visibilityText(c.visibility))
             }
         }
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Tile("Precipitation", Modifier.weight(1f)) {
+            Tile("Precipitation", Modifier.weight(1f), { onOpen(Detail.PRECIP) }) {
                 val past = b.hourly.filter { it.time in (now - 86400)..now }.sumOf { it.precip }
                 val next = b.hourly.filter { it.time in now..(now + 86400) }.sumOf { it.precip }
                 BigValue(f.precip(past))
                 Text("in last 24 h", color = Color.White, fontSize = 15.sp)
                 Footnote(if (next >= 0.1) "${f.precip(next)} expected in the next 24 h." else "None expected in the next 24 h.")
             }
-            Tile(if (b.todayDaily?.sunshineSec?.isNaN() == false) "Sunshine" else "Cloud cover", Modifier.weight(1f)) {
+            Tile(if (b.todayDaily?.sunshineSec?.isNaN() == false) "Sunshine" else "Cloud cover", Modifier.weight(1f), { onOpen(Detail.SUNSHINE) }) {
                 val d = b.todayDaily
                 if (d != null && !d.sunshineSec.isNaN()) {
                     val hrs = d.sunshineSec / 3600
@@ -193,7 +200,7 @@ fun DetailTiles(b: WeatherBundle, f: Fmt) {
 
 /** Wind direction dial with a needle. */
 @Composable
-private fun Compass(dir: Int, modifier: Modifier) {
+internal fun Compass(dir: Int, modifier: Modifier) {
     val m = rememberTextMeasurer()
     Canvas(modifier) {
         val r = size.minDimension / 2
@@ -227,7 +234,7 @@ private fun Compass(dir: Int, modifier: Modifier) {
 
 /** Pressure dial: the reading marked on a 270° arc running from 960 to 1060 hPa. */
 @Composable
-private fun PressureGauge(hpa: Double, modifier: Modifier) {
+internal fun PressureGauge(hpa: Double, modifier: Modifier) {
     Canvas(modifier) {
         val stroke = 7.dp.toPx()
         val r = size.minDimension / 2 - stroke
@@ -245,15 +252,15 @@ private fun PressureGauge(hpa: Double, modifier: Modifier) {
 
 /** Sunrise and sunset with the sun's arc across the day. */
 @Composable
-fun SunCard(b: WeatherBundle, is24h: Boolean) {
+fun SunCard(b: WeatherBundle, is24h: Boolean, onClick: (() -> Unit)? = null) {
     val d = b.todayDaily ?: return
     val y = b.yesterdayDaily
     val now = System.currentTimeMillis() / 1000
     // Drawn straight in its final state: every card is built up front, so an intro animation
     // would only play off-screen at launch.
     val sweep = 1f
-    GlassCard {
-        CardTitle("Sunrise & sunset")
+    GlassCard(onClick = onClick) {
+        CardTitle("Sunrise & sunset", trailing = { if (onClick != null) Text("›", color = TextFaint, fontSize = 18.sp) })
         Canvas(Modifier.fillMaxWidth().height(96.dp)) {
             val horizon = size.height * 0.78f
             val amp = size.height * 0.68f
@@ -272,11 +279,14 @@ fun SunCard(b: WeatherBundle, is24h: Boolean) {
                 // filled travelled portion
                 val done = Path()
                 done.moveTo(0f, horizon)
-                val n = (steps * frac).toInt().coerceAtLeast(1)
+                // Follow the arc through every whole step before the sun, then end exactly at the
+                // sun so the edge drops straight down from it to the horizon.
+                val n = (steps * frac).toInt()
                 for (i in 0..n) {
                     val t = i / steps.toFloat()
                     done.lineTo(t * size.width, horizon - sin(t * PI).toFloat() * amp)
                 }
+                done.lineTo(frac * size.width, horizon - sin(frac * PI).toFloat() * amp)
                 done.lineTo(frac * size.width, horizon); done.close()
                 drawPath(done, Brush.verticalGradient(listOf(Color(0x55FFD25E), Color(0x05FFD25E)), horizon - amp, horizon))
                 val sx = frac * size.width; val sy = horizon - sin(frac * PI).toFloat() * amp
@@ -381,7 +391,7 @@ private fun MoonStat(label: String, value: String, modifier: Modifier) {
 
 /** The air quality card: index, level, advice and the main pollutants. */
 @Composable
-fun AirQualityCard(b: WeatherBundle, s: AppSettings) {
+fun AirQualityCard(b: WeatherBundle, s: AppSettings, onClick: (() -> Unit)? = null) {
     val air = b.air ?: return
     val useUs = s.aqiScale == AqiScale.US && air.usAqi != null || air.euAqi == null
     val value = (if (useUs) air.usAqi else air.euAqi) ?: return
@@ -389,8 +399,11 @@ fun AirQualityCard(b: WeatherBundle, s: AppSettings) {
     val (cat, level) = Summary.aqiCategory(value, scale)
     val max = if (useUs) 300f else 120f
     val series = (if (useUs) air.hourlyUs else air.hourlyEu).filter { it.first >= System.currentTimeMillis() / 1000 - 3600 }.take(24)
-    GlassCard {
-        CardTitle("Air quality", trailing = { Text(scale.label, color = TextFaint, fontSize = 12.sp) })
+    GlassCard(onClick = onClick) {
+        CardTitle("Air quality", trailing = {
+            Text(scale.label, color = TextFaint, fontSize = 12.sp)
+            if (onClick != null) Text("  ›", color = TextFaint, fontSize = 18.sp)
+        })
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("$value", color = Color.White, fontSize = 34.sp)
             Column(Modifier.padding(start = 14.dp)) {

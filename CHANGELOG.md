@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0
+- Every tile opens a full page of its own: UV index, humidity, wind, feels like, pressure,
+  visibility, precipitation, sunshine, sunrise and sunset, and air quality.
+- Each page has a day picker, a big readout, and a chart of the day you can drag across with a
+  time slider under it. Below that are a summary of the day, extras such as the UV and dew point
+  scales, a wind compass with Beaufort force and a pressure gauge, and a short explanation.
+- The sunrise and sunset page follows the sun's height through the day and lists dawn, golden
+  hour, solar noon, dusk and last light, plus how daylight changes over the coming days.
+- The shaded area under the sun on the Sunrise & sunset card now drops straight down from the sun.
+
 ## 1.2.18
 - Widget corners now match your launcher. Aquilo marks its widget background so the launcher
   rounds it with the same curve it uses for its outline and other widgets. The picker previews

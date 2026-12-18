@@ -91,6 +91,56 @@ object Astronomy {
         return altitude(h, RAD * lat, c.dec) / RAD
     }
 
+    /** Sun direction in degrees clockwise from north (90 = east, 180 = south). */
+    fun sunAzimuth(ms: Long, lat: Double, lon: Double): Double {
+        val d = toDays(ms)
+        val c = sunCoords(d)
+        val h = sidereal(d, RAD * -lon) - c.ra
+        val phi = RAD * lat
+        // Measured from south, westward; turned round to the usual compass bearing.
+        val fromSouth = atan2(sin(h), cos(h) * sin(phi) - tan(c.dec) * cos(phi)) / RAD
+        return ((fromSouth + 180.0) % 360.0 + 360.0) % 360.0
+    }
+
+    /**
+     * When the sun crosses [altDeg] during the day starting at [dayStartSec]: going up when
+     * [rising], else going down. Null if it doesn't cross that day (polar day or night, or a
+     * twilight that never ends in summer at high latitudes). Found by scanning in 10-minute steps
+     * and then narrowing down to the second.
+     */
+    fun sunCrossing(dayStartSec: Long, lat: Double, lon: Double, altDeg: Double, rising: Boolean): Long? {
+        fun alt(t: Long) = sunAltitude(t * 1000, lat, lon) - altDeg
+        var prev = alt(dayStartSec)
+        var t = dayStartSec
+        while (t < dayStartSec + 86400) {
+            val next = t + 600
+            val a = alt(next)
+            if (if (rising) prev < 0 && a >= 0 else prev >= 0 && a < 0) {
+                var lo = t; var hi = next
+                while (hi - lo > 1) {
+                    val mid = (lo + hi) / 2
+                    val am = alt(mid)
+                    if (if (rising) am < 0 else am >= 0) lo = mid else hi = mid
+                }
+                return hi
+            }
+            prev = a; t = next
+        }
+        return null
+    }
+
+    /** Solar noon: when the sun is highest during the day starting at [dayStartSec]. */
+    fun solarNoon(dayStartSec: Long, lat: Double, lon: Double): Long {
+        var best = dayStartSec; var bestAlt = -999.0
+        var t = dayStartSec
+        while (t <= dayStartSec + 86400) {
+            val a = sunAltitude(t * 1000, lat, lon)
+            if (a > bestAlt) { bestAlt = a; best = t }
+            t += 120
+        }
+        return best
+    }
+
     /** Earth–Moon distance in km. */
     fun moonDistanceKm(ms: Long): Double = moonCoords(toDays(ms)).dist
 

@@ -120,6 +120,8 @@ data class HomeActions(
     val exportSettings: () -> Unit = {},
     /** The moon view, from the Moon card (when Moon mode is off). */
     val openMoon: (placeId: String) -> Unit = {},
+    /** A tile's full detail page (UV, wind, sunrise and sunset, air quality and so on). */
+    val openDetail: (placeId: String, kind: Detail) -> Unit = { _, _ -> },
 )
 
 /** The home screen: a pager of places over the shared sky, the bottom bar and the side drawer. */
@@ -636,9 +638,9 @@ internal fun WeatherPage(
                 // Only add cards that have something to show, so there are no empty gaps.
                 if (hasNowcast(bundle)) NowcastCard(bundle, f, is24h)
                 DailyCard(bundle, f) { idx -> actions.openDay(place.id, idx) }
-                DetailTiles(bundle, f)
-                if (bundle.todayDaily != null) SunCard(bundle, is24h)
-                if (bundle.air?.let { it.usAqi != null || it.euAqi != null } == true) AirQualityCard(bundle, settings)
+                DetailTiles(bundle, f) { actions.openDetail(place.id, it) }
+                if (bundle.todayDaily != null) SunCard(bundle, is24h) { actions.openDetail(place.id, Detail.SUN) }
+                if (bundle.air?.let { it.usAqi != null || it.euAqi != null } == true) AirQualityCard(bundle, settings) { actions.openDetail(place.id, Detail.AIR) }
                 if (bundle.air?.pollen?.isNotEmpty() == true) PollenCard(bundle)
                 // The Moon card opens the moon view; in Moon mode the moon is already at the top, so
                 // tapping it glides you back up there instead.

@@ -75,6 +75,8 @@ sealed interface Screen {
     data class Alerts(val placeId: String) : Screen
     /** The moon view for a place (opened from the Moon card). */
     data class Moon(val placeId: String) : Screen
+    /** A tile's full detail page for a place. */
+    data class Detail(val placeId: String, val kind: io.github.lionblaze55.aquilo.ui.Detail) : Screen
 }
 
 /**
@@ -222,7 +224,7 @@ private fun AppRoot(vm: MainViewModel, openPlace: MutableStateFlow<String?>, set
 
     val screen = stack.last()
     LaunchedEffect(screen) {
-        setBars(screen is Screen.Home || screen is Screen.Day || screen is Screen.Radar || screen is Screen.Welcome || screen is Screen.Moon)
+        setBars(screen is Screen.Home || screen is Screen.Day || screen is Screen.Radar || screen is Screen.Welcome || screen is Screen.Moon || screen is Screen.Detail)
     }
     BackHandler(stack.size > 1) { pop() }
 
@@ -253,6 +255,7 @@ private fun AppRoot(vm: MainViewModel, openPlace: MutableStateFlow<String?>, set
                     openRadar = { id -> push(Screen.Radar(id)) },
                     openAlerts = { id -> push(Screen.Alerts(id)) },
                     openMoon = { id -> push(Screen.Moon(id)) },
+                    openDetail = { id, kind -> push(Screen.Detail(id, kind)) },
                     openAbout = { openSettings(about = true) },
                     importSettings = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                     exportSettings = { exportLauncher.launch("aquilo-settings.json") },
@@ -277,6 +280,7 @@ private fun AppRoot(vm: MainViewModel, openPlace: MutableStateFlow<String?>, set
             is Screen.Day -> weather[s.placeId]?.let { DayDetailScreen(it, settings, s.index, onBack = ::pop) } ?: LaunchedEffect(Unit) { pop() }
             is Screen.Radar -> places.firstOrNull { it.id == s.placeId }?.let { RadarScreen(it, onBack = ::pop) } ?: LaunchedEffect(Unit) { pop() }
             is Screen.Alerts -> weather[s.placeId]?.let { AlertsScreen(it, onBack = ::pop) } ?: LaunchedEffect(Unit) { pop() }
+            is Screen.Detail -> weather[s.placeId]?.let { io.github.lionblaze55.aquilo.ui.DetailScreen(it, settings, s.kind, onBack = ::pop) } ?: LaunchedEffect(Unit) { pop() }
             is Screen.Moon -> weather[s.placeId]?.let { io.github.lionblaze55.aquilo.ui.MoonScreen(it, settings, onBack = ::pop) } ?: LaunchedEffect(Unit) { pop() }
         }
     }

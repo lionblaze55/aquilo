@@ -20,7 +20,7 @@ work/      background jobs          (refresh, notifications, Gadgetbridge)
    then sets `ready`. `MainActivity` holds its first frame until then (max 0.8 s), so the app
    appears complete instead of assembling on screen.
 4. **Screens** (`ui/`) read the view-model's flows. `AppRoot` in `MainActivity.kt` switches
-   between Home, Locations, Search, Day, Radar, Alerts and Moon with motion-aware transitions.
+   between Home, Locations, Search, Day, Detail, Radar, Alerts and Moon with motion-aware transitions.
 5. **Background work** (`work/Work.kt`) refreshes on a schedule, then updates notifications,
    widgets and Gadgetbridge.
 
@@ -56,6 +56,28 @@ conditions and the hourly forecast between now and midnight, and it's used for:
 - the morning notification's sentence (`Summary.dailyLine`);
 - the UV tile, which mentions a peak only if it's still ahead;
 - today's chance of rain or snow in the 10-day forecast (`forecastDays`).
+
+## Detail pages (`ui/DetailPages.kt`)
+
+Tapping a tile (UV, humidity, wind, feels like, pressure, visibility, precipitation, sunshine) or
+the Sunrise & sunset or Air quality card opens its own page. All of them share one frame in
+`DetailScreen`:
+
+1. a row of days, each showing that day's headline number;
+2. a big readout for the chosen time;
+3. a chart of the day you can drag or tap, with a slider under it. Both only react to sideways
+   drags, so they never catch a page scroll;
+4. a sentence or two about the day;
+5. extras for that page (`Extras`): the UV and dew point scales, a compass and Beaufort force,
+   a pressure gauge, sun times with twilight and golden hour, daylight across the coming days,
+   pollutants and pollen;
+6. an About card in plain words (`about()`).
+
+Each page is a `Page` built by `buildPage()`: the chart's `Series` plus the readout and summary
+text. To add a page, add a `Detail` entry, a branch in `buildPage()`, `chipValue()` and `about()`,
+and optionally `Extras()`. The sun page charts the sun's height every 10 minutes from
+`Astronomy.sunAltitude`, and gets its direction and twilight times from `sunAzimuth`,
+`sunCrossing` and `solarNoon` (`data/Astronomy.kt`).
 
 ## Moon mode
 

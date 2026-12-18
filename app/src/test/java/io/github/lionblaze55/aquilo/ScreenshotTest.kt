@@ -148,6 +148,33 @@ class ScreenshotTest {
         }
     }
 
+    /** Renders one tile's detail page as 18_detail_<kind>.png. */
+    private fun detail(kind: io.github.lionblaze55.aquilo.ui.Detail) {
+        val b = Fixture.bundle(2, true)
+        shot("18_detail_${kind.name.lowercase()}") { io.github.lionblaze55.aquilo.ui.DetailScreen(b, Fixture.settings, kind) {} }
+    }
+
+    /** The uv detail page. */
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailUv() = detail(io.github.lionblaze55.aquilo.ui.Detail.UV)
+    /** The humidity detail page. */
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailHumidity() = detail(io.github.lionblaze55.aquilo.ui.Detail.HUMIDITY)
+    /** The wind detail page. */
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailWind() = detail(io.github.lionblaze55.aquilo.ui.Detail.WIND)
+    /** The feels detail page. */
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailFeels() = detail(io.github.lionblaze55.aquilo.ui.Detail.FEELS)
+    /** The pressure detail page. */
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailPressure() = detail(io.github.lionblaze55.aquilo.ui.Detail.PRESSURE)
+    /** The visibility detail page. */
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailVisibility() = detail(io.github.lionblaze55.aquilo.ui.Detail.VISIBILITY)
+    /** The precip detail page. */
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailPrecip() = detail(io.github.lionblaze55.aquilo.ui.Detail.PRECIP)
+    /** The sunshine detail page. */
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailSunshine() = detail(io.github.lionblaze55.aquilo.ui.Detail.SUNSHINE)
+    /** The sun detail page. */
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailSun() = detail(io.github.lionblaze55.aquilo.ui.Detail.SUN)
+    /** The air detail page. */
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailAir() = detail(io.github.lionblaze55.aquilo.ui.Detail.AIR)
+
     /** Day details screen. */
     @Test @Config(qualifiers = "w400dp-h1700dp-xhdpi")
     fun day() { val b = Fixture.bundle(2, true); shot("07_day") { DayDetailScreen(b, Fixture.settings, 3) {} } }
