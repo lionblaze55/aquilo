@@ -23,6 +23,25 @@ quietly and leaves releasing to the drop.
 
 Either way a version that already has a release is never published twice.
 
+## The built-in updater
+
+The app checks `api.github.com/repos/lionblaze55/aquilo/releases/latest` (`data/AppUpdater.kt`)
+and offers the first `.apk` attached to it. For that to keep working:
+
+- tag releases `v<versionName>`, like `v1.4.0`. The tag is compared with the installed
+  `versionName` number by number;
+- attach exactly one APK, signed with the same key as before. Android refuses an update signed
+  with a different key;
+- the release text becomes the popup's notes. Wrapped lines are joined and the `**Install:**`
+  footer is dropped.
+
+`tools/drop-release.sh` and the Publish APK workflow already do all of this.
+
+The check runs on app open when "Check for updates when the app opens" is on, at most every 6
+hours (`AUTO_CHECK_GAP_MS`), and from "Check for updates now" in Settings. The download goes to
+the app's cache and is handed to Android's installer through a FileProvider
+(`res/xml/update_paths.xml`), which needs `REQUEST_INSTALL_PACKAGES`.
+
 ## Signing
 
 All releases must be signed with the same key, or Android refuses to install them as updates.

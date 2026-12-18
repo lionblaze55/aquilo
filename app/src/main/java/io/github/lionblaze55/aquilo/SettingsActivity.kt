@@ -14,6 +14,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import kotlinx.coroutines.launch
 import android.preference.ListPreference
 import android.preference.Preference
 import android.preference.PreferenceCategory
@@ -92,7 +93,7 @@ class SettingsFragment : PreferenceFragment() {
         screen.category("Location") {
             switch("useCurrent", "Use current location", "Show the weather where you are as your first location").guard(REQ_LOCATION)
         }
-        screen.category("Updates") {
+        screen.category("Weather updates") {
             list("refreshHours", "Auto refresh", listOf("0" to "Never", "1" to "Every hour", "3" to "Every 3 hours", "6" to "Every 6 hours", "12" to "Every 12 hours"))
             list("model", "Forecast model", WEATHER_MODELS.entries.map { it.key to it.value })
         }
@@ -127,6 +128,11 @@ class SettingsFragment : PreferenceFragment() {
             action("Export settings", "Save your settings and locations to a file") { export() }
             action("Import settings", "Restore settings and locations from a file") { import() }
         }
+        screen.category("App updates") {
+            switch("checkUpdates", "Check for updates when the app opens",
+                "Shows a popup when a new version of Aquilo is out. Turn this back on if you chose \"Don't show again\"")
+            action("Check for updates now", "You have version ${BuildConfigCompat.version(ctx)}") { checkForUpdate() }
+        }
         screen.category("About") {
             action("About Aquilo", "Version ${BuildConfigCompat.version(ctx)}") {
                 startActivity(Intent(ctx, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_ABOUT, true))
@@ -135,6 +141,50 @@ class SettingsFragment : PreferenceFragment() {
         when (activity.intent.getStringExtra(SettingsActivity.EXTRA_ACTION)) {
             SettingsActivity.ACTION_EXPORT -> export()
             SettingsActivity.ACTION_IMPORT -> import()
+        }
+    }
+
+    // ---- app updates ----
+
+    /** Runs the manual update check while Settings is open; cancelled when it closes. */
+    private val updateScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+
+    override fun onDestroy() { super.onDestroy(); updateScope.coroutineContext[kotlinx.coroutines.Job]?.cancel() }
+
+    /** "Check for updates now": asks GitHub and offers the update in a dialog if there is one. */
+    private fun checkForUpdate() {
+        val ctx = activity
+        Toast.makeText(ctx, "Checking for updates…", Toast.LENGTH_SHORT).show()
+        updateScope.launch {
+            val r = runCatching { io.github.lionblaze55.aquilo.data.AppUpdater.latest(ctx) }
+            if (activity == null) return@launch
+            val rel = r.getOrNull()
+            when {
+                r.isFailure -> Toast.makeText(ctx, "Couldn't reach GitHub. Check your connection and try again.", Toast.LENGTH_LONG).show()
+                rel == null || !io.github.lionblaze55.aquilo.data.AppUpdater.isNewer(rel.version, BuildConfigCompat.version(ctx)) ->
+                    Toast.makeText(ctx, "You're on the latest version (${BuildConfigCompat.version(ctx)})", Toast.LENGTH_LONG).show()
+                else -> android.app.AlertDialog.Builder(ctx)
+                    .setTitle("Aquilo ${rel.version} is available")
+                    .setMessage("You have ${BuildConfigCompat.version(ctx)}.\n\n${rel.notes}")
+                    .setPositiveButton("Update") { _, _ -> downloadUpdate(rel) }
+                    .setNegativeButton("Later", null)
+                    .show()
+            }
+        }
+    }
+
+    /** Downloads [rel] with a progress dialog, then opens Android's installer. */
+    private fun downloadUpdate(rel: io.github.lionblaze55.aquilo.data.AppUpdater.Release) {
+        val ctx = activity
+        val bar = android.widget.ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }
+        val pad = (24 * ctx.resources.displayMetrics.density).toInt()
+        val box = android.widget.FrameLayout(ctx).apply { setPadding(pad, pad / 2, pad, 0); addView(bar) }
+        val dialog = android.app.AlertDialog.Builder(ctx).setTitle("Downloading ${rel.version}…").setView(box).setCancelable(false).show()
+        updateScope.launch {
+            val r = runCatching { io.github.lionblaze55.aquilo.data.AppUpdater.download(ctx, rel) { bar.progress = (it * 100).toInt() } }
+            dialog.dismiss()
+            r.onSuccess { io.github.lionblaze55.aquilo.data.AppUpdater.install(ctx, it) }
+                .onFailure { Toast.makeText(ctx, "Couldn't download the update. Try again.", Toast.LENGTH_LONG).show() }
         }
     }
 

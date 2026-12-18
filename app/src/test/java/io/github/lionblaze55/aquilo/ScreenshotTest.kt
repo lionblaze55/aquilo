@@ -181,6 +181,19 @@ class ScreenshotTest {
         shot("18_detail_nodata") { io.github.lionblaze55.aquilo.ui.DetailScreen(b, Fixture.settings, io.github.lionblaze55.aquilo.ui.Detail.VISIBILITY) {} }
     }
 
+    /** The update popup, ready and while downloading. */
+    @Test fun updatePopup() {
+        val r = io.github.lionblaze55.aquilo.data.AppUpdater.Release("1.4.0",
+            "• A built-in updater checks for new versions when the app opens.\n• Fixed the app crashing in the background.", "", "", 0)
+        shot("19_update") {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.background(androidx.compose.ui.graphics.Color(0xFF3B5B8A)).padding(20.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(20.dp)) {
+                io.github.lionblaze55.aquilo.ui.UpdateCard(r, "1.3.6", true, false, 0f, null, {}, {}, {})
+                io.github.lionblaze55.aquilo.ui.UpdateCard(r, "1.3.6", true, true, 0.42f, null, {}, {}, {})
+            }
+        }
+    }
+
     /** Day details screen. */
     @Test @Config(qualifiers = "w400dp-h1700dp-xhdpi")
     fun day() { val b = Fixture.bundle(2, true); shot("07_day") { DayDetailScreen(b, Fixture.settings, 3) {} } }

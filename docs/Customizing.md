@@ -26,6 +26,8 @@ Search the code for **`HAND-TUNING`** to find the values meant for hand-editing.
 | Moon lover text: phase meanings and rituals, monthly moon names, correspondences, signs, Wheel of the Year | tables in `data/MoonLore.kt` |
 | Moon lover buttons (symbols, headlines) and the details panel | `LoreChips()` and `LoreSheet()` in `ui/MoonHero.kt` |
 | Moon view (from the Moon card) | `MoonScreen()` in `ui/MoonHero.kt` |
+| Update popup wording and buttons | `UpdateCard()` in `ui/UpdateDialog.kt` |
+| How often the app checks for updates | `AUTO_CHECK_GAP_MS` in `data/AppUpdater.kt` |
 | Detail page charts, readouts and day summaries | `buildPage()` in `ui/DetailPages.kt` |
 | Detail page extras (scales, compass, sun times) and About text | `Extras()` and `about()` in `ui/DetailPages.kt` |
 | Weather descriptions ("Partly cloudy") | `data/Conditions.kt` |

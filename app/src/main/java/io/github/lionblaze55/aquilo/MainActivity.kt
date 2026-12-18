@@ -288,5 +288,7 @@ private fun AppRoot(vm: MainViewModel, openPlace: MutableStateFlow<String?>, set
             is Screen.Moon -> weather[s.placeId]?.let { io.github.lionblaze55.aquilo.ui.MoonScreen(it, settings, onBack = ::pop) } ?: LaunchedEffect(Unit) { if (stack.last() == s) pop() }
         }
     }
+    // New version popup, checked when the app opens (see data/AppUpdater.kt).
+    io.github.lionblaze55.aquilo.ui.UpdatePrompt(settings) { vm.updateSettings { it.copy(checkUpdates = false) } }
     }
 }

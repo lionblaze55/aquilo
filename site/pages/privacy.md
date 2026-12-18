@@ -6,7 +6,8 @@ you is sent to the people who make it because there's nowhere for it to go.
 ## What leaves your phone
 
 To show the weather Aquilo asks these services about a place. Each request holds the place's
-coordinates and nothing that identifies you.
+coordinates and nothing that identifies you. The update check is the one request with no place
+in it.
 
 | Service | What it's asked for |
 |---|---|
@@ -14,6 +15,7 @@ coordinates and nothing that identifies you.
 | [US National Weather Service](https://www.weather.gov/) | Severe weather alerts for US places |
 | [OpenStreetMap Nominatim](https://osmfoundation.org/wiki/Privacy_Policy) | A place name for your GPS position when Android can't give one |
 | [RainViewer](https://www.rainviewer.com/) and [NASA GIBS](https://earthdata.nasa.gov/gibs) | Radar and satellite map tiles when you open the map |
+| [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) | The latest Aquilo version when the app opens, at most every 6 hours. You can turn this off in Settings |
 
 These services see your IP address when your phone connects, like any website does. Their own
 privacy policies apply.

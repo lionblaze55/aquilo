@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+- Built-in updater. When the app opens it checks GitHub for a new version, at most every 6 hours.
+  The popup shows what's new and can download and install the update for you.
+- The popup's "Don't show again" turns the check off. Turn it back on in Settings under App
+  updates, where you can also check by hand any time.
+- The weather refresh options in Settings are now under Weather updates.
+
 ## 1.3.6
 - Fixed the app crashing in the background. Since 1.3.1 the widgets' 30-minute redraw crashed
   each time it ran. It now runs as a background job.

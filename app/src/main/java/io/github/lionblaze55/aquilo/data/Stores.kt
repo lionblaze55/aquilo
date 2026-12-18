@@ -40,6 +40,8 @@ data class AppSettings(
     val moonMode: Boolean = false,
     /** Moon mode extras: moon names, phase meanings and rituals, moon sign, Wheel of the Year. */
     val moonLover: Boolean = false,
+    /** Check GitHub for a new version of Aquilo when the app opens (see AppUpdater). */
+    val checkUpdates: Boolean = true,
 ) {
     /** Animated sky only at full motion. */
     val animatedBackground: Boolean get() = motion == Motion.FULL
@@ -124,6 +126,7 @@ class SettingsStore(context: Context) {
             gadgetbridge = prefs.getBoolean("gadgetbridge", true),
             moonMode = prefs.getBoolean("moonMode", false),
             moonLover = prefs.getBoolean("moonLover", false),
+            checkUpdates = prefs.getBoolean("checkUpdates", true),
         )
     }
 
@@ -150,6 +153,7 @@ class SettingsStore(context: Context) {
             .putBoolean("gadgetbridge", s.gadgetbridge)
             .putBoolean("moonMode", s.moonMode)
             .putBoolean("moonLover", s.moonLover)
+            .putBoolean("checkUpdates", s.checkUpdates)
             .apply()
         reload()
     }
