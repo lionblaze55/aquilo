@@ -35,6 +35,7 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
@@ -174,7 +175,13 @@ internal class WidgetData(
     val accent: ColorProvider,
 )
 
-/** Rounded background drawn at the widget's real aspect ratio so corners never stretch. */
+/**
+ * The widget's background picture, drawn at the widget's real aspect ratio.
+ *
+ * On Android 12+ it's a plain rectangle: [BaseWidget.Frame] marks it as the widget background, so
+ * the launcher clips it with its own corner radius (the same curve it uses for its outline and for
+ * other apps' widgets). Older systems don't clip widgets, so there the corners are baked in.
+ */
 internal fun backgroundBitmap(b: WeatherBundle, cfg: WidgetConfig, size: DpSize): Bitmap? {
     if (cfg.bg == WidgetBg.NONE) return null
     val scale = 1.5f
@@ -192,7 +199,7 @@ internal fun backgroundBitmap(b: WeatherBundle, cfg: WidgetConfig, size: DpSize)
         WidgetBg.DARK -> p.color = 0xFF1C1C1E.toInt().also { p.alpha = cfg.opacity * 255 / 100 }
         WidgetBg.NONE -> {}
     }
-    val r = 24f * scale
+    val r = if (Build.VERSION.SDK_INT >= 31) 0f else 24f * scale
     Canvas(bmp).drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), r, r, p)
     return bmp
 }
@@ -285,7 +292,12 @@ abstract class BaseWidget : GlanceAppWidget() {
     @Composable
     private fun Frame(d: WidgetData?) {
         val open = actionStartActivity<MainActivity>()
-        val round = if (Build.VERSION.SDK_INT >= 31) GlanceModifier.cornerRadius(android.R.dimen.system_app_widget_background_radius) else GlanceModifier
+        // appWidgetBackground() tags the root as the widget's background. Launchers read that tag to
+        // round the widget with their own radius, so the corners match the launcher's outline.
+        // cornerRadius() covers launchers that don't, using the system's widget radius.
+        val round = if (Build.VERSION.SDK_INT >= 31)
+            GlanceModifier.appWidgetBackground().cornerRadius(android.R.dimen.system_app_widget_background_radius)
+        else GlanceModifier
         if (d == null) {
             Box(
                 GlanceModifier.fillMaxSize().then(round).background(ColorProvider(Color(0xFF2A62B5))).clickable(open).padding(16.dp),

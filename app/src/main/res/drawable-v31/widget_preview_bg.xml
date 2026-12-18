@@ -1,0 +1,6 @@
+<!-- Picker preview background on Android 12+: uses the system widget radius so it matches the
+     launcher's corners. Older systems use drawable/widget_preview_bg.xml with a fixed radius. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="@android:dimen/system_app_widget_background_radius" />
+    <gradient android:angle="290" android:startColor="#FF2A62B5" android:centerColor="#FF4680C6" android:endColor="#FF6A9BD0" />
+</shape>

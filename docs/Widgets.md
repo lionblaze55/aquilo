@@ -49,3 +49,13 @@ widget is redrawn. `AppUpdatedReceiver` listens for `MY_PACKAGE_REPLACED` and re
 at once, and `AquiloApp` does the same the first time a new version starts, in case the broadcast
 was missed. If a widget still fails, `BaseWidget.onCompositionError` logs the reason under the tag
 `AquiloWidget` (`adb logcat -s AquiloWidget`).
+
+## Corners
+
+On Android 12 and newer the background is drawn as a plain rectangle and tagged as the widget
+background with `appWidgetBackground()`. Launchers look for that tag and round the widget with
+their own radius, so the corners line up with the launcher's outline and with other widgets.
+`cornerRadius(system_app_widget_background_radius)` is there for launchers that don't. Older
+Android versions don't round widgets at all, so `backgroundBitmap()` bakes in 24dp corners there.
+The picker previews follow the same rule through `drawable-v31/widget_preview_bg.xml`.
+

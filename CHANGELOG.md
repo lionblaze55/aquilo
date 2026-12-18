@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.18
+- Widget corners now match your launcher. Aquilo marks its widget background so the launcher
+  rounds it with the same curve it uses for its outline and other widgets. The picker previews
+  do the same.
+
 ## 1.2.17
 - Today's high, low and icons show the whole day again, as phone weather apps do, in the header,
   the 10-day forecast, day details, widgets, notifications and Gadgetbridge.
