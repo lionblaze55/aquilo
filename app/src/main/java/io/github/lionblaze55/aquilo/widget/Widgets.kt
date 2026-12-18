@@ -119,7 +119,7 @@ class AppUpdatedReceiver : android.content.BroadcastReceiver() {
         if (intent.action != android.content.Intent.ACTION_MY_PACKAGE_REPLACED) return
         val pending = goAsync()
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
-            try { WidgetUpdater.updateAll(context.applicationContext) } finally { pending.finish() }
+            try { runCatching { WidgetUpdater.updateAll(context.applicationContext) } } finally { pending?.finish() }
         }
     }
 }
@@ -139,10 +139,13 @@ class RefreshCallback : ActionCallback {
         WidgetUpdater.updatingUntil = System.currentTimeMillis() + 30_000
         WidgetUpdater.updateAll(ctx)
         try {
-            kotlinx.coroutines.withTimeoutOrNull(25_000) { io.github.lionblaze55.aquilo.work.refreshEverything(ctx, force = true) }
+            // Any failure (offline, a bad response) just leaves the old forecast showing.
+            runCatching {
+                kotlinx.coroutines.withTimeoutOrNull(25_000) { io.github.lionblaze55.aquilo.work.refreshEverything(ctx, force = true) }
+            }.onFailure { android.util.Log.w("AquiloWidget", "Widget refresh failed", it) }
         } finally {
             WidgetUpdater.updatingUntil = 0
-            WidgetUpdater.updateAll(ctx)
+            runCatching { WidgetUpdater.updateAll(ctx) }
         }
     }
 }
@@ -156,15 +159,9 @@ class RefreshCallback : ActionCallback {
 abstract class AquiloWidgetReceiver : GlanceAppWidgetReceiver() {
     override fun onUpdate(context: Context, appWidgetManager: android.appwidget.AppWidgetManager, appWidgetIds: IntArray) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
-        val ctx = context.applicationContext
-        val pending = goAsync()
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
-            try {
-                runCatching { WidgetUpdater.updateAll(ctx) }
-                runCatching { io.github.lionblaze55.aquilo.work.Notifier.updateAll(ctx) }
-                runCatching { Scheduler.refreshIfStale(ctx) }
-            } finally { pending.finish() }
-        }
+        // The rest runs as a background job. Don't call goAsync() here: Glance's onUpdate has
+        // already taken the broadcast's one async result, so a second call gets null and crashes.
+        Scheduler.widgetTick(context.applicationContext)
     }
 }
 

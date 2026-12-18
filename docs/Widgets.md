@@ -67,9 +67,11 @@ Phones often hold back background work to save battery, so widgets don't rely on
 - `WeatherBundle.currentNow()` gives "now" for widgets and the status-bar notification. While the
   last download is under 45 minutes old it's the reported conditions. After that it's this hour
   from the stored hourly forecast, with the temperature eased towards the next hour.
-- Every widget's `updatePeriodMillis` is 30 minutes. `AquiloWidgetReceiver.onUpdate` redraws the
-  widgets and the notification, then calls `Scheduler.refreshIfStale`, which queues a download if
-  the forecast is older than the refresh interval.
+- Every widget's `updatePeriodMillis` is 30 minutes. `AquiloWidgetReceiver.onUpdate` queues a
+  `WidgetTickWorker`, which redraws the widgets and the notification, then calls
+  `Scheduler.refreshIfStale` to queue a download if the forecast is older than the refresh
+  interval. Don't call `goAsync()` in `onUpdate`: Glance's own `onUpdate` already took the
+  broadcast's one async result, so a second call returns null and crashes.
 - The ↻ time on a widget runs `RefreshCallback`. It shows "Updating…", downloads every place even
   if the forecast is fresh (`refreshEverything(force = true)`, given up after 25 seconds), then
   redraws.

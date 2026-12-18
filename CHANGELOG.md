@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.6
+- Fixed the app crashing in the background. Since 1.3.1 the widgets' 30-minute redraw crashed
+  each time it ran. It now runs as a background job.
+- Widget refreshes that fail just keep the last forecast instead of risking a crash.
+
 ## 1.3.5
 - Visibility works with forecast models that leave it out. When the forecast has no visibility,
   Aquilo fetches it from GFS, which covers the whole world, and fills the gaps.

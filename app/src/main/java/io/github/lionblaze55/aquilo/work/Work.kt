@@ -100,6 +100,14 @@ object Scheduler {
         if (b == null || System.currentTimeMillis() - b.fetchedAt > hours * 3_600_000L - 5 * 60_000L) refreshNow(ctx, ExistingWorkPolicy.KEEP)
     }
 
+    /** Queues a [WidgetTickWorker]. Repeated calls while one is waiting are ignored. */
+    fun widgetTick(ctx: Context) {
+        WorkManager.getInstance(ctx).enqueueUniqueWork(
+            "aquilo-widget-tick", ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<WidgetTickWorker>().build(),
+        )
+    }
+
     /** Refreshes every place once, now, in the background. */
     fun refreshNow(ctx: Context, policy: ExistingWorkPolicy = ExistingWorkPolicy.REPLACE) {
         WorkManager.getInstance(ctx).enqueueUniqueWork(
@@ -139,6 +147,21 @@ class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
     override suspend fun doWork(): Result {
         val ok = refreshEverything(applicationContext, force = false)
         return if (ok || runAttemptCount > 2) Result.success() else Result.retry()
+    }
+}
+
+/**
+ * Runs each time the widgets' 30-minute timer fires: redraws the widgets and the status-bar
+ * notification from the stored forecast (moving them on to the current hour), then queues a
+ * download if the forecast is getting old.
+ */
+class WidgetTickWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        val ctx = applicationContext
+        runCatching { WidgetUpdater.updateAll(ctx) }
+        runCatching { Notifier.updateAll(ctx) }
+        runCatching { Scheduler.refreshIfStale(ctx) }
+        return Result.success()
     }
 }
 
