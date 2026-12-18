@@ -88,10 +88,22 @@ object Scheduler {
         } else wm.cancelUniqueWork(DAILY)
     }
 
+    /**
+     * Queues a background download if the first place's forecast is older than the refresh
+     * interval. Widgets call this each time they redraw, which gives the phone another chance to
+     * run a download it has been holding back.
+     */
+    fun refreshIfStale(ctx: Context) {
+        val hours = AquiloApp.settings.value.refreshHours
+        if (hours <= 0) return
+        val b = primaryPlace()?.let { AquiloApp.repo.cached(it) }
+        if (b == null || System.currentTimeMillis() - b.fetchedAt > hours * 3_600_000L - 5 * 60_000L) refreshNow(ctx, ExistingWorkPolicy.KEEP)
+    }
+
     /** Refreshes every place once, now, in the background. */
-    fun refreshNow(ctx: Context) {
+    fun refreshNow(ctx: Context, policy: ExistingWorkPolicy = ExistingWorkPolicy.REPLACE) {
         WorkManager.getInstance(ctx).enqueueUniqueWork(
-            "aquilo-refresh-now", ExistingWorkPolicy.REPLACE,
+            "aquilo-refresh-now", policy,
             OneTimeWorkRequestBuilder<RefreshWorker>()
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build(),
@@ -99,24 +111,33 @@ object Scheduler {
     }
 }
 
-/** Background refresh: fetches every place, then updates the notification, widgets and Gadgetbridge. */
-class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
-    override suspend fun doWork(): Result {
-        val s = AquiloApp.settings.value
-        // Best-effort location update (no background-location permission needed for last known fix).
-        if (s.useCurrentLocation) {
-            LocationHelper.lastKnown(applicationContext)?.let { loc ->
-                val prev = AquiloApp.places.current.value
-                if (prev == null || kotlin.math.abs(prev.lat - loc.latitude) > 0.05 || kotlin.math.abs(prev.lon - loc.longitude) > 0.05) {
-                    AquiloApp.places.setCurrent(LocationHelper.reverse(applicationContext, loc.latitude, loc.longitude))
-                }
+/**
+ * Fetches every place, then updates the notification, widgets and Gadgetbridge. [force] downloads
+ * even if the forecast is fresh (the widget's refresh button). Returns false if any place failed.
+ */
+suspend fun refreshEverything(ctx: Context, force: Boolean): Boolean {
+    val s = AquiloApp.settings.value
+    // Best-effort location update (no background-location permission needed for last known fix).
+    if (s.useCurrentLocation) {
+        LocationHelper.lastKnown(ctx)?.let { loc ->
+            val prev = AquiloApp.places.current.value
+            if (prev == null || kotlin.math.abs(prev.lat - loc.latitude) > 0.05 || kotlin.math.abs(prev.lon - loc.longitude) > 0.05) {
+                AquiloApp.places.setCurrent(LocationHelper.reverse(ctx, loc.latitude, loc.longitude))
             }
         }
-        var ok = true
-        allPlaces().forEach { p -> if (AquiloApp.repo.refresh(p, force = false).isFailure) ok = false }
-        Notifier.updateAll(applicationContext)
-        WidgetUpdater.updateAll(applicationContext)
-        Gadgetbridge.send(applicationContext)
+    }
+    var ok = true
+    allPlaces().forEach { p -> if (AquiloApp.repo.refresh(p, force).isFailure) ok = false }
+    Notifier.updateAll(ctx)
+    WidgetUpdater.updateAll(ctx)
+    Gadgetbridge.send(ctx)
+    return ok
+}
+
+/** Background refresh, run on a schedule or when a widget finds its forecast old. */
+class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        val ok = refreshEverything(applicationContext, force = false)
         return if (ok || runAttemptCount > 2) Result.success() else Result.retry()
     }
 }
@@ -194,7 +215,7 @@ object Notifier {
         val b = p?.let { AquiloApp.repo.cached(it) }
         if (!s.statusBarTemp || b == null || !allowed(ctx)) { nm.cancel(ID_CURRENT); return }
         val f = Fmt(s)
-        val c = b.current
+        val c = b.currentNow()
         val d = b.todayDaily
         val n = NotificationCompat.Builder(ctx, CH_CURRENT)
             .setSmallIcon(tempIcon(f.temp(c.temp)))

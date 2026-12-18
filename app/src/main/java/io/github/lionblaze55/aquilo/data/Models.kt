@@ -231,6 +231,30 @@ data class WeatherBundle(
             return if (i < 0) 0 else i
         }
 
+    /**
+     * Conditions for right now, kept fresh between downloads. While the last download is under
+     * 45 minutes old this is [current] as reported. After that it's taken from the hourly forecast
+     * for this hour, with the temperature eased towards the next hour's. Widgets and the
+     * status-bar notification use it, so they keep moving through the day even when the phone
+     * holds back background downloads.
+     */
+    fun currentNow(nowSec: Long = System.currentTimeMillis() / 1000): CurrentWeather {
+        if (nowSec - fetchedAt / 1000 < 45 * 60) return current
+        val i = hourly.indexOfLast { it.time <= nowSec }
+        if (i < 0) return current
+        val h = hourly[i]
+        val next = hourly.getOrNull(i + 1) ?: h
+        val k = ((nowSec - h.time) / 3600.0).coerceIn(0.0, 1.0)
+        /** Part way from [a] to [b], by how far through the hour we are. */
+        fun mix(a: Double, b: Double) = a + (b - a) * k
+        return current.copy(
+            time = nowSec, temp = mix(h.temp, next.temp), feelsLike = mix(h.feelsLike, next.feelsLike),
+            humidity = h.humidity, dewPoint = h.dewPoint, isDay = h.isDay, code = h.code, cloudCover = h.cloudCover,
+            pressure = h.pressure, windSpeed = h.windSpeed, windDir = h.windDir, windGust = h.windGust,
+            visibility = h.visibility, precipitation = h.precip, uv = h.uv,
+        )
+    }
+
     val isNightNow: Boolean
         get() {
             val now = System.currentTimeMillis() / 1000

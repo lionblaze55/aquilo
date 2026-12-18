@@ -84,6 +84,12 @@ import java.util.Locale
  * widget settings and new forecasts don't show until the launcher restarts.
  */
 object WidgetUpdater {
+    /** Until when (epoch ms) widgets show "Updating…" after their refresh button is tapped. */
+    @Volatile var updatingUntil = 0L
+
+    /** True while a refresh started from a widget is running. */
+    val updating: Boolean get() = System.currentTimeMillis() < updatingUntil
+
     /** Redraws every Aquilo widget on the home screen with the latest weather and settings. */
     suspend fun updateAll(ctx: Context) {
         listOf(CompactWidget(), SummaryWidget(), StripWidget(), WideWidget(), DailyWidget(), ForecastWidget()).forEach { w ->
@@ -123,8 +129,42 @@ internal val RevisionKey = androidx.datastore.preferences.core.longPreferencesKe
 
 /** The ↻ time on a widget: refreshes the weather now. */
 class RefreshCallback : ActionCallback {
+    /**
+     * Downloads right away, even if the forecast is fresh. The widgets show "Updating…" while it
+     * runs, then redraw with the new weather. Without a connection they go back to the last time
+     * after the download gives up.
+     */
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        Scheduler.refreshNow(context)
+        val ctx = context.applicationContext
+        WidgetUpdater.updatingUntil = System.currentTimeMillis() + 30_000
+        WidgetUpdater.updateAll(ctx)
+        try {
+            kotlinx.coroutines.withTimeoutOrNull(25_000) { io.github.lionblaze55.aquilo.work.refreshEverything(ctx, force = true) }
+        } finally {
+            WidgetUpdater.updatingUntil = 0
+            WidgetUpdater.updateAll(ctx)
+        }
+    }
+}
+
+/**
+ * Receiver base for every Aquilo widget. The system calls [onUpdate] every 30 minutes
+ * (`updatePeriodMillis` in res/xml/widget_*.xml) while the phone is awake. Each time, the widgets
+ * redraw from the stored forecast, which moves them on to the current hour, and a download is
+ * queued if the forecast is older than the refresh interval.
+ */
+abstract class AquiloWidgetReceiver : GlanceAppWidgetReceiver() {
+    override fun onUpdate(context: Context, appWidgetManager: android.appwidget.AppWidgetManager, appWidgetIds: IntArray) {
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        val ctx = context.applicationContext
+        val pending = goAsync()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+            try {
+                runCatching { WidgetUpdater.updateAll(ctx) }
+                runCatching { io.github.lionblaze55.aquilo.work.Notifier.updateAll(ctx) }
+                runCatching { Scheduler.refreshIfStale(ctx) }
+            } finally { pending.finish() }
+        }
     }
 }
 
@@ -208,7 +248,8 @@ internal fun backgroundBitmap(b: WeatherBundle, cfg: WidgetConfig, size: DpSize)
 private fun load(ctx: Context, appWidgetId: Int, size: DpSize): WidgetData? {
     val cfg = WidgetPrefs.get(ctx, appWidgetId)
     val place = cfg.placeId?.let { id -> allPlaces().firstOrNull { it.id == id } } ?: primaryPlace() ?: return null
-    val b = AquiloApp.repo.cached(place) ?: return null
+    // The stored forecast with "now" moved on to the current hour (see WeatherBundle.currentNow).
+    val b = AquiloApp.repo.cached(place)?.let { it.copy(current = it.currentNow()) } ?: return null
     val light = cfg.bg == WidgetBg.LIGHT && cfg.opacity >= 40
     return WidgetData(
         b = b,
@@ -316,9 +357,14 @@ abstract class BaseWidget : GlanceAppWidget() {
 
 /** When the weather was last updated; tap to refresh. */
 @Composable
-private fun UpdatedTime(d: WidgetData) {
-    Text("↻ ${Summary.timeLabel(d.b, d.b.fetchedAt / 1000, d.is24h)}", style = d.st(11, dim = true, align = TextAlign.End),
-        modifier = GlanceModifier.clickable(actionRunCallback<RefreshCallback>()))
+private fun UpdatedTime(d: WidgetData, short: Boolean = false) {
+    val label = when {
+        WidgetUpdater.updating -> "Updating…"
+        short -> "↻"
+        else -> "↻ ${Summary.timeLabel(d.b, d.b.fetchedAt / 1000, d.is24h)}"
+    }
+    Text(label, style = d.st(11, dim = true, align = TextAlign.End),
+        modifier = GlanceModifier.clickable(actionRunCallback<RefreshCallback>()).padding(start = 10.dp, top = 4.dp, bottom = 4.dp))
 }
 
 /** Location + condition on the left, big temperature + icon on the right (forecast widget header). */
@@ -393,7 +439,12 @@ class CompactWidget : BaseWidget() {
             Spacer(GlanceModifier.defaultWeight())
             PlaceLabel(d, 14)
             if (!small) Text(Conditions.describe(c.code, !b.isNightNow), style = d.st(12, dim = true), maxLines = 1)
-            b.todayDaily?.let { Text("${d.f.temp(it.tMax)} / ${d.f.temp(it.tMin)}", style = d.st(12, dim = true)) }
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                b.todayDaily?.let { Text("${d.f.temp(it.tMax)} / ${d.f.temp(it.tMin)}", style = d.st(12, dim = true), maxLines = 1) }
+                Spacer(GlanceModifier.defaultWeight())
+                // When it was last updated; tap to refresh. Just the symbol on a narrow widget.
+                UpdatedTime(d, short = LocalSize.current.width < 150.dp)
+            }
         }
     }
 }
@@ -432,7 +483,11 @@ class SummaryWidget : BaseWidget() {
             Spacer(GlanceModifier.defaultWeight())
             if (!small) Image(icon(Conditions.icon(c.code, !b.isNightNow), 96), null, GlanceModifier.size(20.dp).padding(bottom = 2.dp))
             Text(Conditions.describe(c.code, !b.isNightNow), style = d.st(13, FontWeight.Medium), maxLines = 1)
-            b.todayDaily?.let { Text("H:${d.f.temp(it.tMax)} L:${d.f.temp(it.tMin)}", style = d.st(13, FontWeight.Medium), maxLines = 1) }
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                b.todayDaily?.let { Text("H:${d.f.temp(it.tMax)} L:${d.f.temp(it.tMin)}", style = d.st(13, FontWeight.Medium), maxLines = 1) }
+                Spacer(GlanceModifier.defaultWeight())
+                UpdatedTime(d, short = LocalSize.current.width < 150.dp)
+            }
         }
     }
 }
@@ -520,14 +575,14 @@ private fun ColumnScope.DayRow(d: WidgetData, day: io.github.lionblaze55.aquilo.
 }
 
 /** Registers the compact widget with Android. */
-class CompactWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = CompactWidget() }
+class CompactWidgetReceiver : AquiloWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = CompactWidget() }
 /** Registers the hourly strip widget with Android. */
-class StripWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = StripWidget() }
+class StripWidgetReceiver : AquiloWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = StripWidget() }
 /** Registers the wide widget with Android. */
-class WideWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = WideWidget() }
+class WideWidgetReceiver : AquiloWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = WideWidget() }
 /** Registers the daily list widget with Android. */
-class DailyWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = DailyWidget() }
+class DailyWidgetReceiver : AquiloWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = DailyWidget() }
 /** Registers the forecast widget with Android. */
-class ForecastWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = ForecastWidget() }
+class ForecastWidgetReceiver : AquiloWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = ForecastWidget() }
 /** Registers the 2×2 summary widget with Android. */
-class SummaryWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = SummaryWidget() }
+class SummaryWidgetReceiver : AquiloWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = SummaryWidget() }

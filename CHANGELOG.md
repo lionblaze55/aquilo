@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.1
+- Widgets keep up with the day. Between downloads they show the current hour from the stored
+  forecast, so the temperature and sky move on even when the phone holds back background work.
+  The status-bar temperature does the same.
+- Widgets redraw every 30 minutes and ask for a download when the forecast is getting old.
+- Tapping ↻ on a widget now downloads straight away and shows "Updating…" while it works.
+  The small 2×2 widgets have the ↻ time too.
+
 ## 1.3.0
 - Every tile opens a full page of its own: UV index, humidity, wind, feels like, pressure,
   visibility, precipitation, sunshine, sunrise and sunset, and air quality.
