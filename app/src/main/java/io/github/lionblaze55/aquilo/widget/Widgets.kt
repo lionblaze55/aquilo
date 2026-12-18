@@ -92,7 +92,7 @@ object WidgetUpdater {
 
     /** Redraws every Aquilo widget on the home screen with the latest weather and settings. */
     suspend fun updateAll(ctx: Context) {
-        listOf(CompactWidget(), SummaryWidget(), StripWidget(), WideWidget(), DailyWidget(), ForecastWidget()).forEach { w ->
+        listOf(MiniWidget(), CompactWidget(), SummaryWidget(), StripWidget(), WideWidget(), DailyWidget(), ForecastWidget()).forEach { w ->
             runCatching { refresh(ctx, w) }
         }
     }
@@ -332,7 +332,15 @@ abstract class BaseWidget : GlanceAppWidget() {
      */
     @Composable
     private fun Frame(d: WidgetData?) {
-        val open = actionStartActivity<MainActivity>()
+        // Opens the app on this widget's own place. The address is unique per place so Android
+        // keeps a separate tap action for each widget instead of reusing the first one.
+        val ctx = androidx.glance.LocalContext.current
+        val open = if (d == null) actionStartActivity<MainActivity>() else androidx.glance.appwidget.action.actionStartActivity(
+            android.content.Intent(ctx, MainActivity::class.java)
+                .setData(android.net.Uri.parse("aquilo://place/" + android.net.Uri.encode(d.b.place.id)))
+                .putExtra(MainActivity.EXTRA_PLACE, d.b.place.id)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
         // appWidgetBackground() tags the root as the widget's background. Launchers read that tag to
         // round the widget with their own radius, so the corners match the launcher's outline.
         // cornerRadius() covers launchers that don't, using the system's widget radius.
@@ -422,6 +430,28 @@ private fun DailyColumns(d: WidgetData, count: Int) {
 }
 
 // ----------------------------------------------------------------------------- the widgets
+
+/**
+ * 1×1: the weather icon and the temperature. The place name appears once it's made big enough
+ * to fit.
+ */
+class MiniWidget : BaseWidget() {
+    @Composable
+    override fun Body(d: WidgetData) {
+        val b = d.b
+        val c = b.current
+        val size = LocalSize.current
+        val side = minOf(size.width, size.height)
+        Column(
+            GlanceModifier.fillMaxSize().padding(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(icon(Conditions.icon(c.code, !b.isNightNow)), null, GlanceModifier.size((side.value * 0.4f).coerceIn(22f, 56f).dp))
+            Text(d.f.temp(c.temp), style = d.st((side.value * 0.24f).coerceIn(14f, 30f).toInt()))
+            if (size.height >= 100.dp) Text(b.place.name, style = d.st(11, dim = true), maxLines = 1)
+        }
+    }
+}
 
 /** 2×2: icon and temperature on top, location and high/low below. */
 class CompactWidget : BaseWidget() {
@@ -574,6 +604,8 @@ private fun ColumnScope.DayRow(d: WidgetData, day: io.github.lionblaze55.aquilo.
     }
 }
 
+/** Registers the 1×1 widget with Android. */
+class MiniWidgetReceiver : AquiloWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = MiniWidget() }
 /** Registers the compact widget with Android. */
 class CompactWidgetReceiver : AquiloWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = CompactWidget() }
 /** Registers the hourly strip widget with Android. */

@@ -74,16 +74,19 @@ class WidgetRenderTest {
             Triple(SummaryWidget(), 170 to 170, WidgetConfig(null, WidgetBg.DARK, 100)),
             Triple(CompactWidget(), 170 to 170, WidgetConfig(null, WidgetBg.LIGHT, 100)),
             Triple(StripWidget(), 360 to 80, WidgetConfig(null, WidgetBg.DARK, 75)),
+            Triple(MiniWidget(), 76 to 76, WidgetConfig(null, WidgetBg.WEATHER, 100)),
+            Triple(MiniWidget(), 76 to 76, WidgetConfig(null, WidgetBg.DARK, 100)),
+            Triple(MiniWidget(), 110 to 110, WidgetConfig(null, WidgetBg.LIGHT, 100)),
             Triple(WideWidget(), 360 to 180, WidgetConfig(null, WidgetBg.WEATHER, 100)),
             Triple(DailyWidget(), 360 to 180, WidgetConfig(null, WidgetBg.NONE, 100)),
             Triple(ForecastWidget(), 360 to 380, WidgetConfig(null, WidgetBg.WEATHER, 85)),
         )
-        val codes = listOf(2, 2, 0, 2, 63, 2, 3, 2)
-        val bmps = items.mapIndexed { i, (w, sz, cfg) -> render(w, sz.first, sz.second, cfg, codes[i], i == 2) }
+        val codes = listOf(2, 2, 0, 2, 63, 0, 63, 2, 2, 3, 2)
+        val bmps = items.mapIndexed { i, (w, sz, cfg) -> render(w, sz.first, sz.second, cfg, codes[i], i == 2 || i == 6) }
         val pad = (14 * dens).toInt()
         val width = (400 * dens).toInt()
         // Layout: the 2×2s in pairs, then the rest stacked.
-        val rows = listOf(listOf(0, 1), listOf(2, 3), listOf(4), listOf(5), listOf(6), listOf(7))
+        val rows = listOf(listOf(0, 1), listOf(2, 3), listOf(4), listOf(5, 6, 7), listOf(8), listOf(9), listOf(10))
         val height = rows.sumOf { r -> r.maxOf { bmps[it].height } + pad } + pad
         val sheet = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val c = Canvas(sheet)
@@ -109,7 +112,7 @@ class WidgetRenderTest {
     @Test
     fun pickerPreviewsInflate() {
         val ids = listOf(
-            io.github.lionblaze55.aquilo.R.layout.widget_preview_compact, io.github.lionblaze55.aquilo.R.layout.widget_preview_summary,
+            io.github.lionblaze55.aquilo.R.layout.widget_preview_mini, io.github.lionblaze55.aquilo.R.layout.widget_preview_compact, io.github.lionblaze55.aquilo.R.layout.widget_preview_summary,
             io.github.lionblaze55.aquilo.R.layout.widget_preview_strip, io.github.lionblaze55.aquilo.R.layout.widget_preview_wide,
             io.github.lionblaze55.aquilo.R.layout.widget_preview_daily, io.github.lionblaze55.aquilo.R.layout.widget_preview_forecast,
         )

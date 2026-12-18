@@ -219,12 +219,46 @@ fun DetailScreen(b: WeatherBundle, settings: AppSettings, kind: Detail, onBack: 
     }
 }
 
-/** The days a page can show: from today on, with enough hourly data to chart. */
+/**
+ * Whether an hour has the value a page charts. The forecast leaves gaps (null in the response),
+ * mostly in visibility, pressure and humidity for later days; those come through as NaN or 0 and
+ * would otherwise show as fog, "NaN" or a 0% reading.
+ */
+private fun hasValue(kind: Detail, h: HourlyPoint): Boolean = when (kind) {
+    Detail.VISIBILITY -> !h.visibility.isNaN() && h.visibility > 0
+    Detail.PRESSURE -> !h.pressure.isNaN() && h.pressure > 800
+    Detail.HUMIDITY -> h.humidity > 0 && !h.dewPoint.isNaN()
+    else -> !h.temp.isNaN()
+}
+
+/**
+ * The hour that's under way, with the conditions reported for right now in place of the hourly
+ * forecast, so "Now" on a page says the same as the tile that opened it.
+ */
+private fun withCurrent(h: HourlyPoint, b: WeatherBundle): HourlyPoint {
+    val c = b.current
+    /** The reported value, or the hour's own when the report is missing. */
+    fun pick(now: Double, hour: Double) = if (now.isNaN()) hour else now
+    return h.copy(
+        temp = pick(c.temp, h.temp), feelsLike = pick(c.feelsLike, h.feelsLike),
+        humidity = if (c.humidity > 0) c.humidity else h.humidity, dewPoint = pick(c.dewPoint, h.dewPoint),
+        cloudCover = c.cloudCover, visibility = pick(c.visibility, h.visibility), pressure = pick(c.pressure, h.pressure),
+        windSpeed = pick(c.windSpeed, h.windSpeed), windDir = c.windDir, windGust = pick(c.windGust, h.windGust), uv = pick(c.uv, h.uv),
+    )
+}
+
+/**
+ * The days a page can show: from today on, keeping only hours that have this page's value, and
+ * only days with at least 12 of them.
+ */
 private fun pageDays(b: WeatherBundle, kind: Detail): List<PageDay> {
     val airTimes = b.air?.let { (if (it.hourlyUs.isNotEmpty()) it.hourlyUs else it.hourlyEu).map { p -> p.first } }.orEmpty()
+    val nowSec = System.currentTimeMillis() / 1000
     return b.daily.drop(b.todayIndex).mapNotNull { d ->
         val start = d.date.atStartOfDay(b.zone).toEpochSecond()
         val hours = b.hourly.filter { it.time >= start && it.time < start + 86400 }
+            .map { if (nowSec >= it.time && nowSec < it.time + 3600) withCurrent(it, b) else it }
+            .filter { hasValue(kind, it) }
         val ok = when (kind) {
             Detail.SUN -> true
             Detail.AIR -> airTimes.count { it >= start && it < start + 86400 } >= 12
@@ -252,7 +286,7 @@ private fun buildPage(kind: Detail, b: WeatherBundle, f: Fmt, day: PageDay, is24
                 Series(t, h.map { it.uv }, bars = true, lo = 0.0, hi = maxOf(11.0, peak.uv + 1), color = { UvLevelColors[uvLevelIndex(it)] }, axis = { "${it.roundToInt()}" }),
                 value = { at(it).uv.roundToInt().toString() }, unit = { null },
                 sub = { Summary.uvLevel(at(it).uv) },
-                summary = buildString {
+                summary = if (peak.uv < 0.5) "The UV index stays at 0 all day." else buildString {
                     append("Peaks at ${peak.uv.roundToInt()} (${Summary.uvLevel(peak.uv).lowercase()}) around ${time(peak.time)}. ")
                     append(if (high.isEmpty()) "Low all day, so no protection is needed." else "Use sun protection from ${time(high.first().time)} to ${time(high.last().time + 3600)}.")
                 },
@@ -272,14 +306,16 @@ private fun buildPage(kind: Detail, b: WeatherBundle, f: Fmt, day: PageDay, is24
         }
         Detail.WIND -> {
             val top = h.maxBy { it.windSpeed }
-            val gust = h.maxOf { it.windGust }
+            // A missing gust comes through as 0; a gust is never below the wind itself.
+            val gusts = h.map { maxOf(it.windGust, it.windSpeed) }
+            val gust = gusts.max()
             Page(
-                Series(t, h.map { it.windSpeed }, lo = 0.0, hi = maxOf(20.0, gust * 1.1), second = h.map { it.windGust }, secondLabel = "Gusts",
+                Series(t, h.map { it.windSpeed }, lo = 0.0, hi = maxOf(20.0, gust * 1.1), second = gusts, secondLabel = "Gusts",
                     color = { Color(0xFF9FE3C9) }, axis = { f.windValue(it) }),
                 value = { f.windValue(at(it).windSpeed) }, unit = { f.windUnitLabel() },
-                sub = { "From ${Fmt.compass(at(it).windDir)} · gusts ${f.wind(at(it).windGust)}" },
+                sub = { "From ${Fmt.compass(at(it).windDir)}" + if (at(it).windGust > at(it).windSpeed + 1) " · gusts ${f.wind(at(it).windGust)}" else "" },
                 summary = "Strongest around ${time(top.time)} at ${f.wind(top.windSpeed)} from the ${Fmt.compass(top.windDir)}. " +
-                    "Gusts up to ${f.wind(gust)}. ${beaufortName(Fmt.beaufort(top.windSpeed))} at its strongest.",
+                    (if (gust > top.windSpeed + 1) "Gusts up to ${f.wind(gust)}. " else "") + "${beaufortName(Fmt.beaufort(top.windSpeed))} at its strongest.",
             )
         }
         Detail.FEELS -> {
@@ -324,14 +360,17 @@ private fun buildPage(kind: Detail, b: WeatherBundle, f: Fmt, day: PageDay, is24
         Detail.PRECIP -> {
             val total = h.sumOf { it.precip }
             val likely = h.maxBy { it.precipProb }
+            // The chance is missing (-1) for days beyond the models that give one.
+            val hasChance = h.any { it.precipProb >= 0 }
             Page(
                 Series(t, h.map { it.precip }, bars = true, lo = 0.0, hi = maxOf(1.0, h.maxOf { it.precip } * 1.15),
-                    second = h.map { it.precipProb.coerceAtLeast(0).toDouble() }, secondRange = 0.0..100.0, secondLabel = "Chance",
+                    second = if (hasChance) h.map { it.precipProb.coerceAtLeast(0).toDouble() } else null, secondRange = 0.0..100.0,
+                    secondLabel = if (hasChance) "Chance" else null,
                     color = { PrecipBlue }, axis = { f.precip(it) }),
                 value = { f.precip(at(it).precip) }, unit = { null },
-                sub = { "${at(it).precipProb.coerceAtLeast(0)}% chance" + if (at(it).snowfall > 0) " · snow" else "" },
+                sub = { (if (at(it).precipProb >= 0) "${at(it).precipProb}% chance" else "In this hour") + if (at(it).snowfall > 0) " · snow" else "" },
                 summary = if (total < 0.1 && likely.precipProb < 30) "No rain or snow expected."
-                else "${f.precip(total)} in total. Most likely around ${time(likely.time)} with a ${likely.precipProb}% chance." +
+                else "${f.precip(total)} in total." + (if (hasChance) " Most likely around ${time(likely.time)} with a ${likely.precipProb}% chance." else "") +
                     if (day.daily.snowSum > 0) " Up to ${String.format(Locale.getDefault(), "%.1f", day.daily.snowSum)} cm of snow." else "",
             )
         }
@@ -424,14 +463,14 @@ private fun DayChips(b: WeatherBundle, f: Fmt, kind: Detail, days: List<PageDay>
 private fun chipValue(kind: Detail, b: WeatherBundle, f: Fmt, d: PageDay): String {
     val h = d.hours
     return when (kind) {
-        Detail.UV -> "${d.daily.uvMax.roundToInt()}"
-        Detail.HUMIDITY -> "${h.map { it.humidity }.average().roundToInt()}%"
-        Detail.WIND -> f.windValue(h.maxOf { it.windSpeed })
-        Detail.FEELS -> f.temp(d.daily.feelsMax)
-        Detail.PRESSURE -> f.pressureValue(h.map { it.pressure }.average())
+        Detail.UV -> (h.maxOfOrNull { it.uv } ?: d.daily.uvMax).let { if (it.isNaN()) "--" else "${it.roundToInt()}" }
+        Detail.HUMIDITY -> if (h.isEmpty()) "--" else "${h.map { it.humidity }.average().roundToInt()}%"
+        Detail.WIND -> h.maxOfOrNull { it.windSpeed }?.let { f.windValue(it) } ?: "--"
+        Detail.FEELS -> h.maxOfOrNull { it.feelsLike }?.let { f.temp(it) } ?: f.temp(d.daily.feelsMax)
+        Detail.PRESSURE -> if (h.isEmpty()) "--" else f.pressureValue(h.map { it.pressure }.average())
         Detail.VISIBILITY -> h.map { it.visibility }.filter { !it.isNaN() }.minOrNull()?.let { f.distValue(it) } ?: "--"
-        Detail.PRECIP -> f.precip(h.sumOf { it.precip })
-        Detail.SUNSHINE -> if (d.daily.sunshineSec.isNaN()) "${h.map { it.cloudCover }.average().roundToInt()}%" else "${(d.daily.sunshineSec / 3600).roundToInt()}h"
+        Detail.PRECIP -> f.precip(h.sumOf { it.precip.takeUnless { p -> p.isNaN() } ?: 0.0 })
+        Detail.SUNSHINE -> if (d.daily.sunshineSec.isNaN()) (if (h.isEmpty()) "--" else "${h.map { it.cloudCover }.average().roundToInt()}%") else "${(d.daily.sunshineSec / 3600).roundToInt()}h"
         Detail.SUN -> hoursMinutes(d.daily.daylightSec)
         Detail.AIR -> b.air?.let { a -> (if (a.hourlyUs.isNotEmpty()) a.hourlyUs else a.hourlyEu).filter { it.first >= d.start && it.first < d.start + 86400 }.maxOfOrNull { it.second }?.toString() } ?: "--"
     }
@@ -653,7 +692,7 @@ private fun Extras(kind: Detail, b: WeatherBundle, f: Fmt, day: PageDay, page: P
                     CardTitle("This day")
                     FactsRow(listOf(
                         "Total" to f.precip(h.sumOf { it.precip }),
-                        "Highest chance" to "${h.maxOf { it.precipProb }.coerceAtLeast(0)}%",
+                        "Highest chance" to h.maxOf { it.precipProb }.let { if (it < 0) "—" else "$it%" },
                         "Wet hours" to "${h.count { it.precip >= 0.1 }}",
                         "Snow" to if (day.daily.snowSum > 0) String.format(Locale.getDefault(), "%.1f cm", day.daily.snowSum) else "None",
                     ))
@@ -920,4 +959,17 @@ private fun about(kind: Detail) = when (kind) {
         "horizon but still lights the sky. It's light enough to be outside without lamps until civil dusk, and the sky is fully dark after last light."
     Detail.AIR -> "The air quality index turns the levels of common pollutants into one number. Lower is better. " +
         "It comes from a forecast model, so a nearby fire or a busy road may not show up."
+}
+
+/**
+ * Every piece of text a page would show, for every day and every point in its chart. Used by
+ * tests to check that gaps in the forecast never come out as "NaN" or a negative chance.
+ */
+internal fun detailTexts(kind: Detail, b: WeatherBundle, s: AppSettings): List<String> {
+    val f = Fmt(s)
+    return pageDays(b, kind).flatMap { day ->
+        val page = buildPage(kind, b, f, day, false, s)
+        listOf(page.summary, chipValue(kind, b, f, day)) +
+            page.series.times.indices.flatMap { i -> listOf(page.value(i), page.unit(i).orEmpty(), page.sub(i)) }
+    }
 }

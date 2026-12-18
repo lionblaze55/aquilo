@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.3
+- Detail pages handle gaps in the forecast. Hours without a value are left out and days with too
+  few are skipped, so missing visibility no longer reads as fog and pressure never shows "NaN".
+  Missing gusts and rain chances are hidden instead of showing 0 or -1%.
+- "Now" on a detail page matches the tile that opened it.
+- New 1×1 widget with the icon and temperature. Make it taller and the place name appears.
+- Tapping a widget opens the place that widget is set to, not the first place in the list.
+
 ## 1.3.2
 - The chance of rain or snow in the 10-day forecast is white like in the hourly forecast, so it
   stays readable on light skies. The forecast widgets match.

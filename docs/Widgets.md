@@ -4,6 +4,7 @@ Built with Jetpack Glance in `widget/Widgets.kt`.
 
 | Widget | Size | Class |
 |---|---|---|
+| Weather (small) | 1×1 | `MiniWidget`: icon and temperature, plus the place name when taller |
 | Weather | 2×2 | `CompactWidget`: icon and temperature on top, place and high/low below |
 | Weather summary | 2×2 | `SummaryWidget`: place, big temperature, condition and H/L at the bottom |
 | Weather (slim) | 4×1 | `StripWidget` |
@@ -72,4 +73,11 @@ Phones often hold back background work to save battery, so widgets don't rely on
 - The ↻ time on a widget runs `RefreshCallback`. It shows "Updating…", downloads every place even
   if the forecast is fresh (`refreshEverything(force = true)`, given up after 25 seconds), then
   redraws.
+
+## Tapping a widget
+
+`BaseWidget.Frame` opens `MainActivity` with the widget's place in `EXTRA_PLACE`, and the app
+switches to that page. Each intent gets its own address (`aquilo://place/<id>`), because Android
+would otherwise treat the tap actions of two widgets as the same one and open the same place for
+both.
 

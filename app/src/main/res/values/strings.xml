@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Aquilo</string>
     <string name="widget_compact">Weather</string>
+    <string name="widget_mini">Weather (small)</string>
     <string name="widget_strip">Weather (slim)</string>
     <string name="widget_wide">Hourly forecast</string>
     <string name="widget_daily">Daily forecast</string>

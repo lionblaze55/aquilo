@@ -75,7 +75,10 @@ the Sunrise & sunset or Air quality card opens its own page. All of them share o
 
 Each page is a `Page` built by `buildPage()`: the chart's `Series` plus the readout and summary
 text. To add a page, add a `Detail` entry, a branch in `buildPage()`, `chipValue()` and `about()`,
-and optionally `Extras()`. The sun page charts the sun's height every 10 minutes from
+and optionally `Extras()`. `hasValue()` says which hours have the page's value: gaps in the
+forecast (null in the response) are left out, and days with fewer than 12 good hours are skipped.
+The hour under way uses the reported current conditions (`withCurrent()`), so "Now" matches the
+tile. The sun page charts the sun's height every 10 minutes from
 `Astronomy.sunAltitude`, and gets its direction and twilight times from `sunAzimuth`,
 `sunCrossing` and `solarNoon` (`data/Astronomy.kt`).
 
