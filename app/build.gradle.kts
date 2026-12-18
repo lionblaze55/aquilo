@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.lionblaze55.aquilo"
         minSdk = 26
         targetSdk = 35
-        versionCode = 35
-        versionName = "1.3.1"
+        versionCode = 36
+        versionName = "1.3.2"
     }
 
     // Release signing. CI passes the keystore through environment variables (repo secrets);

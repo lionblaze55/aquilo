@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2
+- The chance of rain or snow in the 10-day forecast is white like in the hourly forecast, so it
+  stays readable on light skies. The forecast widgets match.
+
 ## 1.3.1
 - Widgets keep up with the day. Between downloads they show the current hour from the stored
   forecast, so the temperature and sky move on even when the phone holds back background work.
