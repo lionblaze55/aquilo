@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.4
+- Detail pages show today only. The day picker and the coming-days lists are gone, since the
+  10-day forecast already sums up the other days.
+
 ## 1.3.3
 - Detail pages handle gaps in the forecast. Hours without a value are left out and days with too
   few are skipped, so missing visibility no longer reads as fog and pressure never shows "NaN".

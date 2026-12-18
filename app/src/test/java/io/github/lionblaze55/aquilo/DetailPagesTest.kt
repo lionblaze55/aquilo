@@ -18,15 +18,14 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = android.app.Application::class)
 class DetailPagesTest {
-    /** The fixture forecast with the gaps the real one has from the third day on. */
+    /** The fixture forecast with every other hour missing its values, as real data can be. */
     private fun gappy() = Fixture.bundle(2, true).let { b ->
-        val cut = b.hourly.first().time + 3 * 86400
-        b.copy(hourly = b.hourly.map {
-            if (it.time < cut) it else it.copy(visibility = Double.NaN, pressure = Double.NaN, humidity = 0, windGust = 0.0, precipProb = -1)
+        b.copy(hourly = b.hourly.mapIndexed { i, h ->
+            if (i % 2 == 0) h else h.copy(visibility = Double.NaN, pressure = Double.NaN, humidity = 0, windGust = 0.0, precipProb = -1)
         })
     }
 
-    /** No page shows "NaN", "Infinity" or a negative chance, on any day or at any time. */
+    /** No page shows "NaN", "Infinity" or a negative chance at any time of the day. */
     @Test fun noBrokenValues() {
         val b = gappy()
         Detail.values().forEach { kind ->
@@ -36,8 +35,8 @@ class DetailPagesTest {
         }
     }
 
-    /** Days without visibility or pressure are left out instead of showing fog or blanks. */
-    @Test fun daysWithoutDataAreSkipped() {
+    /** Hours without visibility or pressure are left out instead of showing fog or blanks. */
+    @Test fun hoursWithoutDataAreSkipped() {
         val b = gappy()
         val vis = detailTexts(Detail.VISIBILITY, b, Fixture.settings)
         assertFalse("no fog from missing data", vis.any { it.contains("Fog") })

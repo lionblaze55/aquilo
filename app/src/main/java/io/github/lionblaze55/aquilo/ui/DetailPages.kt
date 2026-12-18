@@ -2,16 +2,16 @@
  * Full-screen detail pages for the tiles on the main page: UV index, humidity, wind, feels like,
  * pressure, visibility, precipitation, sunshine, sunrise and sunset, and air quality.
  *
- * Every page has the same frame, so they feel like one family:
- *   1. a row of days to pick from,
- *   2. a big readout for the chosen time,
- *   3. a chart of the day you can drag across, with a time slider under it,
- *   4. a short summary of the day,
- *   5. extras for that kind of weather (a scale, a compass, twilight times...),
- *   6. a plain "About" card explaining what the numbers mean.
+ * Pages cover today only; other days have their own summary in the 10-day forecast. Every page
+ * has the same frame, so they feel like one family:
+ *   1. a big readout for the chosen time,
+ *   2. a chart of today you can drag across, with a time slider under it,
+ *   3. a short summary of the day,
+ *   4. extras for that kind of weather (a scale, a compass, twilight times...),
+ *   5. a plain "About" card explaining what the numbers mean.
  *
  * Each kind of page is described by a [Page], built in [buildPage]. To add a new page, add a
- * [Detail] entry, a branch in [buildPage] and, if it needs them, a branch in [Extras].
+ * [Detail] entry, a branch in [buildPage] and [about] and, if it needs them, a branch in [Extras].
  */
 package io.github.lionblaze55.aquilo.ui
 
@@ -144,22 +144,20 @@ private class Page(
 )
 
 /**
- * A detail page for one place. Starts on today at the current hour; pick another day along the
- * top and drag the chart or the slider to see any time of that day.
+ * A detail page for one place, for today. Starts at the current hour; drag the chart or the
+ * slider to see any other time of the day.
  */
 @Composable
 fun DetailScreen(b: WeatherBundle, settings: AppSettings, kind: Detail, onBack: () -> Unit) {
     val f = remember(settings) { Fmt(settings) }
     val is24h = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
-    val days = remember(b, kind) { pageDays(b, kind) }
-    if (days.isEmpty()) { LaunchedEffect(Unit) { onBack() }; return }
-    var dayIdx by remember { mutableIntStateOf(0) }
-    val day = days[dayIdx.coerceIn(0, days.lastIndex)]
+    val day = remember(b, kind) { pageDay(b, kind) }
+    if (day == null) { LaunchedEffect(Unit) { onBack() }; return }
     val page = remember(b, kind, day, settings) { buildPage(kind, b, f, day, is24h, settings) }
     val n = page.series.times.size
     val nowSec = System.currentTimeMillis() / 1000
     val nowIdx = if (day.date == b.today) page.series.times.indexOfLast { it <= nowSec }.takeIf { it >= 0 } else null
-    // Where the slider sits: "now" on today, otherwise the same time of day as before.
+    // Where the slider sits: "now" until it's moved.
     var picked by remember { mutableStateOf<Float?>(null) }
     val sel = ((picked ?: ((nowIdx ?: (n / 2)) / n.coerceAtLeast(1).toFloat())) * n).toInt().coerceIn(0, (n - 1).coerceAtLeast(0))
     val navBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
@@ -191,7 +189,6 @@ fun DetailScreen(b: WeatherBundle, settings: AppSettings, kind: Detail, onBack: 
                         }
                     }
                 }
-                if (days.size > 1) item { DayChips(b, f, kind, days, dayIdx) { dayIdx = it } }
                 item { Readout(b, page, sel, nowIdx, day, is24h) }
                 if (n > 1) item {
                     GlassCard {
@@ -203,7 +200,7 @@ fun DetailScreen(b: WeatherBundle, settings: AppSettings, kind: Detail, onBack: 
                 }
                 item {
                     GlassCard {
-                        CardTitle(if (day.date == b.today) "Today" else day.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()))
+                        CardTitle("Today")
                         Text(page.summary, color = Color.White, fontSize = 16.sp, lineHeight = 22.sp)
                     }
                 }
@@ -248,24 +245,24 @@ private fun withCurrent(h: HourlyPoint, b: WeatherBundle): HourlyPoint {
 }
 
 /**
- * The days a page can show: from today on, keeping only hours that have this page's value, and
- * only days with at least 12 of them.
+ * Today for a page, keeping only hours that have this page's value. Null if today has fewer than
+ * 12 of them (or no air quality data for the air page).
  */
-private fun pageDays(b: WeatherBundle, kind: Detail): List<PageDay> {
-    val airTimes = b.air?.let { (if (it.hourlyUs.isNotEmpty()) it.hourlyUs else it.hourlyEu).map { p -> p.first } }.orEmpty()
+private fun pageDay(b: WeatherBundle, kind: Detail): PageDay? {
+    val d = b.todayDaily ?: return null
+    val start = d.date.atStartOfDay(b.zone).toEpochSecond()
     val nowSec = System.currentTimeMillis() / 1000
-    return b.daily.drop(b.todayIndex).mapNotNull { d ->
-        val start = d.date.atStartOfDay(b.zone).toEpochSecond()
-        val hours = b.hourly.filter { it.time >= start && it.time < start + 86400 }
-            .map { if (nowSec >= it.time && nowSec < it.time + 3600) withCurrent(it, b) else it }
-            .filter { hasValue(kind, it) }
-        val ok = when (kind) {
-            Detail.SUN -> true
-            Detail.AIR -> airTimes.count { it >= start && it < start + 86400 } >= 12
-            else -> hours.size >= 12
-        }
-        if (ok) PageDay(d.date, d, hours, start) else null
+    val hours = b.hourly.filter { it.time >= start && it.time < start + 86400 }
+        .map { if (nowSec >= it.time && nowSec < it.time + 3600) withCurrent(it, b) else it }
+        .filter { hasValue(kind, it) }
+    val airHours = b.air?.let { (if (it.hourlyUs.isNotEmpty()) it.hourlyUs else it.hourlyEu) }.orEmpty()
+        .count { it.first >= start && it.first < start + 86400 }
+    val ok = when (kind) {
+        Detail.SUN -> true
+        Detail.AIR -> airHours >= 12
+        else -> hours.size >= 12
     }
+    return if (ok) PageDay(d.date, d, hours, start) else null
 }
 
 // ------------------------------------------------------------------ Pages
@@ -407,7 +404,7 @@ private fun buildPage(kind: Detail, b: WeatherBundle, f: Fmt, day: PageDay, is24
                     append("Daylight ${hoursMinutes(day.daily.daylightSec)}")
                     if (prev != null && prev.daylightSec > 0) {
                         val diff = ((day.daily.daylightSec - prev.daylightSec) / 60).roundToInt()
-                        append(when { diff > 0 -> ", $diff min longer than the day before."; diff < 0 -> ", ${-diff} min shorter than the day before."; else -> ", the same as the day before." })
+                        append(when { diff > 0 -> ", $diff min longer than yesterday."; diff < 0 -> ", ${-diff} min shorter than yesterday."; else -> ", the same as yesterday." })
                     } else append(".")
                 },
             )
@@ -433,57 +430,11 @@ private fun buildPage(kind: Detail, b: WeatherBundle, f: Fmt, day: PageDay, is24
 
 // ------------------------------------------------------------------ Frame pieces
 
-/** The row of days; each chip shows that day's headline number for this page. */
-@Composable
-private fun DayChips(b: WeatherBundle, f: Fmt, kind: Detail, days: List<PageDay>, selected: Int, onSelect: (Int) -> Unit) {
-    val state = rememberLazyListState()
-    LazyRow(state = state, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        itemsIndexed(days) { i, d ->
-            val on = i == selected
-            val glass = LocalGlass.current
-            Box(Modifier.width(62.dp).clip(RoundedCornerShape(18.dp))) {
-                if (glass != null) FrostLayer(glass, Modifier.matchParentSize())
-                Column(
-                    Modifier.fillMaxWidth()
-                        .background(if (on) Color.White.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.1f))
-                        .clickable { onSelect(i) }.padding(vertical = 9.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(if (d.date == b.today) "Today" else d.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault()),
-                        color = Color.White, fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
-                    Text("${d.date.dayOfMonth}", color = TextDim, fontSize = 12.sp)
-                    Text(chipValue(kind, b, f, d), color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp), maxLines = 1)
-                }
-            }
-        }
-    }
-}
-
-/** The number on a day chip: the day's peak, total or average, whichever suits the page. */
-private fun chipValue(kind: Detail, b: WeatherBundle, f: Fmt, d: PageDay): String {
-    val h = d.hours
-    return when (kind) {
-        Detail.UV -> (h.maxOfOrNull { it.uv } ?: d.daily.uvMax).let { if (it.isNaN()) "--" else "${it.roundToInt()}" }
-        Detail.HUMIDITY -> if (h.isEmpty()) "--" else "${h.map { it.humidity }.average().roundToInt()}%"
-        Detail.WIND -> h.maxOfOrNull { it.windSpeed }?.let { f.windValue(it) } ?: "--"
-        Detail.FEELS -> h.maxOfOrNull { it.feelsLike }?.let { f.temp(it) } ?: f.temp(d.daily.feelsMax)
-        Detail.PRESSURE -> if (h.isEmpty()) "--" else f.pressureValue(h.map { it.pressure }.average())
-        Detail.VISIBILITY -> h.map { it.visibility }.filter { !it.isNaN() }.minOrNull()?.let { f.distValue(it) } ?: "--"
-        Detail.PRECIP -> f.precip(h.sumOf { it.precip.takeUnless { p -> p.isNaN() } ?: 0.0 })
-        Detail.SUNSHINE -> if (d.daily.sunshineSec.isNaN()) (if (h.isEmpty()) "--" else "${h.map { it.cloudCover }.average().roundToInt()}%") else "${(d.daily.sunshineSec / 3600).roundToInt()}h"
-        Detail.SUN -> hoursMinutes(d.daily.daylightSec)
-        Detail.AIR -> b.air?.let { a -> (if (a.hourlyUs.isNotEmpty()) a.hourlyUs else a.hourlyEu).filter { it.first >= d.start && it.first < d.start + 86400 }.maxOfOrNull { it.second }?.toString() } ?: "--"
-    }
-}
-
 /** The big number for the chosen time, its unit, a line about it and which time it is. */
 @Composable
 private fun Readout(b: WeatherBundle, page: Page, sel: Int, nowIdx: Int?, day: PageDay, is24h: Boolean) {
     val t = page.series.times.getOrNull(sel) ?: return
-    val whenLabel = if (sel == nowIdx) "Now" else buildString {
-        append(Summary.timeLabel(b, t, is24h))
-        if (day.date != b.today) append(", ").append(day.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault()))
-    }
+    val whenLabel = if (sel == nowIdx) "Now" else Summary.timeLabel(b, t, is24h)
     Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)) {
         Text(whenLabel, color = TextDim, fontSize = 15.sp)
         Row(verticalAlignment = Alignment.Bottom) {
@@ -689,7 +640,7 @@ private fun Extras(kind: Detail, b: WeatherBundle, f: Fmt, day: PageDay, page: P
             ), at(sel).visibility.let { v -> when { v.isNaN() -> -1; v >= 20000 -> 0; v >= 10000 -> 1; v >= 4000 -> 2; v >= 1000 -> 3; else -> 4 } })
             Detail.PRECIP -> {
                 GlassCard {
-                    CardTitle("This day")
+                    CardTitle("Today's totals")
                     FactsRow(listOf(
                         "Total" to f.precip(h.sumOf { it.precip }),
                         "Highest chance" to h.maxOf { it.precipProb }.let { if (it < 0) "—" else "$it%" },
@@ -697,7 +648,6 @@ private fun Extras(kind: Detail, b: WeatherBundle, f: Fmt, day: PageDay, page: P
                         "Snow" to if (day.daily.snowSum > 0) String.format(Locale.getDefault(), "%.1f cm", day.daily.snowSum) else "None",
                     ))
                 }
-                DayTotals("Coming days", b, f) { it.precipSum }
             }
             Detail.SUNSHINE -> GlassCard {
                 CardTitle("Sunshine and daylight")
@@ -716,10 +666,7 @@ private fun Extras(kind: Detail, b: WeatherBundle, f: Fmt, day: PageDay, page: P
                     "Sunny share" to (frac?.let { "${(it * 100).roundToInt()}%" } ?: "--"),
                 ))
             }
-            Detail.SUN -> {
-                SunTimes(b, day, is24h)
-                DayTotals("Daylight", b, f, label = { hoursMinutes(it) }) { it.daylightSec }
-            }
+            Detail.SUN -> SunTimes(b, day, is24h)
             Detail.AIR -> {
                 val air = b.air
                 if (air != null) {
@@ -783,31 +730,6 @@ private fun FactsRow(facts: List<Pair<String, String>>) {
                 }
             }
             if (row.size == 1) Spacer(Modifier.weight(1f))
-        }
-    }
-}
-
-/** A bar per coming day for one daily number (rain total, daylight). */
-@Composable
-private fun DayTotals(title: String, b: WeatherBundle, f: Fmt, label: (Double) -> String = { f.precip(it) }, value: (DailyPoint) -> Double) {
-    val days = b.daily.drop(b.todayIndex).take(10)
-    if (days.isEmpty()) return
-    val top = days.maxOf { value(it) }.coerceAtLeast(1e-6)
-    val lo = if (title == "Daylight") days.minOf { value(it) } * 0.9 else 0.0
-    GlassCard {
-        CardTitle(title)
-        days.forEach { d ->
-            val v = value(d)
-            Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (d.date == b.today) "Today" else d.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault()),
-                    color = Color.White, fontSize = 14.sp, modifier = Modifier.width(56.dp))
-                Canvas(Modifier.weight(1f).height(8.dp)) {
-                    drawRoundRect(Color.White.copy(alpha = 0.12f), cornerRadius = CornerRadius(4.dp.toPx()))
-                    val w = (((v - lo) / (top - lo)).coerceIn(0.0, 1.0) * size.width).toFloat()
-                    if (w > 0) drawRoundRect(if (title == "Daylight") Color(0xFFFFD25E) else PrecipBlue, size = Size(w.coerceAtLeast(size.height), size.height), cornerRadius = CornerRadius(4.dp.toPx()))
-                }
-                Text(label(v), color = TextDim, fontSize = 13.sp, modifier = Modifier.width(76.dp).padding(start = 10.dp), maxLines = 1)
-            }
         }
     }
 }
@@ -962,14 +884,12 @@ private fun about(kind: Detail) = when (kind) {
 }
 
 /**
- * Every piece of text a page would show, for every day and every point in its chart. Used by
+ * Every piece of text a page would show, at every point in its chart. Used by
  * tests to check that gaps in the forecast never come out as "NaN" or a negative chance.
  */
 internal fun detailTexts(kind: Detail, b: WeatherBundle, s: AppSettings): List<String> {
     val f = Fmt(s)
-    return pageDays(b, kind).flatMap { day ->
-        val page = buildPage(kind, b, f, day, false, s)
-        listOf(page.summary, chipValue(kind, b, f, day)) +
-            page.series.times.indices.flatMap { i -> listOf(page.value(i), page.unit(i).orEmpty(), page.sub(i)) }
-    }
+    val day = pageDay(b, kind) ?: return emptyList()
+    val page = buildPage(kind, b, f, day, false, s)
+    return listOf(page.summary) + page.series.times.indices.flatMap { i -> listOf(page.value(i), page.unit(i).orEmpty(), page.sub(i)) }
 }

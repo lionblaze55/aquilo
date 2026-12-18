@@ -60,27 +60,24 @@ conditions and the hourly forecast between now and midnight, and it's used for:
 ## Detail pages (`ui/DetailPages.kt`)
 
 Tapping a tile (UV, humidity, wind, feels like, pressure, visibility, precipitation, sunshine) or
-the Sunrise & sunset or Air quality card opens its own page. All of them share one frame in
-`DetailScreen`:
+the Sunrise & sunset or Air quality card opens its own page for today. Other days are summed up
+in the 10-day forecast and the day details. All pages share one frame in `DetailScreen`:
 
-1. a row of days, each showing that day's headline number;
-2. a big readout for the chosen time;
-3. a chart of the day you can drag or tap, with a slider under it. Both only react to sideways
+1. a big readout for the chosen time;
+2. a chart of today you can drag or tap, with a slider under it. Both only react to sideways
    drags, so they never catch a page scroll;
-4. a sentence or two about the day;
-5. extras for that page (`Extras`): the UV and dew point scales, a compass and Beaufort force,
-   a pressure gauge, sun times with twilight and golden hour, daylight across the coming days,
-   pollutants and pollen;
-6. an About card in plain words (`about()`).
+3. a sentence or two about the day;
+4. extras for that page (`Extras`): the UV and dew point scales, a compass and Beaufort force,
+   a pressure gauge, sun times with twilight and golden hour, pollutants and pollen;
+5. an About card in plain words (`about()`).
 
 Each page is a `Page` built by `buildPage()`: the chart's `Series` plus the readout and summary
-text. To add a page, add a `Detail` entry, a branch in `buildPage()`, `chipValue()` and `about()`,
-and optionally `Extras()`. `hasValue()` says which hours have the page's value: gaps in the
-forecast (null in the response) are left out, and days with fewer than 12 good hours are skipped.
-The hour under way uses the reported current conditions (`withCurrent()`), so "Now" matches the
-tile. The sun page charts the sun's height every 10 minutes from
-`Astronomy.sunAltitude`, and gets its direction and twilight times from `sunAzimuth`,
-`sunCrossing` and `solarNoon` (`data/Astronomy.kt`).
+text. To add a page, add a `Detail` entry and a branch in `buildPage()` and `about()`, and
+optionally `Extras()`. `hasValue()` says which hours have the page's value: gaps in the forecast
+(null in the response) are left out. The hour under way uses the reported current conditions
+(`withCurrent()`), so "Now" matches the tile. The sun page charts the sun's height every 10
+minutes from `Astronomy.sunAltitude`, and gets its direction and twilight times from
+`sunAzimuth`, `sunCrossing` and `solarNoon` (`data/Astronomy.kt`).
 
 ## Moon mode
 
