@@ -13,6 +13,7 @@ import java.time.ZoneId
 class AstronomyTest {
     private val zone = ZoneId.of("America/New_York")
     private val lat = 39.96; private val lon = -83.0
+    /** Midnight at the start of a date in Columbus, in epoch seconds. */
     private fun dayStart(y: Int, m: Int, d: Int) = LocalDate.of(y, m, d).atStartOfDay(zone).toEpochSecond()
 
     /** At solar noon the sun is due south from Ohio, and it rises in the northeast in June. */

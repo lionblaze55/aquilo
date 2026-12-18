@@ -772,7 +772,9 @@ private fun DayTotals(title: String, b: WeatherBundle, f: Fmt, label: (Double) -
 private fun SunTimes(b: WeatherBundle, day: PageDay, is24h: Boolean) {
     val lat = b.place.lat; val lon = b.place.lon
     val rows = remember(day.start, lat, lon) {
+        /** When the sun climbs past altitude [a]. */
         fun up(a: Double) = Astronomy.sunCrossing(day.start, lat, lon, a, true)
+        /** When the sun sinks past altitude [a]. */
         fun down(a: Double) = Astronomy.sunCrossing(day.start, lat, lon, a, false)
         listOf(
             "First light" to up(-18.0), "Nautical dawn" to up(-12.0), "Civil dawn" to up(-6.0),
