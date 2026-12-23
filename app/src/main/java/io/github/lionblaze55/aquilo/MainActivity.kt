@@ -35,7 +35,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.core.content.ContextCompat
@@ -77,6 +80,36 @@ sealed interface Screen {
     data class Moon(val placeId: String) : Screen
     /** A tile's full detail page for a place. */
     data class Detail(val placeId: String, val kind: io.github.lionblaze55.aquilo.ui.Detail) : Screen
+}
+
+/** Writes a screen as text, so the open screens can be restored after the phone is turned. */
+internal fun Screen.save(): String = when (this) {
+    Screen.Home -> "home"
+    Screen.Locations -> "locations"
+    Screen.Search -> "search"
+    Screen.Welcome -> "welcome"
+    is Screen.Day -> "day|$index|$placeId"
+    is Screen.Radar -> "radar||$placeId"
+    is Screen.Alerts -> "alerts||$placeId"
+    is Screen.Moon -> "moon||$placeId"
+    is Screen.Detail -> "detail|${kind.name}|$placeId"
+}
+
+/** Reads a screen written by [save]. Anything unknown is the home screen. */
+internal fun restoreScreen(s: String): Screen {
+    val p = s.split("|", limit = 3)
+    val id = p.getOrElse(2) { "" }
+    return when (p[0]) {
+        "locations" -> Screen.Locations
+        "search" -> Screen.Search
+        "welcome" -> Screen.Welcome
+        "day" -> Screen.Day(id, p[1].toIntOrNull() ?: 0)
+        "radar" -> Screen.Radar(id)
+        "alerts" -> Screen.Alerts(id)
+        "moon" -> Screen.Moon(id)
+        "detail" -> io.github.lionblaze55.aquilo.ui.Detail.values().firstOrNull { it.name == p[1] }?.let { Screen.Detail(id, it) } ?: Screen.Home
+        else -> Screen.Home
+    }
 }
 
 /**
@@ -136,7 +169,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AppRoot(vm: MainViewModel, openPlace: MutableStateFlow<String?>, setBars: (Boolean) -> Unit) {
     val ctx = LocalContext.current
-    val stack = remember { mutableStateListOf<Screen>(if (AquiloApp.settings.value.onboarded) Screen.Home else Screen.Welcome) }
+    val stack = rememberSaveable(saver = listSaver({ l -> l.map { it.save() } }, { l -> l.map(::restoreScreen).toMutableStateList() })) {
+        mutableStateListOf<Screen>(if (AquiloApp.settings.value.onboarded) Screen.Home else Screen.Welcome)
+    }
     var forward by remember { mutableStateOf(true) }
     val places by vm.places.collectAsState()
     val weather by vm.weather.collectAsState()

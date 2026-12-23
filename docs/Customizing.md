@@ -32,7 +32,8 @@ Search the code for **`HAND-TUNING`** to find the values meant for hand-editing.
 | Detail page extras (scales, compass, sun times) and About text | `Extras()` and `about()` in `ui/DetailPages.kt` |
 | Weather descriptions ("Partly cloudy") | `data/Conditions.kt` |
 | Sentences like "Rain starting in about 20 min" | `data/Summary.kt` |
-| Radar zoom, opacity, tiles in memory, frames loaded at once | `HAND-TUNING` block in `ui/RadarScreen.kt` |
+| Radar zoom, opacity, tile memory, playing speed | `HAND-TUNING` block in `ui/RadarScreen.kt` |
+| Map downloads at once, disk cache size | `WORKERS` and `DISK_BYTES` in `ui/MapTiles.kt` |
 | Widget layouts | the widget classes in `widget/Widgets.kt` |
 | Default settings | `AppSettings` in `data/Stores.kt` |
 | Website text, look and time-of-day sky | `site/pages/index.html`, `site/assets/style.css`, `site/assets/site.js` (see [Releasing](Releasing.md#the-website)) |

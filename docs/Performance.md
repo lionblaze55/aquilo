@@ -42,6 +42,7 @@ Newest first. Add a line whenever you make something faster.
 | 1.2.4 | Moon mode's clear sky stops the real sky animating underneath while it fully covers it | Two full-screen skies at once only while they cross-fade |
 | 1.2.2 | Moon drawn from three fixed texture sizes (128/256/512) and scaled to fit | When the moon grows or shrinks with the layout, any in-between size meant a new CPU render every frame |
 | 1.1.3 | Radar frames preloaded newest first, 3 at a time; animation starts when they're in and skips unloaded frames | Needed several loops before frames filled in; 13 frames × 3 downloads at once could get throttled |
+| 1.4.2 | One tile loader with 6 workers replaced 13 osmdroid providers, one per radar frame; tiles without rain take no memory | Each provider had its own threads, a cache too small for a full screen, and no redraw when a tile arrived |
 | 1.1.3 | Radar opens at zoom 6.6 instead of 7 | About a quarter as many tiles to load per layer |
 | 1.1.3 | Live satellite via ready-made "latest" tiles (WMTS) instead of rendered WMS requests | Faster, cached by NASA's CDN, and no 404 holes |
 | 1.1.2 | Main page is a plain scrolling `Column`, not a `LazyColumn`; every card is built up front | A `LazyColumn` builds each card as it scrolls into view; heavy cards (detail tiles) dropped a frame as they appeared |

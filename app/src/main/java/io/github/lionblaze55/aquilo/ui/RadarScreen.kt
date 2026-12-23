@@ -1,13 +1,11 @@
 /*
- * Radar and satellite map (osmdroid). Base map: NASA Black Marble. Radar: RainViewer (free tier
- * stops at zoom 7, hence MAX_ZOOM). Satellite and infrared: NASA GIBS, no keys anywhere.
- * Each radar frame has its own tile layer; the animation just switches which one is visible.
+ * Radar and satellite map. Base map: NASA Black Marble. Radar: RainViewer (free tier stops at zoom
+ * 7, hence MAX_ZOOM). Satellite and infrared: NASA GIBS, no keys anywhere. osmdroid handles the
+ * gestures; the tiles are loaded and drawn by MapTiles.kt.
  */
 package io.github.lionblaze55.aquilo.ui
 
 import android.graphics.Bitmap
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.foundation.Canvas
@@ -42,10 +40,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,154 +63,169 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.lionblaze55.aquilo.data.Api
 import io.github.lionblaze55.aquilo.data.Place
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.MapTileProviderBasic
-import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
+import org.osmdroid.events.MapListener
+import org.osmdroid.events.ScrollEvent
+import org.osmdroid.events.ZoomEvent
+import org.osmdroid.tileprovider.MapTileProviderArray
+import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.util.GeoPoint
-import org.osmdroid.util.MapTileIndex
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.TilesOverlay
 import java.io.File
 import java.text.SimpleDateFormat
-import java.time.LocalDate
-import java.time.ZoneOffset
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
-/** An osmdroid tile source that builds each tile URL with [url]. */
-private class UrlTileSource(name: String, minZ: Int, maxZ: Int, ext: String, private val url: (z: Int, x: Int, y: Int) -> String) :
-    OnlineTileSourceBase(name, minZ, maxZ, 256, ext, arrayOf("https://localhost/")) {
-    override fun getTileURLString(pMapTileIndex: Long): String =
-        url(MapTileIndex.getZoom(pMapTileIndex), MapTileIndex.getX(pMapTileIndex), MapTileIndex.getY(pMapTileIndex))
+/** A NASA GIBS layer's ready-made tiles. Time "default" is the latest image that's available. */
+private fun gibs(layer: String, time: String, level: Int, ext: String = "png"): (Int, Int, Int) -> String = { z, x, y ->
+    "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/$layer/default/$time/GoogleMapsCompatible_Level$level/$z/$y/$x.$ext"
 }
 
-/**
- * Live NASA GIBS satellite layers (no key).
- *
- * Up to the layer's own tile limit we use GIBS's ready-made tiles (WMTS) with the time "default",
- * which means "the latest image that's actually available". These are fast and cached on NASA's
- * CDN. Asking for the current clock time instead fails with 404s for 30–45 minutes after each scan
- * (GIBS lags behind), which showed up as missing chunks. Above that zoom, NASA has no ready-made
- * tiles, so we ask the WMS service to render the area (slower, but only needed when zoomed in).
- *
- * The source name changes every 10 minutes so osmdroid's disk cache doesn't serve old scans.
- */
-private class GibsLiveSource(private val layer: String, private val matrixMax: Int, maxZ: Int, private val ext: String = "png") :
-    OnlineTileSourceBase("gibs-$layer-${System.currentTimeMillis() / 600_000}", 0, maxZ, 256, ".$ext", arrayOf("https://gibs.earthdata.nasa.gov/")) {
-    override fun getTileURLString(pMapTileIndex: Long): String {
-        val z = MapTileIndex.getZoom(pMapTileIndex); val x = MapTileIndex.getX(pMapTileIndex); val y = MapTileIndex.getY(pMapTileIndex)
-        if (z <= matrixMax) {
-            return "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/$layer/default/default/GoogleMapsCompatible_Level$matrixMax/$z/$y/$x.$ext"
-        }
-        val o = 20037508.342789244
-        val size = 2 * o / (1 shl z)
-        val minX = -o + x * size; val maxY = o - y * size
-        /** Coordinates formatted for a WMS bounding box. */
-        fun n(v: Double) = "%.3f".format(java.util.Locale.US, v)
-        return "https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1" +
-            "&LAYERS=$layer&STYLES=&FORMAT=image%2Fpng&TRANSPARENT=TRUE&SRS=EPSG:3857&WIDTH=256&HEIGHT=256" +
-            "&BBOX=${n(minX)},${n(maxY - size)},${n(minX + size)},${n(maxY)}"
-    }
-}
+/** How long a live satellite tile stays current. New scans arrive every 10 minutes. */
+private const val LIVE_TTL_MS = 10 * 60_000L
 
-/** Indices of the tiles currently on screen at [maxZ] or below, for preloading. */
-private fun visibleTiles(map: MapView, maxZ: Int): List<Long> {
-    val z = kotlin.math.floor(map.zoomLevelDouble).toInt().coerceIn(0, maxZ)
-    val bb = map.boundingBox
-    val ts = MapView.getTileSystem()
-    val n = 1 shl z
-    val x0 = ts.getTileXFromLongitude(bb.lonWest, z); val x1 = ts.getTileXFromLongitude(bb.lonEast, z)
-    val y0 = ts.getTileYFromLatitude(bb.latNorth, z).coerceIn(0, n - 1); val y1 = ts.getTileYFromLatitude(bb.latSouth, z).coerceIn(0, n - 1)
-    val xs = if (x1 >= x0) (x0..x1).toList() else (x0 until n).toList() + (0..x1).toList()
-    return xs.flatMap { x -> (y0..y1).map { y -> MapTileIndex.getTileIndex(z, ((x % n) + n) % n, y) } }
-}
+/** The dark base map: land, water and city lights. */
+private val BaseMap = TileLayer(TileSource("black-marble", 1, 8, url = gibs("VIIRS_Black_Marble", "2016-01-01", 8)))
+
+/** Gap-free ground under the live colour imagery, which only covers the Americas. */
+private val BlueMarble = TileLayer(TileSource("blue-marble", 1, 8, url = gibs("BlueMarble_NextGeneration", "default", 8, "jpeg")))
+
+/** Live colour by day and infrared at night, over the Americas. */
+private val LiveColour = TileLayer(listOf("GOES-East" to -75.2, "GOES-West" to -137.0).map { (sat, lon) ->
+    TileSource("$sat-colour", 0, 7, LIVE_TTL_MS, lon, gibs("${sat}_ABI_GeoColor", "default", 7))
+})
+
+/** Live infrared over the Americas, the Pacific, Asia and Australia. */
+private val LiveInfrared = TileLayer(
+    listOf(Triple("GOES-East", "ABI", -75.2), Triple("GOES-West", "ABI", -137.0), Triple("Himawari", "AHI", 140.7)).map { (sat, camera, lon) ->
+        TileSource("$sat-infrared", 0, 6, LIVE_TTL_MS, lon, gibs("${sat}_${camera}_Band13_Clean_Infrared", "default", 6))
+    }, alpha = 0.85f)
 
 // =============================================================================================
 // HAND-TUNING: radar map settings.
 // =============================================================================================
 /** RainViewer's free tier serves radar up to zoom 7; zooming within 7.x just scales those tiles. */
 private const val MAX_ZOOM = 7.99
-/** Starting zoom when the map opens (about a 1000 km wide view). Below 7, a quarter as many tiles load. */
+/** Furthest out. Lower than this the world is shorter than a tall phone's screen. */
+private const val MIN_ZOOM = 3.0
+/** Starting zoom when the map opens (about a 1000 km wide view). */
 private const val START_ZOOM = 6.6
-/** Radar frames loaded at the same time while preparing the animation (newest first). */
-private const val FRAMES_IN_PARALLEL = 3
-/** Give up waiting on a frame's missing tiles after this long and move on (it keeps retrying). */
-private const val FRAME_TIMEOUT_MS = 8_000L
-/** Tile size multiplier. 1.0 = sharp but small; full screen density made zoom-7 tiles blocky. */
+/** Smallest tile size multiplier. Dense screens use more, so every phone needs about as many tiles. */
 private const val TILE_SCALE = 1.5f
 /** Radar opacity over the map (0..1). */
 private const val RADAR_ALPHA = 0.78f
-/** Tiles kept in memory per layer: enough for a full screen, so nothing reloads while you watch. */
-private const val TILES_IN_MEMORY: Short = 30
+/** Memory for tiles. Enough for every radar frame on screen; low-memory phones get less. */
+private const val TILE_MEMORY = 128 * 1024 * 1024
+/** Time each frame shows while playing, and the longer pause on the newest one. */
+private const val FRAME_MS = 550L
+private const val LAST_FRAME_MS = 1_400L
+/** Start playing after this long even if a few frames are still missing. */
+private const val AUTOPLAY_WAIT_MS = 12_000L
+/** How often to look for a new radar frame while the map is open. */
+private const val FRAMES_REFRESH_MS = 3 * 60_000L
 
-/** One radar or satellite frame from RainViewer: when it's for and its tile path. */
-private data class Frame(val time: Long, val path: String)
-/** The frames RainViewer currently offers. */
-private data class Frames(val host: String, val radar: List<Frame>, val infrared: List<Frame>)
+/** One radar frame from RainViewer: when it's for and its tiles. */
+internal class Frame(val time: Long, val layer: TileLayer)
+
+/** Reads RainViewer's list of frames, oldest first. */
+internal fun parseFrames(json: String): List<Frame> {
+    val o = JSONObject(json)
+    val host = o.getString("host")
+    val radar = o.getJSONObject("radar")
+    return listOf("past", "nowcast").flatMap { key ->
+        val a = radar.optJSONArray(key) ?: return@flatMap emptyList()
+        (0 until a.length()).map { i ->
+            val f = a.getJSONObject(i); val path = f.getString("path")
+            Frame(f.getLong("time"), TileLayer(TileSource("rv${path.replace('/', '-')}", 0, 7) { z, x, y -> "$host$path/256/$z/$x/$y/2/1_1.png" }, RADAR_ALPHA))
+        }
+    }.sortedBy { it.time }
+}
+
+/**
+ * Which frame to show for a chosen [time], or the newest one that isn't a forecast when [time] is
+ * null. A time that has dropped off the start of a refreshed list gives the oldest frame.
+ */
+internal fun frameIndex(frames: List<Frame>, time: Long?, nowSec: Long): Int =
+    if (time == null) frames.indexOfLast { it.time <= nowSec }.coerceAtLeast(0)
+    else frames.indexOfLast { it.time <= time }.coerceAtLeast(0)
+
+/** Where the map gets its data. Tests swap in their own. */
+internal class MapNet(
+    val text: suspend (String) -> String = { Api.get(it) },
+    val tile: (String) -> ByteArray = ::downloadTile,
+)
 
 /** What the map shows over the base map. */
 private enum class Layer(val label: String) { RADAR("Radar"), SATELLITE("Satellite"), INFRARED("Infrared") }
-
-/** A colour filter that only changes transparency, for the radar overlay. */
-private fun alphaFilter(a: Float) = ColorMatrixColorFilter(ColorMatrix().apply { setScale(1f, 1f, 1f, a) })
 
 /**
  * The radar and satellite map: animated rain radar from RainViewer, or live satellite and
  * infrared from NASA GIBS, over a dark base map, with play controls and a time slider.
  */
 @Composable
-fun RadarScreen(place: Place, onBack: () -> Unit) {
+fun RadarScreen(place: Place, onBack: () -> Unit) = RadarScreen(place, MapNet(), onBack)
+
+/** [RadarScreen] with its data coming from [net]. */
+@Composable
+internal fun RadarScreen(place: Place, net: MapNet, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var frames by remember { mutableStateOf<Frames?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var layer by remember { mutableStateOf(Layer.RADAR) }
-    var index by remember { mutableIntStateOf(0) }
+    var frames by remember { mutableStateOf(emptyList<Frame>()) }
+    var failed by remember { mutableStateOf(false) }
+    var layer by rememberSaveable { mutableStateOf(Layer.RADAR) }
+    /** The chosen frame's time, or null to stay on the newest. */
+    var time by remember { mutableStateOf<Long?>(null) }
     // Starts paused on the newest frame; plays by itself once the frames have loaded.
     var playing by remember { mutableStateOf(false) }
     /** Set once the user plays, pauses or scrubs, so we don't override their choice. */
     var userTouched by remember { mutableStateOf(false) }
+    /** Frames whose on-screen tiles have arrived. Playing steps through these. */
+    var ready by remember { mutableStateOf(emptySet<Int>()) }
     radar24h = android.text.format.DateFormat.is24HourFormat(ctx)
+    val index = frameIndex(frames, time, System.currentTimeMillis() / 1000)
 
+    // Latitude, longitude and zoom, kept when the phone is turned.
+    val camera = rememberSaveable { doubleArrayOf(place.lat, place.lon, START_ZOOM) }
+    val views = remember { MutableStateFlow<TileView?>(null) }
+    val scale = remember { maxOf(TILE_SCALE, ctx.resources.displayMetrics.density / 2f) }
+    val redraw = remember { arrayOf<() -> Unit>({}) }
+    val store = remember {
+        val low = ctx.getSystemService(android.app.ActivityManager::class.java).isLowRamDevice
+        TileStore(File(ctx.cacheDir, "maptiles"), if (low) TILE_MEMORY / 3 else TILE_MEMORY, net.tile) { redraw[0]() }
+    }
+    val overlay = remember { TileOverlay(store, (256 * scale).toInt()) { views.value = it } }
     val map = remember {
-        Configuration.getInstance().apply {
-            userAgentValue = ctx.packageName
-            osmdroidBasePath = File(ctx.cacheDir, "osmdroid")
-            osmdroidTileCache = File(ctx.cacheDir, "osmdroid/tiles")
-            // Each radar frame has its own tile provider; keep their thread pools small.
-            tileDownloadThreads = 3
-            tileFileSystemThreads = 2
-            tileDownloadMaxQueueSize = 60
-            tileFileSystemMaxQueueSize = 60
-            // Enough tiles in memory for a full screen per layer, so tiles aren't evicted and reloaded while you look.
-            cacheMapTileCount = TILES_IN_MEMORY
-        }
-        MapView(ctx).apply {
-            // NASA Black Marble: a dark, keyless base map (land, water and city lights).
-            setTileSource(
-                UrlTileSource("gibs-black-marble", 1, 8, ".png") { z, x, y ->
-                    "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/$z/$y/$x.png"
-                }
-            )
+        Configuration.getInstance().userAgentValue = ctx.packageName
+        // The overlay brings its own tiles, so osmdroid gets a provider that never loads anything.
+        val none = MapTileProviderArray(XYTileSource("none", 0, 8, 256, "", arrayOf("")), null, emptyArray())
+        MapView(ctx, none).apply {
+            redraw[0] = { postInvalidate() }
+            overlayManager.tilesOverlay.isEnabled = false
+            overlayManager.tilesOverlay.setLoadingBackgroundColor(0xFF05070D.toInt())
+            setBackgroundColor(0xFF05070D.toInt())
             setMultiTouchControls(true)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-            minZoomLevel = 2.5
-            // RainViewer's free radar stops at zoom 7; zooming within 7.x scales those tiles up smoothly.
-            maxZoomLevel = MAX_ZOOM
-            // Scaling tiles by full screen density stretched zoom-7 tiles about 5x and made them blocky.
             isTilesScaledToDpi = false
-            tilesScaleFactor = TILE_SCALE
-            // Tiles that haven't arrived yet stay dark instead of showing a grey placeholder.
-            overlayManager.tilesOverlay.setLoadingBackgroundColor(0xFF05070D.toInt())
-            overlayManager.tilesOverlay.setLoadingLineColor(0xFF05070D.toInt())
+            tilesScaleFactor = scale
+            minZoomLevel = MIN_ZOOM
+            maxZoomLevel = MAX_ZOOM
             isHorizontalMapRepetitionEnabled = true
             isVerticalMapRepetitionEnabled = false
-            controller.setZoom(START_ZOOM)
-            controller.setCenter(GeoPoint(place.lat, place.lon))
+            setScrollableAreaLimitLatitude(85.05, -85.05, 0)
+            controller.setZoom(camera[2])
+            controller.setCenter(GeoPoint(camera[0], camera[1]))
+            overlays.add(overlay)
             val dot = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888).also { b ->
                 val c = android.graphics.Canvas(b)
                 val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -229,144 +243,91 @@ fun RadarScreen(place: Place, onBack: () -> Unit) {
         }
     }
 
-    // Overlays are built once per frame list and toggled on/off for animation. The providers are
-    // kept too, so frames can be preloaded before they're shown.
-    val radarProviders = remember(frames) {
-        frames?.radar?.map { fr ->
-            MapTileProviderBasic(ctx, UrlTileSource("rv-r-${fr.time}", 0, 7, ".png") { z, x, y -> "${frames!!.host}${fr.path}/256/$z/$x/$y/2/1_1.png" })
-        } ?: emptyList()
-    }
-    val radarOverlays = remember(radarProviders) {
-        radarProviders.map { p ->
-            TilesOverlay(p, ctx).apply {
-                setLoadingBackgroundColor(android.graphics.Color.TRANSPARENT)
-                setLoadingLineColor(android.graphics.Color.TRANSPARENT)
-                setColorFilter(alphaFilter(RADAR_ALPHA))
-                isEnabled = false
-            }
-        }
-    }
-    /** A live NASA GIBS layer: tiled up to its own zoom limit, then single images above it. */
-    fun liveOverlay(id: String, matrixMax: Int, alpha: Float = 1f) =
-        TilesOverlay(MapTileProviderBasic(ctx, GibsLiveSource(id, matrixMax, 8)), ctx).apply {
-            setLoadingBackgroundColor(android.graphics.Color.TRANSPARENT)
-            setLoadingLineColor(android.graphics.Color.TRANSPARENT)
-            if (alpha < 1f) setColorFilter(alphaFilter(alpha))
-            isEnabled = false
-        }
-    // Live infrared (every 10 min) from GOES-East, GOES-West and Himawari-9: together they cover the Americas, Pacific, Asia and Australia.
-    val irOverlays = remember {
-        listOf("GOES-East_ABI_Band13_Clean_Infrared", "GOES-West_ABI_Band13_Clean_Infrared", "Himawari_AHI_Band13_Clean_Infrared")
-            .map { liveOverlay(it, matrixMax = 6, alpha = 0.85f) }
-    }
-    // Live colour by day / infrared at night over the Americas.
-    val liveSatOverlays = remember { listOf("GOES-East_ABI_GeoColor", "GOES-West_ABI_GeoColor").map { liveOverlay(it, matrixMax = 7) } }
-    // Gap-free base under the live imagery: NASA Blue Marble. (The daily VIIRS image used before has
-    // black wedges between satellite passes, which looked like missing data.)
-    val satOverlay = remember {
-        val src = UrlTileSource("gibs-bluemarble-ng", 1, 8, ".jpeg") { z, x, y ->
-            "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/default/GoogleMapsCompatible_Level8/$z/$y/$x.jpeg"
-        }
-        TilesOverlay(MapTileProviderBasic(ctx, src), ctx).apply {
-            setLoadingBackgroundColor(android.graphics.Color.TRANSPARENT)
-            setLoadingLineColor(android.graphics.Color.TRANSPARENT)
-            isEnabled = false
-        }
-    }
-    /** Radar frames whose on-screen tiles have arrived. Only these are shown in the animation. */
-    var readyFrames by remember(radarProviders) { mutableStateOf(emptySet<Int>()) }
-
-    LaunchedEffect(Unit) {
-        runCatching {
-            val o = JSONObject(Api.get("https://api.rainviewer.com/public/weather-maps.json"))
-            fun list(parent: JSONObject?, key: String) = parent?.optJSONArray(key)?.let { a ->
-                (0 until a.length()).map { a.getJSONObject(it).let { f -> Frame(f.getLong("time"), f.getString("path")) } }
-            } ?: emptyList()
-            val radar = o.optJSONObject("radar")
-            Frames(o.getString("host"), list(radar, "past") + list(radar, "nowcast"), list(o.optJSONObject("satellite"), "infrared"))
-        }.onSuccess { frames = it; index = it.radar.indexOfLast { f -> f.time <= System.currentTimeMillis() / 1000 }.coerceAtLeast(0) }
-            .onFailure { error = "Couldn't load radar. Check your connection." }
-    }
-
-    // Attach overlays in z-order: satellite, infrared, radar, marker on top.
-    LaunchedEffect(radarOverlays, irOverlays) {
-        val marker = map.overlays.filterIsInstance<Marker>()
-        map.overlays.clear()
-        map.overlays.add(satOverlay)
-        map.overlays.addAll(liveSatOverlays)
-        map.overlays.addAll(irOverlays)
-        map.overlays.addAll(radarOverlays)
-        map.overlays.addAll(marker)
-        map.invalidate()
-    }
-
-    LaunchedEffect(layer, index, radarOverlays, irOverlays) {
-        satOverlay.isEnabled = layer == Layer.SATELLITE
-        liveSatOverlays.forEach { it.isEnabled = layer == Layer.SATELLITE }
-        irOverlays.forEach { it.isEnabled = layer == Layer.INFRARED }
-        radarOverlays.forEachIndexed { i, o -> o.isEnabled = layer == Layer.RADAR && i == index }
-        map.invalidate()
-    }
-
-    // Preload radar frames newest first, a few at a time, so the animation never shows empty
-    // frames and RainViewer isn't hit by every frame at once. Polling getMapTile() also re-requests
-    // any tile that failed, so gaps fill in on their own.
-    LaunchedEffect(radarProviders) {
-        if (radarProviders.isEmpty()) return@LaunchedEffect
-        delay(250) // let the map lay out so the visible area is known
-        val order = radarProviders.indices.reversed().toList()
-        order.chunked(FRAMES_IN_PARALLEL).forEach { batch ->
-            val start = android.os.SystemClock.uptimeMillis()
-            val pending = batch.toMutableSet()
-            while (pending.isNotEmpty()) {
-                val tiles = visibleTiles(map, 7)
-                pending.removeAll { i -> tiles.all { radarProviders[i].getMapTile(it) != null }.also { done -> if (done) readyFrames = readyFrames + i } }
-                if (android.os.SystemClock.uptimeMillis() - start > FRAME_TIMEOUT_MS) { readyFrames = readyFrames + pending; break }
-                delay(150)
+    // The list of frames: loaded on opening, on coming back to the app and every few minutes, since
+    // RainViewer deletes old frames. Tries again by itself when it can't be reached.
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var tries = 0
+            while (true) {
+                val list = runCatching { parseFrames(net.text("https://api.rainviewer.com/public/weather-maps.json")) }.getOrNull()
+                failed = list.isNullOrEmpty()
+                if (!list.isNullOrEmpty()) {
+                    tries = 0
+                    if (list.map { it.time } != frames.map { it.time }) { ready = emptySet(); frames = list }
+                } else tries++
+                delay(if (failed) minOf(30_000L, 2_000L shl minOf(tries, 4)) else FRAMES_REFRESH_MS)
             }
         }
     }
 
-    // Start playing once every frame is in (or has had its chance); until then show the newest.
-    LaunchedEffect(readyFrames.size, radarOverlays.size) {
-        if (radarOverlays.isNotEmpty() && readyFrames.size == radarOverlays.size && !userTouched) playing = true
+    // Draw the chosen layer, and ask for its tiles whenever the map moves.
+    LaunchedEffect(layer, frames, index, playing) {
+        overlay.layers = when (layer) {
+            Layer.RADAR -> listOfNotNull(BaseMap, frames.getOrNull(index)?.layer)
+            Layer.SATELLITE -> listOf(BlueMarble, LiveColour)
+            Layer.INFRARED -> listOf(BaseMap, LiveInfrared)
+        }
+        map.invalidate()
+        // The other frames: the next few to be shown first, so playing never waits for one.
+        val ahead = if (layer == Layer.RADAR && frames.isNotEmpty()) (1 until frames.size).map { frames[(index + it) % frames.size].layer } else emptyList()
+        views.filterNotNull().distinctUntilChangedBy { v -> v.tiles(v.zoomFor(0, 8)).toSet() }
+            .collect { v -> store.want(tileWants(v, overlay.layers, ahead, ring = layer != Layer.RADAR || !playing)) }
     }
 
-    LaunchedEffect(playing, radarOverlays.size) {
-        while (playing && radarOverlays.isNotEmpty()) {
-            delay(if (index == radarOverlays.lastIndex) 1400 else 550)
+    // Keep track of which frames are complete for what's on screen.
+    LaunchedEffect(frames, layer) {
+        while (layer == Layer.RADAR && frames.isNotEmpty()) {
+            views.value?.let { v ->
+                val tiles = v.tiles(v.zoomFor(0, 7))
+                ready = frames.indices.filter { i -> val s = frames[i].layer.sources[0]; tiles.all { store.settled(s.key(it)) } }.toSet()
+            }
+            delay(200)
+        }
+    }
+
+    // Start playing once every frame is in, or most are and the rest are slow.
+    LaunchedEffect(frames.isNotEmpty(), layer) {
+        if (frames.isEmpty() || layer != Layer.RADAR) return@LaunchedEffect
+        withTimeoutOrNull(AUTOPLAY_WAIT_MS) { snapshotFlow { frames.isNotEmpty() && ready.size == frames.size }.first { it } }
+        snapshotFlow { ready.size * 2 >= frames.size }.first { it }
+        if (!userTouched) playing = true
+    }
+
+    LaunchedEffect(playing, layer) {
+        while (playing && layer == Layer.RADAR) {
+            val at = frameIndex(frames, time, System.currentTimeMillis() / 1000)
+            delay(if (at == frames.lastIndex) LAST_FRAME_MS else FRAME_MS)
             // Step to the next frame that's loaded, skipping any still arriving.
-            var next = index
-            for (step in 1..radarOverlays.size) {
-                val cand = (index + step) % radarOverlays.size
-                if (cand in readyFrames) { next = cand; break }
-            }
-            index = next
-            // Ask for the next few frames' tiles now, so panning or zooming mid-animation fills in
-            // ahead of time instead of showing gaps.
-            val tiles = visibleTiles(map, 7)
-            for (k in 1..3) radarProviders.getOrNull((index + k) % radarProviders.size)?.let { p -> tiles.forEach { p.getMapTile(it) } }
+            val next = (1..frames.size).map { (at + it) % frames.size }.firstOrNull { it in ready } ?: continue
+            time = frames[next].time
         }
-    }
-
-    // Satellite and infrared: nudge the map every few seconds while open, so tiles that failed
-    // (busy server, flaky connection) are asked for again instead of staying as holes.
-    LaunchedEffect(layer) {
-        if (layer == Layer.RADAR) return@LaunchedEffect
-        repeat(20) { delay(3_000); map.invalidate() }
     }
 
     DisposableEffect(lifecycle) {
         val obs = LifecycleEventObserver { _, e ->
             when (e) {
+                Lifecycle.Event.ON_START -> store.start()
+                Lifecycle.Event.ON_STOP -> store.stop()
                 Lifecycle.Event.ON_RESUME -> map.onResume()
                 Lifecycle.Event.ON_PAUSE -> map.onPause()
                 else -> {}
             }
         }
+        // osmdroid's old cache could grow to 600 MB and isn't used any more.
+        Thread { File(ctx.cacheDir, "osmdroid").deleteRecursively() }.start()
+        val moves = object : MapListener {
+            /** Remembers where the map is. */
+            private fun note(): Boolean {
+                val c = map.mapCenter
+                camera[0] = c.latitude; camera[1] = c.longitude; camera[2] = map.zoomLevelDouble
+                return false
+            }
+            override fun onScroll(event: ScrollEvent?) = note()
+            override fun onZoom(event: ZoomEvent?) = note()
+        }
+        map.addMapListener(moves)
         lifecycle.addObserver(obs)
-        map.onResume()
-        onDispose { lifecycle.removeObserver(obs); map.onPause(); map.onDetach() }
+        onDispose { lifecycle.removeObserver(obs); map.removeMapListener(moves); store.stop(); map.onPause(); map.onDetach() }
     }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF0E1116))) {
@@ -381,7 +342,7 @@ fun RadarScreen(place: Place, onBack: () -> Unit) {
                 Text(place.name, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Medium)
                 Text("Radar & satellite", color = TextDim, fontSize = 13.sp)
             }
-            IconButton(onClick = { map.controller.animateTo(GeoPoint(place.lat, place.lon), 7.0, 600L) }) {
+            IconButton(onClick = { map.controller.animateTo(GeoPoint(place.lat, place.lon), START_ZOOM, 600L) }) {
                 Icon(Icons.Filled.LocationOn, "Center on location", tint = Color.White)
             }
         }
@@ -402,13 +363,13 @@ fun RadarScreen(place: Place, onBack: () -> Unit) {
             when {
                 layer == Layer.INFRARED -> Text("Live infrared clouds · updated every 10 minutes", color = TextDim, fontSize = 13.sp)
                 layer == Layer.SATELLITE -> Text("Live colour over the Americas · Blue Marble elsewhere", color = TextDim, fontSize = 13.sp)
-                error != null -> Text(error!!, color = TextDim, fontSize = 14.sp)
-                frames == null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                frames.isEmpty() && failed -> Text("Can't reach the radar service. Trying again…", color = TextDim, fontSize = 14.sp)
+                frames.isEmpty() -> Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
                     Text("Loading radar…", color = TextDim, fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp))
                 }
                 else -> {
-                    val fr = frames!!.radar.getOrNull(index)
+                    val fr = frames.getOrNull(index)
                     val now = System.currentTimeMillis() / 1000
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
@@ -426,16 +387,16 @@ fun RadarScreen(place: Place, onBack: () -> Unit) {
                                     (if (fr != null && fr.time > now) "Forecast · " else "") + fmtTime(fr?.time),
                                     color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium,
                                 )
-                                if (readyFrames.size < radarOverlays.size) Text(
-                                    "  ·  Loading frames ${readyFrames.size} of ${radarOverlays.size}",
+                                if (ready.size < frames.size) Text(
+                                    "  ·  Loading ${ready.size} of ${frames.size}",
                                     color = TextDim, fontSize = 12.sp,
                                 )
                             }
                             Slider(
                                 value = index.toFloat(),
-                                onValueChange = { userTouched = true; playing = false; index = it.toInt() },
-                                valueRange = 0f..(radarOverlays.size - 1).coerceAtLeast(1).toFloat(),
-                                steps = (radarOverlays.size - 2).coerceAtLeast(0),
+                                onValueChange = { v -> userTouched = true; playing = false; frames.getOrNull(v.roundToInt())?.let { time = it.time } },
+                                valueRange = 0f..(frames.size - 1).coerceAtLeast(1).toFloat(),
+                                steps = (frames.size - 2).coerceAtLeast(0),
                                 colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = AccentBlue, inactiveTrackColor = Color.White.copy(alpha = 0.2f),
                                     activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
                                 modifier = Modifier.height(32.dp),

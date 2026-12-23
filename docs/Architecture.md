@@ -92,6 +92,25 @@ for air quality, 24 for alerts) so a warning doesn't vanish because of a bad con
 A new setting has to be added to `SettingsStore.KEYS` as well as `load()` and `update()`. The
 settings screen reads the saved file, so a setting that was never saved would show as off.
 
+## Radar and satellite map (`ui/RadarScreen.kt`, `ui/MapTiles.kt`)
+
+osmdroid handles the gestures and the marker. Aquilo loads and draws the tiles itself:
+
+- `TileSource` is one set of tiles (a radar frame, a satellite, the base map) and `TileLayer` draws
+  one or more of them. For satellites `sourcesFor()` picks the one closest to each tile.
+- `tileWants()` lists the tiles worth having for the current view, most important first: a rough
+  picture, what's on screen, a ring around it, then the other radar frames.
+- `TileStore` has 6 workers that take tiles from that list. A new list replaces the old one, so
+  tiles you've moved away from are never started. Failed tiles are tried again after a growing
+  pause, and a 429 or 503 pauses everything for as long as the server asks.
+- `TileOverlay` draws what's loaded. A missing tile is filled in from a rougher or sharper one.
+
+Every arriving tile calls `postInvalidate()`. osmdroid's own `TilesOverlay` doesn't do that for
+extra layers, which is why tiles used to stay hidden until the map was touched.
+
+`RadarTest` runs the whole screen against a fake server that is slow, drops requests and refuses
+some. `MapNet` is where it plugs in.
+
 ## Moon mode
 
 When it's on, each page starts with `MoonHero` (`ui/MoonHero.kt`). It's as tall as the window

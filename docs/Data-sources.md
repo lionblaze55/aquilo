@@ -11,7 +11,7 @@ map, Settings › About) and listed in `THIRD_PARTY_NOTICES.md`.
 | Place names from GPS | Android Geocoder → OpenStreetMap Nominatim | ≤1 request/s, identifying User-Agent |
 | US alerts | api.weather.gov | Public domain |
 | Radar | RainViewer public API | Free tier: **zoom ≤ 7**, one colour scheme (Universal Blue, id 2), past ~2 h only. Credit "Weather data by RainViewer" with a link is required |
-| Satellite (live) | NASA GIBS: GOES-East/West GeoColor; GOES and Himawari Band 13 infrared | Ready-made WMTS tiles with time `default` (= latest available), WMS above the layer's tile limit. Images lag 30–45 min; no key |
+| Satellite (live) | NASA GIBS: GOES-East/West GeoColor; GOES and Himawari Band 13 infrared | Ready-made WMTS tiles with time `default` (= latest available), scaled up above the layer's tile limit. Images lag 30–45 min; no key |
 | Satellite base | NASA GIBS: Blue Marble Next Generation | Static, gap-free; no key |
 | Radar base map | NASA GIBS: VIIRS Black Marble | Up to zoom 8; no key |
 | Moon surface | Solar System Scope 2k moon texture (bundled) | CC BY 4.0 |
@@ -24,11 +24,13 @@ map, Settings › About) and listed in `THIRD_PARTY_NOTICES.md`.
   zoom 7, and dropped nowcast and satellite. The map is capped at 7.99 (`MAX_ZOOM`).
 - **Satellite holes (1.1.3).** Two causes. Asking GIBS for the current clock time returns 404 for
   30–45 minutes after each scan, so we ask for `default` (latest available) instead. The daily
-  VIIRS image has black wedges between orbits, so the base is now Blue Marble. Missing tiles are
-  re-requested every few seconds while the map is open.
+  VIIRS image has black wedges between orbits, so the base is now Blue Marble. Failed tiles
+  are tried again by `TileStore`.
 - **Radar slow to start (1.1.3).** All 13 frames used to download at once while the animation was
-  already cycling. Now frames load newest first, three at a time, and the animation starts once
-  they're in (`FRAMES_IN_PARALLEL`, `FRAME_TIMEOUT_MS`).
+  already cycling. Now the frame on screen loads first and the animation starts once they're all in,
+  or after 12 seconds if most are (`AUTOPLAY_WAIT_MS`).
+- **Holes until the map was touched (1.4.2).** osmdroid only redraws the map for its own base
+  layer's tiles, not for extra layers. Aquilo now loads and draws the tiles itself (`ui/MapTiles.kt`).
 
 ## Visibility from GFS
 

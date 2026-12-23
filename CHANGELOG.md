@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.2
+- The radar and satellite map has new tile loading. Tiles show up as soon as they arrive. Before,
+  they could stay hidden until you touched the map, which left holes.
+- Moving or zooming the map shows a rougher picture while the sharp one loads instead of gaps.
+- New radar frames appear while the map is open, and it keeps trying by itself after a bad
+  connection.
+- Satellite and infrared use whichever satellite is closest. The eastern US was getting the
+  stretched edge of the western satellite's picture.
+- Turning the phone keeps you on the page you were on, with the map where you left it.
+- The map's cache is limited to 60 MB. The old one could reach 600 MB and is deleted.
+
 ## 1.4.1
 - Severe weather warnings stay on screen when a refresh can't reach the weather service. Before,
   one failed request made them disappear. Air quality is kept the same way.
