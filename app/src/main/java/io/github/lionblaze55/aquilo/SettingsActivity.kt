@@ -14,6 +14,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import android.preference.ListPreference
 import android.preference.Preference
@@ -149,7 +150,10 @@ class SettingsFragment : PreferenceFragment() {
     /** Runs the manual update check while Settings is open; cancelled when it closes. */
     private val updateScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
 
-    override fun onDestroy() { super.onDestroy(); updateScope.coroutineContext[kotlinx.coroutines.Job]?.cancel() }
+    /** The download dialog, closed with the screen so it can't outlive it. */
+    private var downloadDialog: android.app.Dialog? = null
+
+    override fun onDestroy() { downloadDialog?.dismiss(); downloadDialog = null; super.onDestroy(); updateScope.coroutineContext[kotlinx.coroutines.Job]?.cancel() }
 
     /** "Check for updates now": asks GitHub and offers the update in a dialog if there is one. */
     private fun checkForUpdate() {
@@ -158,6 +162,7 @@ class SettingsFragment : PreferenceFragment() {
         updateScope.launch {
             val r = runCatching { io.github.lionblaze55.aquilo.data.AppUpdater.latest(ctx) }
             if (activity == null) return@launch
+            if (r.isSuccess) io.github.lionblaze55.aquilo.data.AppUpdater.markChecked(ctx)
             val rel = r.getOrNull()
             when {
                 r.isFailure -> Toast.makeText(ctx, "Couldn't reach GitHub. Check your connection and try again.", Toast.LENGTH_LONG).show()
@@ -180,10 +185,15 @@ class SettingsFragment : PreferenceFragment() {
         val pad = (24 * ctx.resources.displayMetrics.density).toInt()
         val box = android.widget.FrameLayout(ctx).apply { setPadding(pad, pad / 2, pad, 0); addView(bar) }
         val dialog = android.app.AlertDialog.Builder(ctx).setTitle("Downloading ${rel.version}…").setView(box).setCancelable(false).show()
+        downloadDialog = dialog
         updateScope.launch {
             val r = runCatching { io.github.lionblaze55.aquilo.data.AppUpdater.download(ctx, rel) { bar.progress = (it * 100).toInt() } }
-            dialog.dismiss()
-            r.onSuccess { io.github.lionblaze55.aquilo.data.AppUpdater.install(ctx, it) }
+            if (!isActive) return@launch   // Settings was closed; onDestroy has dealt with the dialog.
+            dialog.dismiss(); downloadDialog = null
+            r.onSuccess {
+                if (!io.github.lionblaze55.aquilo.data.AppUpdater.install(ctx, it))
+                    Toast.makeText(ctx, "Couldn't open Android's installer. You can get the update from the website.", Toast.LENGTH_LONG).show()
+            }
                 .onFailure { Toast.makeText(ctx, "Couldn't download the update. Try again.", Toast.LENGTH_LONG).show() }
         }
     }

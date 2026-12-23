@@ -158,8 +158,12 @@ class SettingsStore(context: Context) {
         reload()
     }
 
-    /** Writes the locale-based defaults so native preference screens show them selected. */
-    fun ensurePersisted() { if (listOf("temp", "animations", "gadgetbridge", "refreshHours").any { !prefs.contains(it) }) update { it } }
+    /**
+     * Saves the defaults of any setting that isn't in the file yet, such as one added by an app
+     * update. The settings screen reads the file, so a missing switch would look off even when its
+     * default is on.
+     */
+    fun ensurePersisted() { if (KEYS.any { !prefs.contains(it) }) update { it } }
 
     /** Raw values, for backup. */
     fun exportMap(): Map<String, *> = prefs.all
@@ -179,7 +183,16 @@ class SettingsStore(context: Context) {
         reload()
     }
 
-    companion object { const val PREFS = "settings" }
+    companion object {
+        const val PREFS = "settings"
+
+        /** Every key [update] writes. Add new settings here too, so [ensurePersisted] sees them. */
+        internal val KEYS = listOf(
+            "temp", "wind", "pressure", "precip", "dist", "aqi", "useCurrent", "refreshHours", "statusBarTemp",
+            "dailyNotif", "dailyNotifHour", "alertNotif", "showAlerts", "animations", "model", "onboarded",
+            "gadgetbridge", "moonMode", "moonLover", "checkUpdates",
+        )
+    }
 }
 
 /** The user's saved places and the current-location place, kept in SharedPreferences as JSON. */

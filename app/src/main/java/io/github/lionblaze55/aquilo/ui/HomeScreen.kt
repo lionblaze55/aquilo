@@ -687,7 +687,7 @@ fun hasNowcast(b: WeatherBundle): Boolean {
 /** Whether it's within 40 minutes of sunrise or sunset at this place (the golden-hour sky). */
 fun isGolden(b: WeatherBundle): Boolean {
     val now = System.currentTimeMillis() / 1000
-    val d = b.todayDaily ?: return false
+    val d = b.todayDaily?.takeIf { it.noSunTimes == null } ?: return false
     return kotlin.math.abs(now - d.sunrise) < 40 * 60 || kotlin.math.abs(now - d.sunset) < 40 * 60
 }
 

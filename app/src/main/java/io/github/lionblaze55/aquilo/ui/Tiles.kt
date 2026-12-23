@@ -297,16 +297,16 @@ fun SunCard(b: WeatherBundle, is24h: Boolean, onClick: (() -> Unit)? = null) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
             Column(Modifier.weight(1f)) {
                 Text("Sunrise", color = TextDim, fontSize = 13.sp)
-                Text(Summary.timeLabel(b, d.sunrise, is24h), color = Color.White, fontSize = 18.sp)
+                Text(if (d.noSunTimes == null) Summary.timeLabel(b, d.sunrise, is24h) else "—", color = Color.White, fontSize = 18.sp)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text("Sunset", color = TextDim, fontSize = 13.sp)
-                Text(Summary.timeLabel(b, d.sunset, is24h), color = Color.White, fontSize = 18.sp)
+                Text(if (d.noSunTimes == null) Summary.timeLabel(b, d.sunset, is24h) else "—", color = Color.White, fontSize = 18.sp)
             }
         }
         val len = d.daylightSec.toLong()
-        var line = "Daylight ${len / 3600}h ${(len % 3600) / 60}m"
-        if (y != null && y.daylightSec > 0) {
+        var line = d.noSunTimes ?: "Daylight ${len / 3600}h ${(len % 3600) / 60}m"
+        if (d.noSunTimes == null && y != null && y.daylightSec > 0) {
             val diff = ((d.daylightSec - y.daylightSec) / 60).roundToInt()
             line += when {
                 diff > 0 -> " · ${diff}m longer than yesterday"

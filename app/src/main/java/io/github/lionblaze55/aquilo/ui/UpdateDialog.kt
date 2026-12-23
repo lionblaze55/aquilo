@@ -1,7 +1,8 @@
 /*
  * The update popup. When the app opens and AppUpdater finds a newer release on GitHub, this
  * shows what's new with three choices:
- *   Update             downloads the APK with a progress bar, then opens Android's installer;
+ *   Update             downloads the APK with a progress bar, then opens Android's installer
+ *                      (the button turns into Install in case it was closed);
  *   Later              closes it until the next check (at most every 6 hours);
  *   Don't show again   turns off checking on open, until it's turned back on in Settings.
  */
@@ -26,12 +27,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -42,54 +39,48 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.lionblaze55.aquilo.data.AppSettings
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withResumed
 import io.github.lionblaze55.aquilo.data.AppUpdater
-import kotlinx.coroutines.launch
+import io.github.lionblaze55.aquilo.data.UpdateSession
 
 /** The popup's background: the same deep blue as the moon panels. */
 private val DialogFill = Color(0xFF15203B)
 
 /**
- * Checks for an update when the app opens, if [settings] allow it, and shows the popup when
- * there is one. [disableChecks] turns the setting off ("Don't show again").
+ * Checks for an update each time the app comes to the front, if [settings] allow it, and shows the
+ * popup when there is one. [disableChecks] turns the setting off ("Don't show again"). The state
+ * is in [UpdateSession], so the popup survives a rotation.
  */
 @Composable
 fun UpdatePrompt(settings: AppSettings, disableChecks: () -> Unit) {
     val ctx = LocalContext.current
-    var release by remember { mutableStateOf<AppUpdater.Release?>(null) }
-    LaunchedEffect(settings.onboarded) {
-        if (!settings.onboarded || !AppUpdater.shouldAutoCheck(ctx, settings)) return@LaunchedEffect
-        // A failed check (offline, GitHub busy) is silent; it tries again on a later open.
-        release = runCatching { AppUpdater.newer(ctx) }.getOrNull()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val state by UpdateSession.state.collectAsState()
+    LaunchedEffect(lifecycle, settings.onboarded, settings.checkUpdates) {
+        if (settings.onboarded) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { UpdateSession.checkIfDue(ctx, settings) }
     }
-    release?.let { r ->
-        UpdateDialog(r, showNever = true, onDismiss = { release = null }, onNever = {
-            disableChecks(); release = null
-            Toast.makeText(ctx, "You can check for updates in Settings", Toast.LENGTH_LONG).show()
-        })
+    // Open the installer once the download is done. Android blocks that from the background, so
+    // it waits until the app is on screen.
+    LaunchedEffect(lifecycle, state.file) {
+        if (state.file != null && !state.opened) lifecycle.withResumed { UpdateSession.install(ctx) }
     }
-}
-
-/**
- * The popup for release [r]: version, notes and the buttons. While downloading it shows progress
- * and can't be dismissed by tapping outside.
- */
-@Composable
-fun UpdateDialog(r: AppUpdater.Release, showNever: Boolean, onDismiss: () -> Unit, onNever: () -> Unit = {}) {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var downloading by remember { mutableStateOf(false) }
-    var progress by remember { mutableFloatStateOf(0f) }
-    var error by remember { mutableStateOf<String?>(null) }
-    Dialog(onDismissRequest = { if (!downloading) onDismiss() }, properties = DialogProperties(dismissOnClickOutside = !downloading)) {
-        UpdateCard(r, AppUpdater.installedVersion(ctx), showNever, downloading, progress, error, onDismiss, onNever) {
-            downloading = true; error = null; progress = 0f
-            scope.launch {
-                runCatching { AppUpdater.download(ctx, r) { progress = it } }
-                    .onSuccess { AppUpdater.install(ctx, it); onDismiss() }
-                    .onFailure { error = "Couldn't download the update. Check your connection and try again." }
-                downloading = false
-            }
-        }
+    val r = state.release ?: return
+    /** Closes the popup until the next check. */
+    fun close() = UpdateSession.dismiss(ctx)
+    Dialog(onDismissRequest = { if (!state.downloading) close() }, properties = DialogProperties(dismissOnClickOutside = !state.downloading)) {
+        UpdateCard(
+            r, AppUpdater.installedVersion(ctx), showNever = true, state.downloading, state.progress, state.error,
+            onDismiss = ::close,
+            onNever = {
+                disableChecks(); close()
+                Toast.makeText(ctx, "You can check for updates in Settings", Toast.LENGTH_LONG).show()
+            },
+            onUpdate = { if (state.file != null) UpdateSession.install(ctx) else UpdateSession.startDownload(ctx) },
+            ready = state.file != null,
+        )
     }
 }
 
@@ -97,7 +88,7 @@ fun UpdateDialog(r: AppUpdater.Release, showNever: Boolean, onDismiss: () -> Uni
 @Composable
 fun UpdateCard(
     r: AppUpdater.Release, installed: String, showNever: Boolean, downloading: Boolean, progress: Float, error: String?,
-    onDismiss: () -> Unit, onNever: () -> Unit, onUpdate: () -> Unit,
+    onDismiss: () -> Unit, onNever: () -> Unit, onUpdate: () -> Unit, ready: Boolean = false,
 ) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(DialogFill).padding(24.dp),
@@ -115,6 +106,7 @@ fun UpdateCard(
                 LinearProgressIndicator({ progress }, Modifier.fillMaxWidth().padding(top = 4.dp), color = Color.White, trackColor = Color.White.copy(alpha = 0.2f))
                 Text("Downloading… ${(progress * 100).toInt()}%", color = TextDim, fontSize = 13.sp)
             }
+            ready -> Text("Downloaded and ready to install.", color = TextDim, fontSize = 13.sp)
             error != null -> Text(error, color = Color(0xFFFFB4A8), fontSize = 14.sp)
         }
         if (!downloading) {
@@ -122,7 +114,7 @@ fun UpdateCard(
                 onClick = onUpdate,
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = AccentBlue, contentColor = Color.White),
-            ) { Text(if (error != null) "Try again" else "Update", fontSize = 16.sp) }
+            ) { Text(if (ready) "Install" else if (error != null) "Try again" else "Update", fontSize = 16.sp) }
             Row(Modifier.fillMaxWidth()) {
                 if (showNever) TextButton(onClick = onNever) { Text("Don't show again", color = TextDim) }
                 Spacer(Modifier.weight(1f))

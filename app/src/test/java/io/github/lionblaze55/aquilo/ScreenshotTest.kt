@@ -190,8 +190,18 @@ class ScreenshotTest {
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(20.dp)) {
                 io.github.lionblaze55.aquilo.ui.UpdateCard(r, "1.3.6", true, false, 0f, null, {}, {}, {})
                 io.github.lionblaze55.aquilo.ui.UpdateCard(r, "1.3.6", true, true, 0.42f, null, {}, {}, {})
+                io.github.lionblaze55.aquilo.ui.UpdateCard(r, "1.3.6", true, false, 1f, null, {}, {}, {}, ready = true)
             }
         }
+    }
+
+    /** The sun page during polar night, when there's no sunrise or sunset. */
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailPolarNight() {
+        val b = Fixture.bundle(2, true).let { b ->
+            b.copy(place = b.place.copy(name = "Tromsø", lat = 69.65, lon = 18.96), daily = b.daily.map {
+                val m = it.date.atStartOfDay(b.zone).toEpochSecond(); it.copy(sunrise = m, sunset = m, daylightSec = 0.0) })
+        }
+        shot("18_detail_polar") { io.github.lionblaze55.aquilo.ui.DetailScreen(b, Fixture.settings, io.github.lionblaze55.aquilo.ui.Detail.SUN) {} }
     }
 
     /** Day details screen. */

@@ -37,8 +37,9 @@ and offers the first `.apk` attached to it. For that to keep working:
 
 `tools/drop-release.sh` and the Publish APK workflow already do all of this.
 
-The check runs on app open when "Check for updates when the app opens" is on, at most every 6
-hours (`AUTO_CHECK_GAP_MS`), and from "Check for updates now" in Settings. The download goes to
+The check runs each time the app comes to the front when "Check for updates when the app opens" is
+on. The 6 hour wait (`AUTO_CHECK_GAP_MS`) starts when nothing new is found or the popup is closed.
+The popup's state is in `UpdateSession`, outside the screen, so it survives a rotation. It also runs from "Check for updates now" in Settings. The download goes to
 the app's cache and is handed to Android's installer through a FileProvider
 (`res/xml/update_paths.xml`), which needs `REQUEST_INSTALL_PACKAGES`.
 

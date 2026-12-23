@@ -79,6 +79,19 @@ optionally `Extras()`. `hasValue()` says which hours have the page's value: gaps
 minutes from `Astronomy.sunAltitude`, and gets its direction and twilight times from
 `sunAzimuth`, `sunCrossing` and `solarNoon` (`data/Astronomy.kt`).
 
+## Background work (`work/Work.kt`)
+
+`Scheduler.apply()` runs every time the app's process starts, and Android often starts the process
+just to run a job. So it must never cancel a job that's waiting to run. The daily notification is
+kept as it is (`KEEP`) unless its settings changed, and `DailyWorker` books the next day's run for
+the exact hour.
+
+If the air quality or alerts request fails, `WeatherRepository` keeps the last response (12 hours
+for air quality, 24 for alerts) so a warning doesn't vanish because of a bad connection.
+
+A new setting has to be added to `SettingsStore.KEYS` as well as `load()` and `update()`. The
+settings screen reads the saved file, so a setting that was never saved would show as off.
+
 ## Moon mode
 
 When it's on, each page starts with `MoonHero` (`ui/MoonHero.kt`). It's as tall as the window

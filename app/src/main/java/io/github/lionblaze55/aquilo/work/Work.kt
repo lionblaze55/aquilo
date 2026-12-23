@@ -40,7 +40,6 @@ import io.github.lionblaze55.aquilo.data.Summary
 import io.github.lionblaze55.aquilo.data.WeatherBundle
 import io.github.lionblaze55.aquilo.ui.WeatherIconPainter
 import io.github.lionblaze55.aquilo.widget.WidgetUpdater
-import java.time.Duration
 import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
 
@@ -63,8 +62,12 @@ object Scheduler {
     private const val REFRESH = "aquilo-refresh"
     private const val DAILY = "aquilo-daily"
 
-    /** (Re)schedules background work to match the current settings. */
-    fun apply(ctx: Context) {
+    /**
+     * Schedules background work to match the current settings. Runs every time the app's process
+     * starts, so it must leave a waiting daily notification alone; [dailyChanged] moves it when
+     * its settings have changed.
+     */
+    fun apply(ctx: Context, dailyChanged: Boolean = false) {
         val s = AquiloApp.settings.value
         val wm = WorkManager.getInstance(ctx)
         val net = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
@@ -75,17 +78,28 @@ object Scheduler {
             )
         } else wm.cancelUniqueWork(REFRESH)
 
-        if (s.dailyNotification) {
-            val now = LocalDateTime.now()
-            var next = now.withHour(s.dailyNotificationHour).withMinute(0).withSecond(0).withNano(0)
-            if (!next.isAfter(now)) next = next.plusDays(1)
-            wm.enqueueUniquePeriodicWork(
-                DAILY, ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,
-                PeriodicWorkRequestBuilder<DailyWorker>(24, TimeUnit.HOURS)
-                    .setInitialDelay(Duration.between(now, next).toMinutes(), TimeUnit.MINUTES)
-                    .build(),
-            )
-        } else wm.cancelUniqueWork(DAILY)
+        if (s.dailyNotification) scheduleDaily(ctx, s.dailyNotificationHour, move = dailyChanged)
+        else wm.cancelUniqueWork(DAILY)
+    }
+
+    /**
+     * Schedules the daily notification for the next [hour] o'clock. With [move] false, one that's
+     * already waiting is kept, even if it's running late: Android often starts the app just to run
+     * it, and rescheduling at that moment would push it to tomorrow every time. With [move] true
+     * its next run is changed (new settings, or [DailyWorker] booking tomorrow's).
+     */
+    internal fun scheduleDaily(ctx: Context, hour: Int, move: Boolean) {
+        val at = nextDaily(LocalDateTime.now(), hour).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(
+            DAILY, if (move) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<DailyWorker>(24, TimeUnit.HOURS).setNextScheduleTimeOverride(at).build(),
+        )
+    }
+
+    /** The next time it's [hour] o'clock after [now]. */
+    internal fun nextDaily(now: LocalDateTime, hour: Int): LocalDateTime {
+        val today = now.toLocalDate().atTime(hour, 0)
+        return if (today.isAfter(now)) today else today.plusDays(1)
     }
 
     /**
@@ -168,6 +182,9 @@ class WidgetTickWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
 /** Posts the daily forecast notification at the chosen hour. */
 class DailyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
+        // Book tomorrow's for the exact hour, so a late run today doesn't make every later one late.
+        val s = AquiloApp.settings.value
+        if (s.dailyNotification) Scheduler.scheduleDaily(applicationContext, s.dailyNotificationHour, move = true)
         val p = primaryPlace() ?: return Result.success()
         val b = AquiloApp.repo.refresh(p, force = false).getOrNull() ?: AquiloApp.repo.cached(p) ?: return Result.success()
         Notifier.daily(applicationContext, b)

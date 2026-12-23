@@ -91,7 +91,18 @@ data class DailyPoint(
     /** Only for today's "rest of the day" view ([WeatherBundle.todayAhead]): daylight is over, so
      *  only tonight is left and the day's icon and high no longer apply. */
     val dayOver: Boolean = false,
-)
+) {
+    /**
+     * Null on a normal day. Near the poles, a sentence saying the sun stays up or down all day.
+     * The forecast then gives midnight for both times, which must not be shown as a sunrise.
+     */
+    val noSunTimes: String?
+        get() = when {
+            daylightSec >= 86_340 -> "The sun doesn't set today."
+            sunrise <= 0L || sunset <= sunrise -> "The sun doesn't rise today."
+            else -> null
+        }
+}
 
 /** Precipitation for one 15-minute step of the nowcast: [precip] mm in the 15 minutes before [time]. */
 data class MinutelyPoint(val time: Long, val precip: Double)

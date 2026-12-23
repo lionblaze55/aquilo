@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.1
+- Severe weather warnings stay on screen when a refresh can't reach the weather service. Before,
+  one failed request made them disappear. Air quality is kept the same way.
+- The morning forecast notification no longer gets pushed to the next day when Android starts the
+  app to send it.
+- The update check runs each time you come back to the app, still at most every 6 hours. The popup
+  and its download survive turning the phone.
+- The "Check for updates when the app opens" switch shows its real state after an app update.
+- Snow is shown in inches when precipitation is set to inches.
+- Turning the phone after opening from a widget no longer jumps back to that widget's city.
+- Places where the sun doesn't rise or set today say so instead of showing 12:00 AM.
+- An update that can't open Android's installer shows a message instead of crashing.
+
 ## 1.4.0
 - Built-in updater. When the app opens it checks GitHub for a new version, at most every 6 hours.
   The popup shows what's new and can download and install the update for you.

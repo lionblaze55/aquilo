@@ -348,15 +348,15 @@ private fun MetricChart(b: WeatherBundle, hours: List<HourlyPoint>, f: Fmt, is24
 @Composable
 private fun DayFacts(b: WeatherBundle, d: DailyPoint, f: Fmt, is24h: Boolean) {
     val facts = buildList {
-        add("Sunrise" to Summary.timeLabel(b, d.sunrise, is24h))
-        add("Sunset" to Summary.timeLabel(b, d.sunset, is24h))
+        add("Sunrise" to if (d.noSunTimes == null) Summary.timeLabel(b, d.sunrise, is24h) else "—")
+        add("Sunset" to if (d.noSunTimes == null) Summary.timeLabel(b, d.sunset, is24h) else "—")
         add("Daylight" to "${(d.daylightSec / 3600).toInt()}h ${((d.daylightSec % 3600) / 60).toInt()}m")
         if (!d.sunshineSec.isNaN()) add("Sunshine" to String.format(Locale.getDefault(), "%.1f h", d.sunshineSec / 3600))
         add("Feels like" to "${f.temp(d.feelsMax)} / ${f.temp(d.feelsMin)}")
         add("UV index" to "${d.uvMax.roundToInt()} · ${Summary.uvLevel(d.uvMax)}")
         add("Precipitation" to f.precip(d.precipSum))
         if (d.precipProbMax >= 0) add("Chance" to "${d.precipProbMax}%")
-        if (d.snowSum > 0) add("Snowfall" to String.format(Locale.getDefault(), "%.1f cm", d.snowSum))
+        if (d.snowSum > 0) add("Snowfall" to f.snow(d.snowSum))
         add("Wind" to "${f.wind(d.windMax)} ${Fmt.compass(d.windDir)}")
         add("Gusts" to f.wind(d.gustMax))
     }

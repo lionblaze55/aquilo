@@ -412,7 +412,7 @@ private fun buildPage(kind: Detail, b: WeatherBundle, f: Fmt, day: PageDay, is24
                 sub = { (if (at(it).precipProb >= 0) "${at(it).precipProb}% chance" else "In this hour") + if (at(it).snowfall > 0) " · snow" else "" },
                 summary = if (total < 0.1 && likely.precipProb < 30) "No rain or snow expected."
                 else "${f.precip(total)} in total." + (if (hasChance) " Most likely around ${time(likely.time)} with a ${likely.precipProb}% chance." else "") +
-                    if (day.daily.snowSum > 0) " Up to ${String.format(Locale.getDefault(), "%.1f", day.daily.snowSum)} cm of snow." else "",
+                    if (day.daily.snowSum > 0) " Up to ${f.snow(day.daily.snowSum)} of snow." else "",
             )
         }
         Detail.SUNSHINE -> {
@@ -443,7 +443,7 @@ private fun buildPage(kind: Detail, b: WeatherBundle, f: Fmt, day: PageDay, is24
                 value = { "${alts[it.coerceIn(0, 143)].roundToInt()}°" }, unit = { null },
                 sub = { i -> val a = alts[i.coerceIn(0, 143)]; "${sunPhase(a)} · ${Fmt.compass(Astronomy.sunAzimuth(times[i.coerceIn(0, 143)] * 1000, lat, lon).roundToInt())}" },
                 summary = buildString {
-                    append("Sunrise ${time(day.daily.sunrise)}, sunset ${time(day.daily.sunset)}. ")
+                    append(day.daily.noSunTimes ?: "Sunrise ${time(day.daily.sunrise)}, sunset ${time(day.daily.sunset)}.").append(" ")
                     append("At solar noon (${time(noon)}) the sun reaches ${noonAlt.roundToInt()}°. ")
                     append("Daylight ${hoursMinutes(day.daily.daylightSec)}")
                     if (prev != null && prev.daylightSec > 0) {
@@ -689,7 +689,7 @@ private fun Extras(kind: Detail, b: WeatherBundle, f: Fmt, day: PageDay, page: P
                         "Total" to f.precip(h.sumOf { it.precip }),
                         "Highest chance" to h.maxOf { it.precipProb }.let { if (it < 0) "—" else "$it%" },
                         "Wet hours" to "${h.count { it.precip >= 0.1 }}",
-                        "Snow" to if (day.daily.snowSum > 0) String.format(Locale.getDefault(), "%.1f cm", day.daily.snowSum) else "None",
+                        "Snow" to if (day.daily.snowSum > 0) f.snow(day.daily.snowSum) else "None",
                     ))
                 }
             }
@@ -789,9 +789,9 @@ private fun SunTimes(b: WeatherBundle, day: PageDay, is24h: Boolean) {
         fun down(a: Double) = Astronomy.sunCrossing(day.start, lat, lon, a, false)
         listOf(
             "First light" to up(-18.0), "Nautical dawn" to up(-12.0), "Civil dawn" to up(-6.0),
-            "Sunrise" to day.daily.sunrise, "Morning golden hour ends" to up(6.0),
+            "Sunrise" to day.daily.sunrise.takeIf { day.daily.noSunTimes == null }, "Morning golden hour ends" to up(6.0),
             "Solar noon" to Astronomy.solarNoon(day.start, lat, lon),
-            "Evening golden hour" to down(6.0), "Sunset" to day.daily.sunset,
+            "Evening golden hour" to down(6.0), "Sunset" to day.daily.sunset.takeIf { day.daily.noSunTimes == null },
             "Civil dusk" to down(-6.0), "Nautical dusk" to down(-12.0), "Last light" to down(-18.0),
         )
     }
@@ -803,7 +803,7 @@ private fun SunTimes(b: WeatherBundle, day: PageDay, is24h: Boolean) {
                 Text(t?.let { Summary.timeLabel(b, it, is24h) } ?: "—", color = Color.White, fontSize = 15.sp)
             }
         }
-        Text("Golden hour is when the sun is low and the light is warm and soft. A dash means the sky doesn't get that dark tonight.",
+        Text("Golden hour is when the sun is low and the light is warm and soft. A dash means the sun doesn't reach that point today.",
             color = TextFaint, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }

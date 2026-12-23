@@ -90,7 +90,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
-        handleIntent(intent)
+        // Only on a real launch. After a rotation Android hands over the same intent again, which
+        // would jump back to the widget's place.
+        if (savedInstanceState == null) handleIntent(intent)
         setContent { AquiloTheme { AppRoot(vm, openPlace) { lightContent -> setBars(lightContent) } } }
         // Hold the first frame until cached weather and its skies are ready (at most ~0.8 s), so the
         // app appears complete instead of assembling itself on screen.

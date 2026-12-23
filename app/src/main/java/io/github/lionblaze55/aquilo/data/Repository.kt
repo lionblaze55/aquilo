@@ -91,24 +91,51 @@ class WeatherRepository(private val context: Context, private val settings: Sett
                 if (Api.lacksVisibility(forecast)) runCatching {
                     Api.mergeVisibility(forecast, JSONObject(Api.get(Api.visibilityUrl(place.lat, place.lon))))
                 }
-                val airJ = air.await()
-                // Keep previous alerts response if this one failed, so banners don't flicker away.
-                val alertsJ = alerts.await()
                 val now = System.currentTimeMillis()
+                // If one of these requests failed, keep what the last refresh had. Otherwise one bad
+                // connection would make an active weather warning disappear.
+                val before = saved(place)
+                val freshAir = air.await()
+                val airJ = freshAir ?: keepPrevious(before, "air", now, 12 * HOUR)
+                val freshAlerts = alerts.await()
+                val alertsJ = freshAlerts ?: if (Api.supportsNwsAlerts(place)) keepPrevious(before, "alerts", now, 24 * HOUR) else null
                 val bundle = Api.parseBundle(place, now, forecast, airJ, alertsJ)
                 val out = JSONObject().put("fetchedAt", now).put("lat", place.lat).put("lon", place.lon)
                     .put("forecast", forecast)
-                if (airJ != null) out.put("air", airJ)
-                if (alertsJ != null) out.put("alerts", alertsJ)
+                if (airJ != null) out.put("air", airJ).put("airAt", if (freshAir != null) now else responseTime(before, "air"))
+                if (alertsJ != null) out.put("alerts", alertsJ).put("alertsAt", if (freshAlerts != null) now else responseTime(before, "alerts"))
                 file(place.id).writeText(out.toString())
                 mem[place.id] = bundle
                 bundle
             }
         }
 
+    /** The last saved responses for a place, or null if there are none or the place has moved. */
+    private fun saved(place: Place): JSONObject? = runCatching {
+        JSONObject(file(place.id).readText()).takeIf {
+            samePlace(place, place.copy(lat = it.optDouble("lat", place.lat), lon = it.optDouble("lon", place.lon)))
+        }
+    }.getOrNull()
+
     /** Forgets a place's cached forecast (when the place is removed). */
     fun delete(id: String) {
         mem.remove(id)
         file(id).delete()
+    }
+
+    companion object {
+        /** One hour in milliseconds. */
+        private const val HOUR = 3_600_000L
+
+        /** When the [key] response ("air" or "alerts") in saved responses was downloaded. */
+        internal fun responseTime(before: JSONObject?, key: String): Long =
+            before?.let { it.optLong("${key}At", it.optLong("fetchedAt")) } ?: 0L
+
+        /**
+         * The [key] response from the last refresh, to use when its request just failed. Null once
+         * it's older than [maxAge]. Alerts past their own end time are dropped when parsed.
+         */
+        internal fun keepPrevious(before: JSONObject?, key: String, now: Long, maxAge: Long): JSONObject? =
+            before?.optJSONObject(key)?.takeIf { now - responseTime(before, key) <= maxAge }
     }
 }

@@ -64,6 +64,12 @@ class Fmt(val s: AppSettings) {
         PrecipUnit.IN -> String.format(Locale.getDefault(), "%.2f in", mm / 25.4)
     }
 
+    /** Snow depth with its unit: inches when precipitation is in inches, otherwise centimetres. */
+    fun snow(cm: Double): String = when (s.precipUnit) {
+        PrecipUnit.MM -> String.format(Locale.getDefault(), "%.1f cm", cm)
+        PrecipUnit.IN -> String.format(Locale.getDefault(), "%.1f in", cm / 2.54)
+    }
+
     /** Distance number in the chosen unit. [m] is in metres; one decimal below 10. */
     fun distValue(m: Double): String {
         val v = if (s.distUnit == DistUnit.KM) m / 1000 else m / 1609.344

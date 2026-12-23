@@ -40,9 +40,8 @@ class AquiloApp : Application() {
         }
         // Settings can change from the native settings screen, the app, or a restored backup.
         settings.onChange { old, new ->
-            if (old.refreshHours != new.refreshHours || old.dailyNotification != new.dailyNotification ||
-                old.dailyNotificationHour != new.dailyNotificationHour
-            ) Scheduler.apply(this)
+            val dailyChanged = old.dailyNotification != new.dailyNotification || old.dailyNotificationHour != new.dailyNotificationHour
+            if (old.refreshHours != new.refreshHours || dailyChanged) Scheduler.apply(this, dailyChanged)
             if (old.model != new.model) Scheduler.refreshNow(this)
             scope.launch(kotlinx.coroutines.Dispatchers.Default) {
                 Notifier.updateAll(this@AquiloApp)
