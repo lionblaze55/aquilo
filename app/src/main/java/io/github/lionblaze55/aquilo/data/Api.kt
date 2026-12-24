@@ -32,22 +32,32 @@ object Api {
     private const val AIR_CURRENT = "us_aqi,european_aqi,pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide," +
         "ozone,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen"
 
-    /** Downloads [url] and returns the body as text. Throws on network errors and non-2xx responses. */
+    /** Replaces the network in tests: takes the address and returns the body. */
+    @Volatile internal var fakeNet: (suspend (String) -> String)? = null
+
+    /**
+     * Downloads [url] and returns the body as text. Throws on network errors and non-2xx responses.
+     * A finished connection is left open for the next request to the same server, which saves
+     * setting up a secure connection again. The connect timeout is short because Android tries each
+     * of a server's addresses in turn, so one that doesn't answer would add all of it.
+     */
     suspend fun get(url: String, accept: String = "application/json"): String = withContext(Dispatchers.IO) {
+        fakeNet?.let { return@withContext it(url) }
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
-            conn.connectTimeout = 12_000
+            conn.connectTimeout = 6_000
             conn.readTimeout = 15_000
             conn.setRequestProperty("User-Agent", USER_AGENT)
             conn.setRequestProperty("Accept", accept)
             val code = conn.responseCode
             if (code !in 200..299) {
-                val err = conn.errorStream?.bufferedReader()?.readText().orEmpty()
+                val err = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 throw IOException("HTTP $code ${err.take(200)}")
             }
             conn.inputStream.bufferedReader().use { it.readText() }
-        } finally {
+        } catch (e: IOException) {
             conn.disconnect()
+            throw e
         }
     }
 

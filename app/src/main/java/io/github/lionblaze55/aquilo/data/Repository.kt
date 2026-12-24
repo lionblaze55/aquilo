@@ -5,9 +5,11 @@
 package io.github.lionblaze55.aquilo.data
 
 import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -54,15 +56,19 @@ class WeatherRepository(private val context: Context, private val settings: Sett
     fun isStale(b: WeatherBundle?, maxAgeMin: Int = 15): Boolean =
         b == null || System.currentTimeMillis() - b.fetchedAt > maxAgeMin * 60_000L || b.model != settings.value.model
 
-    /** Concurrent refreshes of the same place share one network round-trip. */
-    suspend fun refresh(place: Place, force: Boolean = false): Result<WeatherBundle> = withContext(Dispatchers.IO) {
+    /**
+     * Refreshes a place and returns its new weather. Refreshes of the same place at the same time
+     * share one download. [onForecast] gets the new forecast as soon as it's in, if air quality,
+     * alerts or visibility are still on their way; until they arrive it carries the last ones.
+     */
+    suspend fun refresh(place: Place, force: Boolean = false, onForecast: (WeatherBundle) -> Unit = {}): Result<WeatherBundle> = withContext(Dispatchers.IO) {
         val startedAt = System.currentTimeMillis()
         locks.getOrPut(place.id) { kotlinx.coroutines.sync.Mutex() }.withLockCompat {
             val existing = cached(place)
             // Someone else finished a fetch while we waited for the lock: reuse it.
             if (existing != null && existing.fetchedAt >= startedAt - 2000 && !isStale(existing)) return@withLockCompat Result.success(existing)
             if (!force && !isStale(existing)) return@withLockCompat Result.success(existing!!)
-            fetch(place)
+            fetch(place, onForecast)
         }
     }
 
@@ -71,44 +77,63 @@ class WeatherRepository(private val context: Context, private val settings: Sett
         lock(); try { return block() } finally { unlock() }
     }
 
+    /** Runs the side requests, so a failed forecast doesn't have to wait for them to finish. */
+    private val side = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Starts a side request. Gives null if it fails. */
+    private fun request(url: String, accept: String = "application/json"): Deferred<JSONObject?> =
+        side.async { runCatching { JSONObject(Api.get(url, accept)) }.getOrNull() }
+
     /**
-     * Fetches forecast, air quality and alerts for a place, saves the raw responses and returns the
-     * bundle.
+     * Fetches forecast, air quality and alerts for a place at the same time, saves the raw
+     * responses and returns the bundle. The alert service in particular can take many seconds, so
+     * the forecast doesn't wait for it: see [refresh] for [onForecast].
      */
-    private suspend fun fetch(place: Place): Result<WeatherBundle> =
-        runCatching {
-            val model = settings.value.model
-            coroutineScope {
-                val fc = async { JSONObject(Api.get(Api.forecastUrl(place.lat, place.lon, model))) }
-                val air = async { runCatching { JSONObject(Api.get(Api.airUrl(place.lat, place.lon))) }.getOrNull() }
-                val alerts = async {
-                    if (Api.supportsNwsAlerts(place)) runCatching {
-                        JSONObject(Api.get(Api.alertsUrl(place.lat, place.lon), "application/geo+json"))
-                    }.getOrNull() else null
-                }
-                val forecast = fc.await().put("_model", model)
-                // Some models leave visibility out; fill it in from GFS so the tile has a value.
-                if (Api.lacksVisibility(forecast)) runCatching {
-                    Api.mergeVisibility(forecast, JSONObject(Api.get(Api.visibilityUrl(place.lat, place.lon))))
-                }
-                val now = System.currentTimeMillis()
-                // If one of these requests failed, keep what the last refresh had. Otherwise one bad
-                // connection would make an active weather warning disappear.
-                val before = saved(place)
-                val freshAir = air.await()
-                val airJ = freshAir ?: keepPrevious(before, "air", now, 12 * HOUR)
-                val freshAlerts = alerts.await()
-                val alertsJ = freshAlerts ?: if (Api.supportsNwsAlerts(place)) keepPrevious(before, "alerts", now, 24 * HOUR) else null
-                val bundle = Api.parseBundle(place, now, forecast, airJ, alertsJ)
-                val out = JSONObject().put("fetchedAt", now).put("lat", place.lat).put("lon", place.lon)
-                    .put("forecast", forecast)
-                if (airJ != null) out.put("air", airJ).put("airAt", if (freshAir != null) now else responseTime(before, "air"))
-                if (alertsJ != null) out.put("alerts", alertsJ).put("alertsAt", if (freshAlerts != null) now else responseTime(before, "alerts"))
-                file(place.id).writeText(out.toString())
-                mem[place.id] = bundle
-                bundle
+    private suspend fun fetch(place: Place, onForecast: (WeatherBundle) -> Unit): Result<WeatherBundle> {
+        val model = settings.value.model
+        val hasAlerts = Api.supportsNwsAlerts(place)
+        val main = side.async { runCatching { Api.get(Api.forecastUrl(place.lat, place.lon, model)) } }
+        val air = request(Api.airUrl(place.lat, place.lon))
+        val alerts = if (hasAlerts) request(Api.alertsUrl(place.lat, place.lon), "application/geo+json") else null
+        val before = saved(place)
+        // Some models leave visibility out, and GFS fills it in. If that was so last time, ask for
+        // both at once instead of finding out again.
+        val last = before?.optJSONObject("forecast")
+        var visibility = if (last?.optString("_visibilityFor") == model) request(Api.visibilityUrl(place.lat, place.lon)) else null
+        return runCatching {
+            val text = main.await().getOrThrow()
+            val now = System.currentTimeMillis()
+            val forecast = JSONObject(text).put("_model", model)
+            val gap = Api.lacksVisibility(forecast)
+            if (gap && visibility == null) visibility = request(Api.visibilityUrl(place.lat, place.lon))
+            // If one of these requests failed, keep what the last refresh had. Otherwise one bad
+            // connection would make an active weather warning disappear.
+            val oldAir = keepPrevious(before, "air", now, 12 * HOUR)
+            val oldAlerts = if (hasAlerts) keepPrevious(before, "alerts", now, 24 * HOUR) else null
+            if (!air.isCompleted || alerts?.isCompleted == false || (gap && visibility?.isCompleted == false)) {
+                val early = if (gap && last != null) JSONObject(text).put("_model", model).also { Api.mergeVisibility(it, last) } else forecast
+                onForecast(Api.parseBundle(place, now, early,
+                    (if (air.isCompleted) air.await() else null) ?: oldAir,
+                    (if (alerts?.isCompleted == true) alerts.await() else null) ?: oldAlerts))
             }
+            if (gap) {
+                visibility?.await()?.let { Api.mergeVisibility(forecast, it) }
+                forecast.put("_visibilityFor", model)
+            }
+            val freshAir = air.await()
+            val airJ = freshAir ?: oldAir
+            val freshAlerts = alerts?.await()
+            val alertsJ = freshAlerts ?: oldAlerts
+            val bundle = Api.parseBundle(place, now, forecast, airJ, alertsJ)
+            val out = JSONObject().put("fetchedAt", now).put("lat", place.lat).put("lon", place.lon)
+                .put("forecast", forecast)
+            if (airJ != null) out.put("air", airJ).put("airAt", if (freshAir != null) now else responseTime(before, "air"))
+            if (alertsJ != null) out.put("alerts", alertsJ).put("alertsAt", if (freshAlerts != null) now else responseTime(before, "alerts"))
+            file(place.id).writeText(out.toString())
+            mem[place.id] = bundle
+            bundle
         }
+    }
 
     /** The last saved responses for a place, or null if there are none or the place has moved. */
     private fun saved(place: Place): JSONObject? = runCatching {

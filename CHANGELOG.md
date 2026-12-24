@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.3
+- Loading and refreshing are much quicker. The forecast shows as soon as it arrives. Before, it
+  waited for your location, air quality and weather alerts.
+- Your location is checked in the background, and the weather updates again if you've moved.
+- Each city's spinner stops when that city is done.
+- Widgets and background updates fetch all cities at the same time.
+
 ## 1.4.2
 - The radar and satellite map has new tile loading. Tiles show up as soon as they arrive. Before,
   they could stay hidden until you touched the map, which left holes.

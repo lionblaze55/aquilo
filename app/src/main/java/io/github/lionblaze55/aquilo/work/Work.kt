@@ -28,6 +28,8 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import androidx.work.WorkerParameters
 import io.github.lionblaze55.aquilo.AquiloApp
 import io.github.lionblaze55.aquilo.MainActivity
@@ -148,8 +150,9 @@ suspend fun refreshEverything(ctx: Context, force: Boolean): Boolean {
             }
         }
     }
-    var ok = true
-    allPlaces().forEach { p -> if (AquiloApp.repo.refresh(p, force).isFailure) ok = false }
+    val ok = kotlinx.coroutines.coroutineScope {
+        allPlaces().map { p -> async { AquiloApp.repo.refresh(p, force).isSuccess } }.awaitAll().all { it }
+    }
     Notifier.updateAll(ctx)
     WidgetUpdater.updateAll(ctx)
     Gadgetbridge.send(ctx)

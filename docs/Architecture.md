@@ -79,6 +79,20 @@ optionally `Extras()`. `hasValue()` says which hours have the page's value: gaps
 minutes from `Astronomy.sunAltitude`, and gets its direction and twilight times from
 `sunAzimuth`, `sunCrossing` and `solarNoon` (`data/Astronomy.kt`).
 
+## Refreshing (`MainViewModel`, `data/Repository.kt`)
+
+A refresh shows the forecast the moment it arrives. Nothing else may hold it up:
+
+- **Location** can take 12 seconds indoors. `relocate()` looks for it on the side and fetches again
+  only if the phone has moved. The last known place refreshes straight away.
+- **Air quality, alerts and missing visibility** are requested at the same time as the forecast.
+  `refresh()` hands over the forecast early through `onForecast`, with the last known values for
+  whatever is still on its way, and returns the finished bundle after.
+- **Other cities** refresh side by side. `refreshing` holds the ids still waiting for a forecast,
+  so each page has its own spinner.
+
+`RefreshSpeedTest` checks all of this with slow and failing services (`Api.fakeNet`).
+
 ## Background work (`work/Work.kt`)
 
 `Scheduler.apply()` runs every time the app's process starts, and Android often starts the process

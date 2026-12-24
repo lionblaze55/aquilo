@@ -68,7 +68,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _weather = MutableStateFlow<Map<String, WeatherBundle>>(emptyMap())
     val weather = _weather.asStateFlow()
 
-    private val _refreshing = MutableStateFlow(false)
+    private val _refreshing = MutableStateFlow<Set<String>>(emptySet())
+    /** The ids of places waiting for a new forecast. */
     val refreshing = _refreshing.asStateFlow()
 
     private val _locating = MutableStateFlow(false)
@@ -125,54 +126,65 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (loaded.isNotEmpty()) _weather.update { cur -> loaded.filter { cur[it.first] == null }.toMap() + cur }
     }
 
-    /** Refreshes one place and records the result or the error. */
+    /**
+     * Refreshes one place and records the result or the error. The place counts as refreshing until
+     * its forecast is on screen; air quality and alerts may follow a little later.
+     */
     private suspend fun refreshOne(p: Place, force: Boolean) {
-        repo.refresh(p, force).onSuccess { b ->
+        /** Puts new weather on screen. */
+        fun show(b: WeatherBundle) {
             _weather.update { it + (p.id to b) }
             _errors.update { it - p.id }
-        }.onFailure {
-            _errors.update { it + (p.id to "Couldn't update. Check your connection.") }
+            _refreshing.update { it - p.id }
+        }
+        if (force || repo.isStale(_weather.value[p.id])) _refreshing.update { it + p.id }
+        try {
+            repo.refresh(p, force, ::show).onSuccess(::show).onFailure {
+                _errors.update { it + (p.id to "Couldn't update. Check your connection.") }
+            }
+        } finally {
+            _refreshing.update { it - p.id }
         }
     }
 
     /** Refreshes every place; [force] ignores the cache age. */
     fun refreshAll(force: Boolean = true) {
-        if (_refreshing.value) return
         viewModelScope.launch {
-            _refreshing.value = true
-            try {
-                if (settings.value.useCurrentLocation && LocationHelper.hasPermission(getApplication())) locate()
-                places.value.map { p -> async { refreshOne(p, force) } }.awaitAll()
-                afterRefresh()
-            } finally {
-                _refreshing.value = false
-            }
+            places.value.map { p -> async { refreshOne(p, force) } }.awaitAll()
+            afterRefresh()
         }
+        relocate()
     }
 
     /** Refreshes one place now. */
-    fun refresh(p: Place) = viewModelScope.launch {
-        _refreshing.value = true
-        try {
-            if (p.isCurrent && LocationHelper.hasPermission(getApplication())) locate()
-            // Read the store directly: the combined places flow may not have caught up yet.
-            val target = if (p.isCurrent) placeStore.current.value ?: p else p
-            refreshOne(target, true)
-            afterRefresh()
-        } finally {
-            _refreshing.value = false
+    fun refresh(p: Place) {
+        viewModelScope.launch { refreshOne(p, true); afterRefresh() }
+        if (p.isCurrent) relocate()
+    }
+
+    private var locateJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Checks where the phone is and fetches the weather there if it has moved. Finding a location
+     * can take 12 seconds indoors, so the weather for the last known place never waits for it.
+     */
+    private fun relocate() {
+        if (!settings.value.useCurrentLocation || !LocationHelper.hasPermission(getApplication()) || locateJob?.isActive == true) return
+        locateJob = viewModelScope.launch {
+            if (locate()) placeStore.current.value?.let { refreshOne(it, true); afterRefresh() }
         }
     }
 
-    /** Find the device location and store it as the "current" place. */
-    private suspend fun locate() {
+    /** Finds the device location and stores it as the "current" place. True if it has moved. */
+    private suspend fun locate(): Boolean {
         _locating.value = true
         try {
             val ctx = getApplication<Application>()
-            val loc = LocationHelper.current(ctx) ?: return
+            val loc = LocationHelper.current(ctx) ?: return false
             val prev = placeStore.current.value
             val moved = prev == null || kotlin.math.abs(prev.lat - loc.latitude) > 0.02 || kotlin.math.abs(prev.lon - loc.longitude) > 0.02
             if (moved) placeStore.setCurrent(LocationHelper.reverse(ctx, loc.latitude, loc.longitude))
+            return moved
         } finally {
             _locating.value = false
         }

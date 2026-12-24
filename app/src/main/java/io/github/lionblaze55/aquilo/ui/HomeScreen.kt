@@ -189,7 +189,7 @@ fun HomeScreen(vm: MainViewModel, pager: PagerState, actions: HomeActions) {
                     pageIndex = page,
                     pageCount = places.size,
                     isCurrentPage = pager.currentPage == page,
-                    refreshing = refreshing,
+                    refreshing = place.id in refreshing,
                     error = errors[place.id],
                     onRefresh = { vm.refresh(place) },
                     actions = actions,
