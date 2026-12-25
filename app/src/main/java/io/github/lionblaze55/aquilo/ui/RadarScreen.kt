@@ -5,6 +5,7 @@
  */
 package io.github.lionblaze55.aquilo.ui
 
+import io.github.lionblaze55.aquilo.data.Clock
 import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
@@ -61,7 +62,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import io.github.lionblaze55.aquilo.data.Api
+import io.github.lionblaze55.aquilo.data.services.Http
 import io.github.lionblaze55.aquilo.data.Place
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
@@ -162,7 +163,7 @@ internal fun frameIndex(frames: List<Frame>, time: Long?, nowSec: Long): Int =
 
 /** Where the map gets its data. Tests swap in their own. */
 internal class MapNet(
-    val text: suspend (String) -> String = { Api.get(it) },
+    val text: suspend (String) -> String = { Http.get(it) },
     val tile: (String) -> ByteArray = ::downloadTile,
 )
 
@@ -193,7 +194,7 @@ internal fun RadarScreen(place: Place, net: MapNet, onBack: () -> Unit) {
     /** Frames whose on-screen tiles have arrived. Playing steps through these. */
     var ready by remember { mutableStateOf(emptySet<Int>()) }
     radar24h = android.text.format.DateFormat.is24HourFormat(ctx)
-    val index = frameIndex(frames, time, System.currentTimeMillis() / 1000)
+    val index = frameIndex(frames, time, Clock.nowSec())
 
     // Latitude, longitude and zoom, kept when the phone is turned.
     val camera = rememberSaveable { doubleArrayOf(place.lat, place.lon, START_ZOOM) }
@@ -295,7 +296,7 @@ internal fun RadarScreen(place: Place, net: MapNet, onBack: () -> Unit) {
 
     LaunchedEffect(playing, layer) {
         while (playing && layer == Layer.RADAR) {
-            val at = frameIndex(frames, time, System.currentTimeMillis() / 1000)
+            val at = frameIndex(frames, time, Clock.nowSec())
             delay(if (at == frames.lastIndex) LAST_FRAME_MS else FRAME_MS)
             // Step to the next frame that's loaded, skipping any still arriving.
             val next = (1..frames.size).map { (at + it) % frames.size }.firstOrNull { it in ready } ?: continue
@@ -370,7 +371,7 @@ internal fun RadarScreen(place: Place, net: MapNet, onBack: () -> Unit) {
                 }
                 else -> {
                     val fr = frames.getOrNull(index)
-                    val now = System.currentTimeMillis() / 1000
+                    val now = Clock.nowSec()
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             Modifier.size(40.dp).clip(CircleShape).background(Color.White).clickable { userTouched = true; playing = !playing },

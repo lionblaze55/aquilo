@@ -159,7 +159,7 @@ data class WeatherBundle(
     /** The calendar date of [epochSec] in this place's time zone. */
     fun localDate(epochSec: Long): LocalDate = Instant.ofEpochSecond(epochSec).atZone(zone).toLocalDate()
 
-    val today: LocalDate get() = Instant.now().atZone(zone).toLocalDate()
+    val today: LocalDate get() = Clock.instant().atZone(zone).toLocalDate()
 
     /** Index into [daily] of today's entry (data includes yesterday). */
     val todayIndex: Int
@@ -173,7 +173,7 @@ data class WeatherBundle(
      * 15-minute nowcast if there is one, otherwise this hour's forecast. Drives how many drops or
      * flakes the sky shows.
      */
-    fun precipRateNow(nowSec: Long = System.currentTimeMillis() / 1000): Double {
+    fun precipRateNow(nowSec: Long = Clock.nowSec()): Double {
         minutely.lastOrNull { it.time <= nowSec && it.time > nowSec - 1800 }?.let { return it.precip * 4.0 }
         return hourly.lastOrNull { it.time <= nowSec }?.precip ?: current.precipitation
     }
@@ -187,7 +187,7 @@ data class WeatherBundle(
      * Used by the summaries, the UV tile and today's chance of rain; the displayed high and low
      * stay the full day's, as in most phone weather apps.
      */
-    fun todayAhead(nowSec: Long = System.currentTimeMillis() / 1000): DailyPoint? {
+    fun todayAhead(nowSec: Long = Clock.nowSec()): DailyPoint? {
         val d = todayDaily ?: return null
         val midnight = d.date.plusDays(1).atStartOfDay(zone).toEpochSecond()
         // Temperatures and conditions are instantaneous: from the current hour on. Precipitation
@@ -218,7 +218,7 @@ data class WeatherBundle(
     }
 
     /** Tonight's lowest temperature: from now until 9 AM tomorrow. Null without hourly data. */
-    fun tonightLow(nowSec: Long = System.currentTimeMillis() / 1000): Double? {
+    fun tonightLow(nowSec: Long = Clock.nowSec()): Double? {
         val d = todayDaily ?: return null
         val until = d.date.plusDays(1).atTime(9, 0).atZone(zone).toEpochSecond()
         return (hourly.filter { it.time in nowSec..until }.map { it.temp } + current.temp).min()
@@ -237,7 +237,7 @@ data class WeatherBundle(
     /** Index of the hourly slot containing "now". */
     val nowHourIndex: Int
         get() {
-            val now = System.currentTimeMillis() / 1000
+            val now = Clock.nowSec()
             val i = hourly.indexOfLast { it.time <= now }
             return if (i < 0) 0 else i
         }
@@ -249,7 +249,7 @@ data class WeatherBundle(
      * status-bar notification use it, so they keep moving through the day even when the phone
      * holds back background downloads.
      */
-    fun currentNow(nowSec: Long = System.currentTimeMillis() / 1000): CurrentWeather {
+    fun currentNow(nowSec: Long = Clock.nowSec()): CurrentWeather {
         if (nowSec - fetchedAt / 1000 < 45 * 60) return current
         val i = hourly.indexOfLast { it.time <= nowSec }
         if (i < 0) return current
@@ -268,7 +268,7 @@ data class WeatherBundle(
 
     val isNightNow: Boolean
         get() {
-            val now = System.currentTimeMillis() / 1000
+            val now = Clock.nowSec()
             val d = todayDaily ?: return !current.isDay
             // Polar day/night: no sunrise or sunset that day.
             if (d.sunrise <= 0L || d.sunset <= 0L || d.sunset <= d.sunrise) return !current.isDay

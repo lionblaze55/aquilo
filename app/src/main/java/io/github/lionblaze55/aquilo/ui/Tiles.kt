@@ -3,6 +3,7 @@
  */
 package io.github.lionblaze55.aquilo.ui
 
+import io.github.lionblaze55.aquilo.data.Clock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -110,7 +111,7 @@ private fun DrawScope.scaleBar(colors: List<Color>, fraction: Float) {
 @Composable
 fun DetailTiles(b: WeatherBundle, f: Fmt, onOpen: (Detail) -> Unit = {}) {
     val c = b.current
-    val now = System.currentTimeMillis() / 1000
+    val now = Clock.nowSec()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Tile("UV index", Modifier.weight(1f), { onOpen(Detail.UV) }) {
@@ -255,7 +256,7 @@ internal fun PressureGauge(hpa: Double, modifier: Modifier) {
 fun SunCard(b: WeatherBundle, is24h: Boolean, onClick: (() -> Unit)? = null) {
     val d = b.todayDaily ?: return
     val y = b.yesterdayDaily
-    val now = System.currentTimeMillis() / 1000
+    val now = Clock.nowSec()
     // Drawn straight in its final state: every card is built up front, so an intro animation
     // would only play off-screen at launch.
     val sweep = 1f
@@ -346,7 +347,7 @@ fun DrawScope.drawMoonPhase(phase: Double, center: Offset, r: Float) {
 fun MoonCard(b: WeatherBundle, is24h: Boolean, onClick: (() -> Unit)? = null) {
     val today = b.todayDaily ?: return
     val data = remember(b.fetchedAt, today.date) {
-        val nowMs = System.currentTimeMillis()
+        val nowMs = Clock.nowMs()
         val ill = Astronomy.moonIllumination(nowMs)
         val dayStart = today.date.atStartOfDay(b.zone).toEpochSecond()
         val times = Astronomy.moonTimes(dayStart, b.place.lat, b.place.lon)
@@ -362,7 +363,7 @@ fun MoonCard(b: WeatherBundle, is24h: Boolean, onClick: (() -> Unit)? = null) {
         CardTitle("Moon")
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Looks like the moon would outside right now: crisp at night, pale and blended into the sky by day.
-            val daylight = remember(b.fetchedAt, System.currentTimeMillis() / 300_000) { moonDaylight(System.currentTimeMillis(), b.place.lat, b.place.lon) }
+            val daylight = remember(b.fetchedAt, Clock.nowMs() / 300_000) { moonDaylight(Clock.nowMs(), b.place.lat, b.place.lon) }
             Canvas(Modifier.size(76.dp)) { drawRealMoon(ill.phase.toFloat(), center, size.minDimension / 2f, glow = 0f, daylight = daylight) }
             Column(Modifier.padding(start = 18.dp)) {
                 Text(Astronomy.phaseName(ill.phase), color = Color.White, fontSize = 19.sp)
@@ -398,7 +399,7 @@ fun AirQualityCard(b: WeatherBundle, s: AppSettings, onClick: (() -> Unit)? = nu
     val scale = if (useUs) AqiScale.US else AqiScale.EU
     val (cat, level) = Summary.aqiCategory(value, scale)
     val max = if (useUs) 300f else 120f
-    val series = (if (useUs) air.hourlyUs else air.hourlyEu).filter { it.first >= System.currentTimeMillis() / 1000 - 3600 }.take(24)
+    val series = (if (useUs) air.hourlyUs else air.hourlyEu).filter { it.first >= Clock.nowSec() - 3600 }.take(24)
     GlassCard(onClick = onClick) {
         CardTitle("Air quality", trailing = {
             Text(scale.label, color = TextFaint, fontSize = 12.sp)

@@ -15,24 +15,15 @@ package io.github.lionblaze55.aquilo.data
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.core.content.FileProvider
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
+import io.github.lionblaze55.aquilo.data.services.Http
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 /** Checks GitHub for new releases, downloads them and opens the installer. */
 object AppUpdater {
@@ -75,7 +66,7 @@ object AppUpdater {
 
     /** The latest release on GitHub, or null if it has no APK. Throws if GitHub can't be reached. */
     suspend fun latest(ctx: Context): Release? {
-        val json = JSONObject(Api.get("https://api.github.com/repos/$REPO/releases/latest", "application/vnd.github+json"))
+        val json = JSONObject(Http.get("https://api.github.com/repos/$REPO/releases/latest", "application/vnd.github+json"))
         val assets = json.optJSONArray("assets") ?: return null
         for (i in 0 until assets.length()) {
             val a = assets.getJSONObject(i)
@@ -130,7 +121,7 @@ object AppUpdater {
             conn.connectTimeout = 15_000
             conn.readTimeout = 30_000
             conn.instanceFollowRedirects = true
-            conn.setRequestProperty("User-Agent", Api.USER_AGENT)
+            conn.setRequestProperty("User-Agent", Http.USER_AGENT)
             if (conn.responseCode !in 200..299) throw IOException("HTTP ${conn.responseCode}")
             val total = conn.contentLengthLong.takeIf { it > 0 } ?: r.size
             conn.inputStream.use { input ->
@@ -165,75 +156,4 @@ object AppUpdater {
             .setDataAndType(uri, "application/vnd.android.package-archive")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
     }.isSuccess
-}
-
-/**
- * The update popup's state. It lives outside the screen so rotating the phone or leaving the app
- * doesn't lose the popup or a download that's under way.
- */
-object UpdateSession {
-    /**
-     * What the popup shows. [release] is null when there's no popup. [file] is the finished
-     * download and [opened] is true once the installer has been opened for it.
-     */
-    data class State(
-        val release: AppUpdater.Release? = null,
-        val downloading: Boolean = false,
-        val progress: Float = 0f,
-        val file: File? = null,
-        val opened: Boolean = false,
-        val error: String? = null,
-    )
-
-    private val _state = MutableStateFlow(State())
-    val state: StateFlow<State> = _state.asStateFlow()
-
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private var download: Job? = null
-
-    /**
-     * Looks for a new version if a check is due and no popup is waiting. A failed check (offline,
-     * GitHub busy) is silent and is tried again the next time the app opens. When there is a new
-     * version the wait only starts once the popup is closed.
-     */
-    suspend fun checkIfDue(ctx: Context, settings: AppSettings) {
-        if (_state.value.release != null || !AppUpdater.shouldAutoCheck(ctx, settings)) return
-        runCatching { AppUpdater.newer(ctx) }.onSuccess { r ->
-            if (r == null) AppUpdater.markChecked(ctx) else _state.value = State(release = r)
-        }
-    }
-
-    /** Downloads the release in the popup. */
-    fun startDownload(ctx: Context) {
-        val r = _state.value.release ?: return
-        if (_state.value.downloading) return
-        _state.value = State(release = r, downloading = true)
-        val app = ctx.applicationContext
-        download = scope.launch {
-            val result = runCatching { AppUpdater.download(app, r) { p -> _state.update { it.copy(progress = p) } } }
-            if (!isActive) return@launch
-            _state.value = result.fold(
-                { State(release = r, file = it) },
-                { State(release = r, error = "Couldn't download the update. Check your connection and try again.") },
-            )
-        }
-    }
-
-    /** Opens the installer for the finished download, or explains why it can't. */
-    fun install(ctx: Context) {
-        val s = _state.value
-        val f = s.file ?: return
-        _state.value = when {
-            !f.exists() -> State(release = s.release, error = "The download is gone. Try again.")
-            AppUpdater.install(ctx, f) -> s.copy(opened = true)
-            else -> State(release = s.release, error = "Couldn't open Android's installer. You can get the update from ${s.release?.pageUrl}")
-        }
-    }
-
-    /** Closes the popup and waits a while before checking again. */
-    fun dismiss(ctx: Context) {
-        download?.cancel()
-        _state.value = State()
-        AppUpdater.markChecked(ctx)
-    }
 }

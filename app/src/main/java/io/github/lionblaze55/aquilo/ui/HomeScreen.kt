@@ -6,6 +6,7 @@
  */
 package io.github.lionblaze55.aquilo.ui
 
+import io.github.lionblaze55.aquilo.data.Clock
 import kotlin.math.roundToInt
 import androidx.compose.animation.core.animateTo
 import android.content.Intent
@@ -254,7 +255,7 @@ private fun SharedSky(
             }) {
                 // The incoming sky only animates while it's actually being swiped into view.
                 val swiping by remember { derivedStateOf { pager.isScrollInProgress || pager.currentPageOffsetFraction != 0f } }
-                val args = remember(b?.fetchedAt, System.currentTimeMillis() / 300_000) { b?.skyArgs() }
+                val args = remember(b?.fetchedAt, Clock.nowMs() / 300_000) { b?.skyArgs() }
                 WeatherBackground(
                     sky = b?.let { Conditions.sky(it.current.code) } ?: Sky.PARTLY,
                     night = b?.isNightNow ?: false,
@@ -263,7 +264,7 @@ private fun SharedSky(
                     dim = { progress[p.id] ?: 0f },
                     windKmh = b?.current?.windSpeed ?: 10.0,
                     windDir = b?.current?.windDir ?: 270,
-                    precipRate = remember(b?.fetchedAt, System.currentTimeMillis() / 300_000) { b?.precipRateNow() },
+                    precipRate = remember(b?.fetchedAt, Clock.nowMs() / 300_000) { b?.precipRateNow() },
                     sunAlt = args?.sunAlt, sunPos = args?.sunPos ?: 0.72f,
                     moonPhase = if (settings.moonMode) null else args?.moonPhase,
                     onGlass = { onGlass(p.id, it) },
@@ -274,7 +275,7 @@ private fun SharedSky(
     if (night != null) {
         val shown by remember(night) { derivedStateOf { night.value > 0.001f } }
         val b = weather[places[base].id]
-        val args = remember(b?.fetchedAt, System.currentTimeMillis() / 300_000) { b?.skyArgs() }
+        val args = remember(b?.fetchedAt, Clock.nowMs() / 300_000) { b?.skyArgs() }
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = night.value }) {
             MoonSky(settings.animatedBackground && shown, args?.sunAlt ?: -18f, args?.sunPos ?: 0.72f, onNightGlass)
         }
@@ -679,14 +680,14 @@ val HeaderShadow = androidx.compose.ui.graphics.Shadow(Color(0x40000000), androi
 
 /** Whether the 15-minute nowcast shows rain in the next two hours (so the nowcast card is worth showing). */
 fun hasNowcast(b: WeatherBundle): Boolean {
-    val now = System.currentTimeMillis() / 1000
+    val now = Clock.nowSec()
     val pts = b.minutely.filter { it.time >= now - 900 }.take(9)
     return pts.size >= 4 && pts.any { it.precip >= 0.05 }
 }
 
 /** Whether it's within 40 minutes of sunrise or sunset at this place (the golden-hour sky). */
 fun isGolden(b: WeatherBundle): Boolean {
-    val now = System.currentTimeMillis() / 1000
+    val now = Clock.nowSec()
     val d = b.todayDaily?.takeIf { it.noSunTimes == null } ?: return false
     return kotlin.math.abs(now - d.sunrise) < 40 * 60 || kotlin.math.abs(now - d.sunset) < 40 * 60
 }
@@ -717,8 +718,8 @@ private fun Header(b: WeatherBundle, f: Fmt, page: Int, count: Int, height: andr
         Spacer(Modifier.height(10.dp))
         if (today != null) Text("\u2191${f.temp(today.tMax)} / \u2193${f.temp(today.tMin)}", color = Color.White, fontSize = 15.sp, style = shadow)
         Text("Feels like ${f.temp(c.feelsLike)}", color = Color.White, fontSize = 15.sp, style = shadow, modifier = Modifier.padding(top = 2.dp))
-        val now = remember(b.fetchedAt, System.currentTimeMillis() / 60_000) {
-            java.time.ZonedDateTime.now(b.zone).format(java.time.format.DateTimeFormatter.ofPattern(if (is24h) "EEE, HH:mm" else "EEE, h:mm a", java.util.Locale.getDefault()))
+        val now = remember(b.fetchedAt, Clock.nowMs() / 60_000) {
+            Clock.instant().atZone(b.zone).format(java.time.format.DateTimeFormatter.ofPattern(if (is24h) "EEE, HH:mm" else "EEE, h:mm a", java.util.Locale.getDefault()))
         }
         Text(error ?: now, color = if (error != null) Color(0xFFFFD1D1) else Color.White, fontSize = 15.sp, style = shadow, modifier = Modifier.padding(top = 2.dp))
         Spacer(Modifier.weight(1f))

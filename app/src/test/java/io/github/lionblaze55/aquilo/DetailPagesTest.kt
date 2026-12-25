@@ -7,6 +7,7 @@ package io.github.lionblaze55.aquilo
 
 import io.github.lionblaze55.aquilo.ui.Detail
 import io.github.lionblaze55.aquilo.ui.detailTexts
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,6 +19,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = android.app.Application::class)
 class DetailPagesTest {
+    @get:org.junit.Rule val clock = StoppedClock()
+
     /** The fixture forecast with every other hour missing its values, as real data can be. */
     private fun gappy() = Fixture.bundle(2, true).let { b ->
         b.copy(hourly = b.hourly.mapIndexed { i, h ->
@@ -42,5 +45,21 @@ class DetailPagesTest {
         assertFalse("no fog from missing data", vis.any { it.contains("Fog") })
         assertTrue(vis.isNotEmpty())
         assertTrue(detailTexts(Detail.PRESSURE, b, Fixture.settings).isNotEmpty())
+    }
+
+    /** Polar night and midnight sun, as the service sends them, never show as clock times. */
+    @Test fun noSunriseNearThePoles() {
+        val b = Fixture.bundle(2, true)
+        val d = b.todayDaily!!
+        assertEquals(null, d.noSunTimes)
+        val midnight = d.date.atStartOfDay(b.zone).toEpochSecond()
+        val night = d.copy(sunrise = midnight, sunset = midnight, daylightSec = 0.0)
+        val day = d.copy(sunrise = midnight, sunset = midnight + 86400, daylightSec = 86400.0)
+        listOf(night to "The sun doesn't rise today.", day to "The sun doesn't set today.").forEach { (x, words) ->
+            assertEquals(words, x.noSunTimes)
+            val summary = detailTexts(Detail.SUN, b.copy(daily = b.daily.map { if (it.date == d.date) x else it }), Fixture.settings).first()
+            assertTrue(summary, summary.startsWith(words))
+            assertFalse(summary, summary.contains("Sunrise"))
+        }
     }
 }

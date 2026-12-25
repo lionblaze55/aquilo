@@ -15,6 +15,7 @@ import android.location.LocationManager
 import android.os.Build
 import android.os.Looper
 import androidx.core.content.ContextCompat
+import io.github.lionblaze55.aquilo.data.services.PlaceSearch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -54,7 +55,7 @@ object LocationHelper {
         if (!hasPermission(ctx)) return null
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val last = lastKnown(ctx)
-        if (last != null && System.currentTimeMillis() - last.time < 10 * 60_000) return last
+        if (last != null && Clock.nowMs() - last.time < 10 * 60_000) return last
         val provider = providers(lm).firstOrNull() ?: return last
         val fresh = withTimeoutOrNull(timeoutMs) {
             suspendCancellableCoroutine<Location?> { cont ->
@@ -96,7 +97,7 @@ object LocationHelper {
                 }
             }.getOrNull()
         }
-        return platform ?: Api.reverseNominatim(lat, lon)
+        return platform ?: PlaceSearch.nameOf(lat, lon)
             ?: Place(Place.CURRENT_ID, "My location", "", "", "", lat, lon, isCurrent = true)
     }
 }

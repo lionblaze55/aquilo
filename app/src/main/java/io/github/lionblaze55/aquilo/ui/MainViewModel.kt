@@ -8,7 +8,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.lionblaze55.aquilo.AquiloApp
-import io.github.lionblaze55.aquilo.data.Api
+import io.github.lionblaze55.aquilo.data.services.PlaceSearch
 import io.github.lionblaze55.aquilo.data.AppSettings
 import io.github.lionblaze55.aquilo.data.LocationHelper
 import io.github.lionblaze55.aquilo.data.Place
@@ -82,7 +82,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val search: StateFlow<SearchState> = query.debounce(300).transformLatest { q ->
         if (q.trim().length < 2) { emit(SearchState.Idle); return@transformLatest }
         emit(SearchState.Loading)
-        emit(runCatching { Api.search(q) }.fold(
+        emit(runCatching { PlaceSearch.byName(q) }.fold(
             { SearchState.Results(it) },
             { SearchState.Error("Couldn't search. Check your connection.") },
         ))

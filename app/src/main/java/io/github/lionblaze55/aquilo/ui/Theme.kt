@@ -4,6 +4,7 @@
  */
 package io.github.lionblaze55.aquilo.ui
 
+import io.github.lionblaze55.aquilo.data.Clock
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -146,7 +147,7 @@ fun skyGradient(sky: Sky, night: Boolean, golden: Boolean): List<Color> =
     skyPalette(sky, if (night) -18f else if (golden) 3f else 35f).gradient
 
 /** Live palette for a location right now, from the real sun position. */
-fun io.github.lionblaze55.aquilo.data.WeatherBundle.palette(atMs: Long = skyNow()): SkyPalette {
+fun io.github.lionblaze55.aquilo.data.WeatherBundle.palette(atMs: Long = Clock.nowMs()): SkyPalette {
     val alt = io.github.lionblaze55.aquilo.data.Astronomy.sunAltitude(atMs, place.lat, place.lon).toFloat()
     return skyPalette(io.github.lionblaze55.aquilo.data.Conditions.sky(current.code), alt)
 }
@@ -175,14 +176,10 @@ data class SkyArgs(val sunAlt: Float, val sunPos: Float, val moonPhase: Float)
  * Sun altitude, the sun's position across today's daylight (0 sunrise, 1 sunset) and the moon
  * phase for this place at [atMs], for the sky.
  */
-fun io.github.lionblaze55.aquilo.data.WeatherBundle.skyArgs(atMs: Long = skyNow()): SkyArgs {
+fun io.github.lionblaze55.aquilo.data.WeatherBundle.skyArgs(atMs: Long = Clock.nowMs()): SkyArgs {
     val alt = io.github.lionblaze55.aquilo.data.Astronomy.sunAltitude(atMs, place.lat, place.lon).toFloat()
     val d = todayDaily
     val now = atMs / 1000
     val pos = if (d != null && d.sunset > d.sunrise) ((now - d.sunrise).toFloat() / (d.sunset - d.sunrise)).coerceIn(-0.1f, 1.1f).coerceIn(0f, 1f) else 0.7f
     return SkyArgs(alt, pos, io.github.lionblaze55.aquilo.data.Astronomy.moonIllumination(atMs).phase.toFloat())
 }
-
-/** Clock for the sky; tests pin it to show a chosen time of day. */
-@Volatile var skyClockOverride: Long? = null
-fun skyNow(): Long = skyClockOverride ?: System.currentTimeMillis()

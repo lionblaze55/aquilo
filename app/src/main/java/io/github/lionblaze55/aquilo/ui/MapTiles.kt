@@ -20,7 +20,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.util.LruCache
-import io.github.lionblaze55.aquilo.data.Api
+import io.github.lionblaze55.aquilo.data.services.Http
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -160,7 +160,7 @@ internal fun downloadTile(url: String): ByteArray {
     val conn = URL(url).openConnection() as HttpURLConnection
     conn.connectTimeout = 10_000
     conn.readTimeout = 15_000
-    conn.setRequestProperty("User-Agent", Api.USER_AGENT)
+    conn.setRequestProperty("User-Agent", Http.USER_AGENT)
     val code = conn.responseCode
     if (code == 200) return conn.inputStream.use { it.readBytes() }
     conn.errorStream?.use { it.readBytes() }

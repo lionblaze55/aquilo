@@ -6,6 +6,7 @@
  */
 package io.github.lionblaze55.aquilo.ui
 
+import io.github.lionblaze55.aquilo.data.Clock
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -180,7 +181,7 @@ fun MoonHero(
 ) {
     val motion = LocalMotion.current
     val is24h = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
-    val now = remember { System.currentTimeMillis() }
+    val now = remember { Clock.nowMs() }
     val todayPhase = remember(now) { Astronomy.moonIllumination(now).phase.toFloat() }
 
     // offsetDays: days ahead being previewed on the timeline (0 = tonight). Held by the page so the
@@ -353,7 +354,7 @@ private fun MoonTimeline(b: WeatherBundle, now: Long, offsetDays: Float, onPick:
 /** Everything the moon lover cards show for one night (see data/MoonLore.kt). */
 class LoreNight(b: WeatherBundle, offsetDays: Float) {
     val day = offsetDays.roundToInt()
-    private val ms = System.currentTimeMillis() + day * 86_400_000L
+    private val ms = Clock.nowMs() + day * 86_400_000L
     private val ill = Astronomy.moonIllumination(ms)
     val name = MoonLore.moonName(ms, b.place.lat, b.zone)
     val phase = MoonLore.PHASES[MoonLore.phaseIndex(ill.phase)]

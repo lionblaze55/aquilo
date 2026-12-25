@@ -6,6 +6,7 @@
  */
 package io.github.lionblaze55.aquilo.widget
 
+import io.github.lionblaze55.aquilo.data.Clock
 import kotlinx.coroutines.launch
 import android.content.Context
 import android.graphics.Bitmap
@@ -70,8 +71,8 @@ import io.github.lionblaze55.aquilo.ui.dayLabel
 import io.github.lionblaze55.aquilo.ui.palette
 import io.github.lionblaze55.aquilo.ui.skyGradient
 import io.github.lionblaze55.aquilo.work.Scheduler
-import io.github.lionblaze55.aquilo.work.allPlaces
-import io.github.lionblaze55.aquilo.work.primaryPlace
+import io.github.lionblaze55.aquilo.data.allPlaces
+import io.github.lionblaze55.aquilo.data.primaryPlace
 import java.time.format.TextStyle as JTextStyle
 import java.util.Locale
 
@@ -88,7 +89,7 @@ object WidgetUpdater {
     @Volatile var updatingUntil = 0L
 
     /** True while a refresh started from a widget is running. */
-    val updating: Boolean get() = System.currentTimeMillis() < updatingUntil
+    val updating: Boolean get() = Clock.nowMs() < updatingUntil
 
     /** Redraws every Aquilo widget on the home screen with the latest weather and settings. */
     suspend fun updateAll(ctx: Context) {
@@ -100,7 +101,7 @@ object WidgetUpdater {
     /** Redraws every placed instance of one widget type, bumping its revision so Glance recomposes. */
     private suspend fun refresh(ctx: Context, widget: GlanceAppWidget) {
         GlanceAppWidgetManager(ctx).getGlanceIds(widget.javaClass).forEach { id ->
-            androidx.glance.appwidget.state.updateAppWidgetState(ctx, id) { it[RevisionKey] = System.currentTimeMillis() }
+            androidx.glance.appwidget.state.updateAppWidgetState(ctx, id) { it[RevisionKey] = Clock.nowMs() }
             widget.update(ctx, id)
         }
     }
@@ -136,7 +137,7 @@ class RefreshCallback : ActionCallback {
      */
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val ctx = context.applicationContext
-        WidgetUpdater.updatingUntil = System.currentTimeMillis() + 30_000
+        WidgetUpdater.updatingUntil = Clock.nowMs() + 30_000
         WidgetUpdater.updateAll(ctx)
         try {
             // Any failure (offline, a bad response) just leaves the old forecast showing.

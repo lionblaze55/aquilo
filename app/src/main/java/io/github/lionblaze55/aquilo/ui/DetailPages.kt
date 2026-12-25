@@ -15,6 +15,7 @@
  */
 package io.github.lionblaze55.aquilo.ui
 
+import io.github.lionblaze55.aquilo.data.Clock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -157,7 +158,7 @@ fun DetailScreen(b: WeatherBundle, settings: AppSettings, kind: Detail, onBack: 
     if (day == null) { NoDataScreen(b, kind, settings, onBack); return }
     val page = remember(b, kind, day, settings) { buildPage(kind, b, f, day, is24h, settings) }
     val n = page.series.times.size
-    val nowSec = System.currentTimeMillis() / 1000
+    val nowSec = Clock.nowSec()
     val nowIdx = if (day.date == b.today) page.series.times.indexOfLast { it <= nowSec }.takeIf { it >= 0 } else null
     // Where the slider sits: "now" until it's moved.
     var picked by remember { mutableStateOf<Float?>(null) }
@@ -295,7 +296,7 @@ private fun withCurrent(h: HourlyPoint, b: WeatherBundle): HourlyPoint {
 private fun pageDay(b: WeatherBundle, kind: Detail): PageDay? {
     val d = b.todayDaily ?: return null
     val start = d.date.atStartOfDay(b.zone).toEpochSecond()
-    val nowSec = System.currentTimeMillis() / 1000
+    val nowSec = Clock.nowSec()
     val hours = b.hourly.filter { it.time >= start && it.time < start + 86400 }
         .map { if (nowSec >= it.time && nowSec < it.time + 3600) withCurrent(it, b) else it }
         .filter { hasValue(kind, it) }

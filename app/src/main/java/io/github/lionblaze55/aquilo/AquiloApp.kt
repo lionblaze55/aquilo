@@ -26,7 +26,7 @@ class AquiloApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        settings.ensurePersisted()
+        settings.saveMissing()
         scope.launch(kotlinx.coroutines.Dispatchers.Default) { runCatching { io.github.lionblaze55.aquilo.ui.SkyArt.warm(); io.github.lionblaze55.aquilo.ui.MoonRender.warm() } }
         Notifier.createChannels(this)
         Scheduler.apply(this)

@@ -3,6 +3,7 @@
  */
 package io.github.lionblaze55.aquilo.ui
 
+import io.github.lionblaze55.aquilo.data.Clock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
@@ -241,7 +242,7 @@ internal fun LocationCard(
             val sub = if (p.isCurrent) "My location" else p.subtitle
             if (sub.isNotBlank()) Text(sub, color = TextDim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (b != null) {
-                val local = Summary.timeLabel(b, Instant.now().epochSecond, is24h)
+                val local = Summary.timeLabel(b, Clock.nowSec(), is24h)
                 Text("$local · ${Conditions.describe(b.current.code, !b.isNightNow)}", color = TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp), maxLines = 1)
             }
         }

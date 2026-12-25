@@ -36,6 +36,7 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w400dp-h860dp-xhdpi", application = android.app.Application::class)
 class WidgetRenderTest {
+    @get:org.junit.Rule val clock = StoppedClock()
     private val ctx get() = ApplicationProvider.getApplicationContext<android.app.Application>()
 
     /** Renders [widget] at a size with settings and weather, the way a launcher would, to a bitmap. */
@@ -64,7 +65,7 @@ class WidgetRenderTest {
         return bmp
     }
 
-    /** Every widget, in each background, day and night, saved to app/build/screens/. */
+    /** Every widget, in each background, day and night, compared with the saved picture. */
     @Test
     fun widgets() {
         val dens = ctx.resources.displayMetrics.density
@@ -101,8 +102,7 @@ class WidgetRenderTest {
             r.forEach { c.drawBitmap(bmps[it], x.toFloat(), y.toFloat(), null); x += bmps[it].width + pad }
             y += r.maxOf { bmps[it].height } + pad
         }
-        File("build/screens").mkdirs()
-        File("build/screens/13_widgets.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        Screens.check("13_widgets", sheet)
     }
 
     /**

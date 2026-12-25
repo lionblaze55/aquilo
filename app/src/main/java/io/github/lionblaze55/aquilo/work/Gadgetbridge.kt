@@ -9,13 +9,15 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import io.github.lionblaze55.aquilo.AquiloApp
 import io.github.lionblaze55.aquilo.data.Astronomy
+import io.github.lionblaze55.aquilo.data.Clock
 import io.github.lionblaze55.aquilo.data.Conditions
 import io.github.lionblaze55.aquilo.data.WeatherBundle
-import org.json.JSONArray
-import org.json.JSONObject
+import io.github.lionblaze55.aquilo.data.allPlaces
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
 import kotlin.math.roundToInt
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Sends weather to Gadgetbridge (smartwatches / bands) using its generic weather intent,
@@ -81,7 +83,7 @@ object Gadgetbridge {
     internal fun spec(b: WeatherBundle, withHourly: Boolean): JSONObject {
         val c = b.current
         val today = b.todayDaily
-        val now = System.currentTimeMillis() / 1000
+        val now = Clock.nowSec()
         val o = JSONObject()
             .put("timestamp", (b.fetchedAt / 1000).toInt())
             .put("location", b.place.name)
@@ -109,7 +111,7 @@ object Gadgetbridge {
             val (rise, set) = Astronomy.moonTimes(dayStart, b.place.lat, b.place.lon)
             rise?.let { o.put("moonRise", it.toInt()) }
             set?.let { o.put("moonSet", it.toInt()) }
-            o.put("moonPhase", (Astronomy.moonIllumination(System.currentTimeMillis()).phase * 360).toInt() % 360)
+            o.put("moonPhase", (Astronomy.moonIllumination(Clock.nowMs()).phase * 360).toInt() % 360)
         }
         b.air?.let { a ->
             val aqi = a.usAqi ?: a.euAqi ?: -1

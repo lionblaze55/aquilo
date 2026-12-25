@@ -27,7 +27,7 @@ object Summary {
 
     /** "Rain starting in about 20 min" style nowcast from the 15-minute data, or null. */
     fun nowcast(b: WeatherBundle): String? {
-        val now = System.currentTimeMillis() / 1000
+        val now = Clock.nowSec()
         val upcoming = b.minutely.filter { it.time >= now - 900 }.take(9)
         if (upcoming.size < 3) return null
         val wetNow = upcoming.first().precip >= 0.1

@@ -5,6 +5,7 @@
  */
 package io.github.lionblaze55.aquilo.ui
 
+import io.github.lionblaze55.aquilo.data.Clock
 import androidx.compose.ui.draw.drawWithCache
 
 import android.content.Intent
@@ -59,7 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.lionblaze55.aquilo.data.Api
+import io.github.lionblaze55.aquilo.data.services.WeatherAlerts
 import io.github.lionblaze55.aquilo.data.Conditions
 import io.github.lionblaze55.aquilo.data.Fmt
 import io.github.lionblaze55.aquilo.data.HourlyPoint
@@ -113,7 +114,7 @@ fun DrawScope.drawDrop(cx: Float, cy: Float, h: Float, color: Color) {
 @Composable
 fun AlertBanner(b: WeatherBundle, f: Fmt, is24h: Boolean, onClick: () -> Unit) {
     val a = b.alerts.first()
-    val color = when (Api.severityRank(a.severity)) { 4 -> Color(0xFFD93A3A); 3 -> Color(0xFFE8663A); 2 -> Color(0xFFE6A23C); else -> Color(0xFFD9B93C) }
+    val color = when (WeatherAlerts.severityRank(a.severity)) { 4 -> Color(0xFFD93A3A); 3 -> Color(0xFFE8663A); 2 -> Color(0xFFE6A23C); else -> Color(0xFFD9B93C) }
     Row(
         Modifier.fillMaxWidth().clip(CardShape).background(color.copy(alpha = 0.85f)).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -252,7 +253,7 @@ fun HourlyStrip(b: WeatherBundle, f: Fmt, is24h: Boolean, hours: List<HourlyPoin
 /** The two-hour rain nowcast: a bar per 15 minutes and when rain starts or stops. */
 @Composable
 fun NowcastCard(b: WeatherBundle, f: Fmt, is24h: Boolean) {
-    val now = System.currentTimeMillis() / 1000
+    val now = Clock.nowSec()
     val pts = remember(b) { b.minutely.filter { it.time >= now - 900 }.take(9) }
     if (!hasNowcast(b)) return
     val measurer = rememberTextMeasurer()
@@ -352,7 +353,7 @@ fun Footer(b: WeatherBundle, is24h: Boolean) {
         )
         val sources = buildList {
             add(WEATHER_MODELS[b.model]?.substringBefore(" (") ?: b.model)
-            if (b.alerts.isNotEmpty() || Api.supportsNwsAlerts(b.place)) add("alerts: NWS")
+            if (b.alerts.isNotEmpty() || WeatherAlerts.covers(b.place)) add("alerts: NWS")
         }.joinToString(" · ")
         Text(sources, color = TextFaint, fontSize = 12.sp)
         Text("Updated ${dayLabel(b, b.localDate(b.fetchedAt / 1000))} ${Summary.timeLabel(b, b.fetchedAt / 1000, is24h)}", color = TextFaint, fontSize = 12.sp)

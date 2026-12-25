@@ -57,8 +57,8 @@ import io.github.lionblaze55.aquilo.ui.ListScreen
 import io.github.lionblaze55.aquilo.ui.WeatherIcon
 import io.github.lionblaze55.aquilo.ui.palette
 import io.github.lionblaze55.aquilo.ui.skyGradient
-import io.github.lionblaze55.aquilo.work.allPlaces
-import io.github.lionblaze55.aquilo.work.primaryPlace
+import io.github.lionblaze55.aquilo.data.allPlaces
+import io.github.lionblaze55.aquilo.data.primaryPlace
 import kotlinx.coroutines.launch
 
 /** Widget settings: location, background colour and transparency, with a live preview. */

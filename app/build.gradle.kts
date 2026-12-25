@@ -53,6 +53,13 @@ android {
                 it.systemProperty("robolectric.dependency.dir", "/opt/robo")
             }
             it.maxHeapSize = "3g"
+            // The same time zone, language and numbers everywhere, so screenshots match on any machine.
+            it.systemProperty("user.timezone", "America/New_York")
+            it.systemProperty("user.language", "en")
+            it.systemProperty("user.country", "US")
+            // ./gradlew testDebugUnitTest -PupdateScreens saves new pictures (see Screens.kt).
+            it.systemProperty("updateScreens", project.hasProperty("updateScreens").toString())
+            it.inputs.dir("src/test/screens").optional()
         }
     }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }

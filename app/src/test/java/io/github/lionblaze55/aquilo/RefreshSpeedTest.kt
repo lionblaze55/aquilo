@@ -9,7 +9,7 @@ import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.test.core.app.ApplicationProvider
-import io.github.lionblaze55.aquilo.data.Api
+import io.github.lionblaze55.aquilo.data.services.Http
 import io.github.lionblaze55.aquilo.data.Place
 import io.github.lionblaze55.aquilo.data.SettingsStore
 import io.github.lionblaze55.aquilo.data.WeatherBundle
@@ -41,7 +41,7 @@ class RefreshSpeedTest {
     private val asked = ConcurrentHashMap<String, Long>()
 
     /** Puts the real network back. */
-    @After fun tearDown() { Api.fakeNet = null }
+    @After fun tearDown() { Http.fakeNet = null }
 
     /** A forecast response with every field the app asked for in [url]. */
     private fun forecast(url: String, visibility: Boolean): String {
@@ -62,7 +62,7 @@ class RefreshSpeedTest {
     /** A network where each service takes the given time. A negative time fails after that long. */
     private fun network(forecastMs: Long, airMs: Long, alertsMs: Long, visibilityMs: Long = 0, hasVisibility: Boolean = true) {
         val began = System.currentTimeMillis()
-        Api.fakeNet = { url ->
+        Http.fakeNet = { url ->
             val name = when { "air-quality" in url -> "air"; "weather.gov" in url -> "alerts"; "gfs_seamless" in url -> "visibility"; else -> "forecast" }
             asked[name] = System.currentTimeMillis() - began
             val ms = when (name) { "air" -> airMs; "alerts" -> alertsMs; "visibility" -> visibilityMs; else -> forecastMs }

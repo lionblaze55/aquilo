@@ -4,6 +4,7 @@
  */
 package io.github.lionblaze55.aquilo
 
+import io.github.lionblaze55.aquilo.data.Clock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -12,10 +13,12 @@ import java.time.LocalDate
 
 /** Today's forecast at different times of day, against the fixture's hourly curve. */
 class TodayAheadTest {
-    private val b = Fixture.bundle(3, isDay = true)
+    @get:org.junit.Rule val clock = StoppedClock()
+
+    private val b by lazy { Fixture.bundle(3, isDay = true) }
 
     /** Epoch seconds for [hour]:00 today in the fixture's time zone. */
-    private fun today(hour: Int) = LocalDate.now(Fixture.zone).atStartOfDay(Fixture.zone).toEpochSecond() + hour * 3600L
+    private fun today(hour: Int) = Clock.instant().atZone(Fixture.zone).toLocalDate().atStartOfDay(Fixture.zone).toEpochSecond() + hour * 3600L
 
     /** Early in the morning the day's warmest hours are still ahead, so the high is kept. */
     @Test fun morningKeepsTheHigh() {
@@ -46,7 +49,7 @@ class TodayAheadTest {
     /** The 10-day list keeps today's full high and low; only its chance of rain looks ahead. */
     @Test fun forecastDaysKeepFullDayHighLow() {
         val first = b.forecastDays.first()
-        assertEquals(LocalDate.now(Fixture.zone), first.date)
+        assertEquals(Clock.instant().atZone(Fixture.zone).toLocalDate(), first.date)
         assertEquals(b.todayDaily!!.tMax, first.tMax, 0.01)
         assertEquals(b.todayDaily!!.tMin, first.tMin, 0.01)
         assertEquals(b.todayAhead()!!.precipProbMax, first.precipProbMax)

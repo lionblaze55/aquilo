@@ -16,11 +16,11 @@ object Backup {
     /** Writes settings and saved places to [uri] as JSON. Returns how many places were exported. */
     fun export(ctx: Context, uri: Uri): Result<Int> = runCatching {
         val settings = JSONObject()
-        AquiloApp.settings.exportMap().forEach { (k, v) -> if (k !in SKIP && v != null) settings.put(k, v) }
+        AquiloApp.settings.export().forEach { (k, v) -> if (k !in SKIP && v != null) settings.put(k, v) }
         val places = AquiloApp.places.toJsonArray()
         val root = JSONObject()
             .put("format", FORMAT).put("version", 1)
-            .put("exported", System.currentTimeMillis())
+            .put("exported", Clock.nowMs())
             .put("settings", settings)
             .put("places", places)
         ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(root.toString(2).toByteArray()) }
@@ -35,7 +35,7 @@ object Backup {
         root.optJSONObject("settings")?.let { s ->
             val map = HashMap<String, Any?>()
             s.keys().forEach { k -> if (k !in SKIP) map[k] = s.get(k) }
-            AquiloApp.settings.importMap(map)
+            AquiloApp.settings.import(map)
         }
         val places = root.optJSONArray("places")?.let { AquiloApp.places.fromJsonArray(it) } ?: emptyList()
         if (places.isNotEmpty()) AquiloApp.places.replaceAll(places)
