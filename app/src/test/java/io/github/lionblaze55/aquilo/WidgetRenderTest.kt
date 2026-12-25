@@ -1,10 +1,10 @@
 package io.github.lionblaze55.aquilo
 
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
 import android.widget.FrameLayout
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceModifier
@@ -15,10 +15,10 @@ import androidx.glance.background
 import androidx.glance.layout.Box
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.fillMaxSize
-import androidx.glance.unit.ColorProvider
 import androidx.test.core.app.ApplicationProvider
-import io.github.lionblaze55.aquilo.data.Fmt
 import io.github.lionblaze55.aquilo.widget.*
+import io.github.lionblaze55.aquilo.widget.AllWidgets
+import io.github.lionblaze55.aquilo.widget.AquiloWidgetReceiver
 import io.github.lionblaze55.aquilo.widget.BaseWidget
 import io.github.lionblaze55.aquilo.widget.CompactWidget
 import io.github.lionblaze55.aquilo.widget.DailyWidget
@@ -29,9 +29,9 @@ import io.github.lionblaze55.aquilo.widget.SummaryWidget
 import io.github.lionblaze55.aquilo.widget.WideWidget
 import io.github.lionblaze55.aquilo.widget.WidgetBg
 import io.github.lionblaze55.aquilo.widget.WidgetConfig
-import io.github.lionblaze55.aquilo.widget.WidgetData
-import io.github.lionblaze55.aquilo.widget.backgroundBitmap
+import io.github.lionblaze55.aquilo.widget.widgetData
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -54,11 +54,7 @@ class WidgetRenderTest {
     private fun render(widget: BaseWidget, wDp: Int, hDp: Int, cfg: WidgetConfig, code: Int, night: Boolean): Bitmap {
         val b = Fixture.bundle(code, !night)
         val size = DpSize(wDp.dp, hDp.dp)
-        val light = cfg.bg == WidgetBg.LIGHT
-        val d = WidgetData(b, Fmt(Fixture.settings), false, backgroundBitmap(b, cfg, size),
-            ColorProvider(if (light) Color(0xFF111111) else Color.White),
-            ColorProvider(if (light) Color(0xFF6B6B6B) else Color.White.copy(alpha = 0.78f)),
-            ColorProvider(if (light) Color(0xFF1E6FE0) else Color(0xFF9FD3FF)))
+        val d = widgetData(ctx, b, Fixture.settings, cfg, size)
         val rv = runBlocking {
             GlanceRemoteViews().compose(ctx, size) {
                 val base = GlanceModifier.fillMaxSize()
@@ -130,5 +126,13 @@ class WidgetRenderTest {
         ids.forEach { id ->
             android.widget.RemoteViews(ctx.packageName, id).apply(ctx, android.widget.FrameLayout(ctx))
         }
+    }
+
+    /** Every widget in the manifest is redrawn after a refresh, and the other way round. */
+    @Test fun everyWidgetIsListed() {
+        val info = ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_RECEIVERS)
+        val inManifest = info.receivers.orEmpty().map { Class.forName(it.name) }.filter { AquiloWidgetReceiver::class.java.isAssignableFrom(it) }
+            .map { (it.getDeclaredConstructor().newInstance() as AquiloWidgetReceiver).glanceAppWidget.javaClass.simpleName }
+        assertEquals("AllWidgets in Widgets.kt and the receivers in AndroidManifest.xml", inManifest.sorted(), AllWidgets.map { it.javaClass.simpleName }.sorted())
     }
 }

@@ -4,11 +4,10 @@
 package io.github.lionblaze55.aquilo
 
 import io.github.lionblaze55.aquilo.data.Clock
-import io.github.lionblaze55.aquilo.data.services.Http
-import org.json.JSONArray
-import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneId
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** What each service would answer. Point [Http.fakeNet] at [answer]. */
 object FakeServices {

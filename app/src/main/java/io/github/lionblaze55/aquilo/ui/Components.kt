@@ -13,7 +13,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -36,18 +35,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -76,7 +69,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import io.github.lionblaze55.aquilo.data.IconKind
 import io.github.lionblaze55.aquilo.data.Motion
 import io.github.lionblaze55.aquilo.data.services.text
@@ -107,8 +99,10 @@ object IconCache {
 
 /** Corner shape shared by all cards. */
 val CardShape = RoundedCornerShape(26.dp)
+
 /** Secondary text colour on the sky. */
 val TextDim = Color.White.copy(alpha = 0.72f)
+
 /** Tertiary text colour on the sky (labels, small print). */
 val TextFaint = Color.White.copy(alpha = 0.62f)
 
@@ -260,79 +254,6 @@ fun ListGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
 /** Thin divider between rows in a [ListGroup]. */
 @Composable
 fun GroupDivider() = HorizontalDivider(Modifier.padding(horizontal = 20.dp), thickness = 0.6.dp, color = LocalListColors.current.divider)
-
-/** A tappable list row: title, optional summary, and optional content on the right. */
-@Composable
-fun SettingRow(
-    title: String,
-    summary: String? = null,
-    summaryAccent: Boolean = true,
-    enabled: Boolean = true,
-    onClick: (() -> Unit)? = null,
-    trailing: @Composable RowScope.() -> Unit = {},
-) {
-    val c = LocalListColors.current
-    Row(
-        Modifier.fillMaxWidth()
-            .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 20.dp, vertical = 15.dp)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.4f },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, color = c.text, fontSize = 17.sp)
-            if (!summary.isNullOrBlank()) {
-                Text(summary, color = if (summaryAccent) c.accent else c.subText, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
-            }
-        }
-        trailing()
-    }
-}
-
-/** A list row with a switch. */
-@Composable
-fun SwitchRow(title: String, summary: String? = null, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    SettingRow(title, summary, summaryAccent = false, enabled = enabled, onClick = { onChange(!checked) }) {
-        Spacer(Modifier.width(12.dp))
-        Switch(
-            checked = checked, onCheckedChange = if (enabled) onChange else null,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = LocalListColors.current.accent, checkedThumbColor = Color.White,
-                uncheckedBorderColor = Color.Transparent, uncheckedTrackColor = LocalListColors.current.subText.copy(alpha = 0.45f),
-                uncheckedThumbColor = Color.White,
-            ),
-        )
-    }
-}
-
-/** Single choice dialog. */
-@Composable
-fun <T> ChoiceDialog(title: String, options: List<Pair<T, String>>, selected: T, onDismiss: () -> Unit, onSelect: (T) -> Unit) {
-    val c = LocalListColors.current
-    Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().clip(CardShape).background(c.card).padding(vertical = 20.dp)) {
-            Text(title, color = c.text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
-            Spacer(Modifier.height(8.dp))
-            Column(Modifier.fillMaxWidth().height((options.size.coerceAtMost(8) * 52).dp)
-                .verticalScroll(rememberScrollState())) {
-                options.forEach { (value, label) ->
-                    Row(
-                        Modifier.fillMaxWidth().height(52.dp).clickable { onSelect(value); onDismiss() }.padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = value == selected, onClick = { onSelect(value); onDismiss() },
-                            colors = RadioButtonDefaults.colors(selectedColor = c.accent))
-                        Text(label, color = c.text, fontSize = 16.sp)
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center) {
-                Text("Cancel", color = c.accent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onDismiss).padding(horizontal = 28.dp, vertical = 10.dp))
-            }
-        }
-    }
-}
 
 /** A small coloured dot (AQI and pollen levels). */
 @Composable

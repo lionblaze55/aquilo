@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.lionblaze55.aquilo.data.AirQuality
 import io.github.lionblaze55.aquilo.data.AppSettings
 import io.github.lionblaze55.aquilo.data.AqiScale
 import io.github.lionblaze55.aquilo.data.Clock
@@ -71,32 +72,38 @@ fun AirQualityCard(b: WeatherBundle, s: AppSettings, onClick: (() -> Unit)? = nu
         }
         Canvas(Modifier.fillMaxWidth().height(20.dp).padding(vertical = 4.dp)) { scaleBar(AqiColors, value / max) }
         Spacer(Modifier.height(10.dp))
-        val pollutants = listOf("PM2.5" to air.pm25, "PM10" to air.pm10, "O₃" to air.ozone, "NO₂" to air.no2, "SO₂" to air.so2, "CO" to air.co)
-            .filter { it.second != null }
-        pollutants.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                row.forEach { (name, v) ->
-                    Column(Modifier.weight(1f)) {
-                        Text(name, color = TextDim, fontSize = 12.sp)
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text("${v!!.roundToInt()}", color = Color.White, fontSize = 17.sp)
-                            Text(" µg/m³", color = TextFaint, fontSize = 11.sp, modifier = Modifier.padding(bottom = 2.dp))
-                        }
-                    }
-                }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
+        Pollutants(air)
         if (series.size > 6) {
             Text("Next 24 hours", color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
             Canvas(Modifier.fillMaxWidth().height(44.dp)) {
-                val bw = size.width / series.size
+                val step = size.width / series.size
                 val top = series.maxOf { it.second }.coerceAtLeast(if (useUs) 100 else 40).toFloat()
                 series.forEachIndexed { i, (_, v) ->
                     val h = (v / top * size.height).coerceAtLeast(3.dp.toPx())
-                    drawRoundRect(AqiColors[Summary.aqiCategory(v, scale).second], Offset(i * bw + bw * 0.18f, size.height - h), Size(bw * 0.64f, h), CornerRadius(2.dp.toPx()))
+                    val color = AqiColors[Summary.aqiCategory(v, scale).second]
+                    drawRoundRect(color, Offset(i * step + step * 0.18f, size.height - h), Size(step * 0.64f, h), CornerRadius(2.dp.toPx()))
                 }
             }
+        }
+    }
+}
+
+/** The pollutants in the air now, three in a row. */
+@Composable
+private fun Pollutants(air: AirQuality) {
+    val known = listOf("PM2.5" to air.pm25, "PM10" to air.pm10, "O₃" to air.ozone, "NO₂" to air.no2, "SO₂" to air.so2, "CO" to air.co).filter { it.second != null }
+    known.chunked(3).forEach { row ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+            row.forEach { (name, value) ->
+                Column(Modifier.weight(1f)) {
+                    Text(name, color = TextDim, fontSize = 12.sp)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("${value!!.roundToInt()}", color = Color.White, fontSize = 17.sp)
+                        Text(" µg/m³", color = TextFaint, fontSize = 11.sp, modifier = Modifier.padding(bottom = 2.dp))
+                    }
+                }
+            }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }

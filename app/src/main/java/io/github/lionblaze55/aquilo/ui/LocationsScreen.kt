@@ -1,8 +1,9 @@
 /*
- * Manage locations (reorder, delete) and search for new cities.
+ * The list of places, where they can be reordered and deleted.
  */
 package io.github.lionblaze55.aquilo.ui
 
+import android.annotation.SuppressLint
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -26,24 +27,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -56,8 +51,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -66,12 +59,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -85,85 +75,79 @@ import io.github.lionblaze55.aquilo.data.WeatherBundle
 import io.github.lionblaze55.aquilo.data.services.text
 import io.github.lionblaze55.aquilo.ui.sky.palette
 import io.github.lionblaze55.aquilo.ui.sky.skyGradient
+import io.github.lionblaze55.aquilo.widget.icon
 
-/** The saved places list: tap to open, long-press to select, drag to reorder, delete in edit mode. */
-@OptIn(ExperimentalFoundationApi::class)
+/**
+ * The list of places. Tap one to open it. Touch and hold to edit: then tap to select, drag to
+ * reorder, and delete with the button at the bottom.
+ */
 @Composable
 fun LocationsScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (Int) -> Unit, onAdd: () -> Unit) {
     val places by vm.places.collectAsState()
     val weather by vm.weather.collectAsState()
     val settings by vm.settings.collectAsState()
     val f = remember(settings) { Fmt(settings) }
+    val is24h = DateFormat.is24HourFormat(LocalContext.current)
     var editing by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<String>() }
+    // While editing this is the new order, which is saved when editing ends.
     val order = remember { mutableStateListOf<Place>() }
     LaunchedEffect(places, editing) { if (!editing) { order.clear(); order.addAll(places) } }
-    val is24h = DateFormat.is24HourFormat(LocalContext.current)
 
     /** Leaves edit mode and saves the new order. */
-    fun exitEdit() {
-        vm.reorder(order.toList())
-        editing = false; selected.clear()
-    }
-    BackHandler(editing) { exitEdit() }
+    fun stopEditing() { vm.reorder(order.toList()); editing = false; selected.clear() }
+    /** Selects or deselects a place. */
+    fun toggle(id: String) { if (id in selected) selected.remove(id) else selected.add(id) }
+    BackHandler(editing) { stopEditing() }
 
     Box(Modifier.fillMaxSize()) {
         ListScreen(
-            title = if (editing) (if (selected.isEmpty()) "Select locations" else "${selected.size} selected") else "Manage locations",
-            onBack = if (editing) ({ exitEdit() }) else onBack,
+            title = when { !editing -> "Manage locations"; selected.isEmpty() -> "Select locations"; else -> "${selected.size} selected" },
+            onBack = { if (editing) stopEditing() else onBack() },
             actions = {
-                if (!editing) {
-                    IconButton(onClick = onAdd) { Icon(Icons.Filled.Add, "Add location", tint = LocalListColors.current.text) }
-                } else {
-                    Text(if (selected.size == order.size) "Deselect all" else "Select all", color = LocalListColors.current.accent, fontSize = 15.sp,
-                        modifier = Modifier.clip(RoundedCornerShape(50)).clickable {
-                            if (selected.size == order.size) selected.clear() else { selected.clear(); selected.addAll(order.map { it.id }) }
-                        }.padding(horizontal = 14.dp, vertical = 8.dp))
-                }
+                val c = LocalListColors.current
+                if (!editing) { IconButton(onClick = onAdd) { Icon(Icons.Filled.Add, "Add location", tint = c.text) }; return@ListScreen }
+                val all = selected.size == order.size
+                Text(if (all) "Deselect all" else "Select all", color = c.accent, fontSize = 15.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable { selected.clear(); if (!all) selected.addAll(order.map { it.id }) }
+                        .padding(horizontal = 14.dp, vertical = 8.dp))
             },
         ) {
             item {
-                ReorderableColumn(
-                    items = order,
-                    editing = editing,
-                    canMove = { !it.isCurrent },
-                ) { p, dragHandle ->
+                ReorderableColumn(order, editing, canMove = { !it.isCurrent }) { p, dragHandle ->
                     LocationCard(
                         p, weather[p.id], f, is24h, editing, p.id in selected, dragHandle,
-                        onClick = {
-                            if (editing) { if (p.id in selected) selected.remove(p.id) else selected.add(p.id) }
-                            else onOpen(places.indexOfFirst { it.id == p.id }.coerceAtLeast(0))
-                        },
+                        onClick = { if (editing) toggle(p.id) else onOpen(places.indexOfFirst { it.id == p.id }.coerceAtLeast(0)) },
                         onLongClick = { if (!editing) { editing = true; selected.add(p.id) } },
                     )
                 }
-                if (!editing) {
-                    Text(
-                        "Touch and hold a location to edit or reorder.",
-                        color = LocalListColors.current.subText, fontSize = 13.sp,
-                        modifier = Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center,
-                    )
-                }
+                if (!editing) Text(
+                    "Touch and hold a location to edit or reorder.", color = LocalListColors.current.subText, fontSize = 13.sp,
+                    modifier = Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center,
+                )
             }
         }
-        // Bottom action bar for edit mode
-        AnimatedVisibility(
-            visible = editing && selected.isNotEmpty(), modifier = Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically { it }, exit = slideOutVertically { it },
+        DeleteBar(visible = editing && selected.isNotEmpty(), Modifier.align(Alignment.BottomCenter)) {
+            vm.removePlaces(selected.toSet()); selected.clear(); editing = false
+        }
+    }
+}
+
+/** The bar with the delete button, which slides in while places are selected. */
+@Composable
+private fun DeleteBar(visible: Boolean, modifier: Modifier, onDelete: () -> Unit) {
+    val c = LocalListColors.current
+    AnimatedVisibility(visible, modifier, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
+        Row(
+            Modifier.fillMaxWidth().background(c.background).navigationBarsPadding().height(72.dp),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                Modifier.fillMaxWidth().background(LocalListColors.current.background).navigationBarsPadding().height(72.dp),
-                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+            Column(
+                Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onDelete).padding(horizontal = 28.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Column(
-                    Modifier.clip(RoundedCornerShape(16.dp)).clickable {
-                        vm.removePlaces(selected.toSet()); selected.clear(); editing = false
-                    }.padding(horizontal = 28.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(Icons.Filled.Delete, null, tint = LocalListColors.current.text)
-                    Text("Delete", color = LocalListColors.current.text, fontSize = 13.sp)
-                }
+                Icon(Icons.Filled.Delete, null, tint = c.text)
+                Text("Delete", color = c.text, fontSize = 13.sp)
             }
         }
     }
@@ -217,7 +201,9 @@ private fun ReorderableColumn(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LocationCard(
-    p: Place, b: WeatherBundle?, f: Fmt, is24h: Boolean, editing: Boolean, checked: Boolean, dragHandle: Modifier,
+    p: Place, b: WeatherBundle?, f: Fmt, is24h: Boolean, editing: Boolean, checked: Boolean,
+    /** Put on the three lines that a place is dragged by. */
+    @SuppressLint("ModifierParameter") dragHandle: Modifier,
     onClick: () -> Unit, onLongClick: () -> Unit,
 ) {
     val sky = b?.let { Conditions.sky(it.current.code) } ?: Sky.PARTLY
@@ -230,15 +216,7 @@ internal fun LocationCard(
             .padding(start = if (editing) 12.dp else 22.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (editing) {
-            Box(
-                Modifier.size(24.dp).clip(CircleShape)
-                    .background(if (checked) AccentBlue else Color.Transparent)
-                    .border(2.dp, if (checked) AccentBlue else Color.White.copy(alpha = 0.8f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { if (checked) Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(16.dp)) }
-            Spacer(Modifier.width(12.dp))
-        }
+        if (editing) { CheckCircle(checked); Spacer(Modifier.width(12.dp)) }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (p.isCurrent) Icon(Icons.Filled.LocationOn, null, tint = Color.White, modifier = Modifier.size(17.dp).padding(end = 2.dp))
@@ -260,90 +238,27 @@ internal fun LocationCard(
                 b.todayDaily?.let { Text("${f.temp(it.tMax)} / ${f.temp(it.tMin)}", color = TextDim, fontSize = 13.sp) }
             }
         } else CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-        if (editing) {
-            Box(dragHandle.size(44.dp).graphicsLayer { alpha = if (p.isCurrent) 0.25f else 1f }, contentAlignment = Alignment.Center) {
-                Canvas(Modifier.size(20.dp)) {
-                    for (i in 0..2) {
-                        val y = size.height * (0.25f + i * 0.25f)
-                        drawLine(Color.White, Offset(0f, y), Offset(size.width, y), 2.dp.toPx(), StrokeCap.Round)
-                    }
-                }
-            }
-        }
+        if (editing) DragHandle(dragHandle, movable = !p.isCurrent)
     }
 }
 
-// --------------------------------------------------------------------------- Search
-
-/** City search: type to search, or use the current location. */
+/** The circle that shows whether a place is selected. */
 @Composable
-fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onPicked: (Place) -> Unit, onUseCurrent: () -> Unit) {
-    val c = LocalListColors.current
-    val q by vm.query.collectAsState()
-    val state by vm.search.collectAsState()
-    val settings by vm.settings.collectAsState()
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    Column(Modifier.fillMaxSize().background(c.background).padding(top = 0.dp)) {
-        Spacer(Modifier.statusBarsPadding())
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { vm.query.value = ""; onBack() }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = c.text)
-            }
-            TextField(
-                value = q, onValueChange = { vm.query.value = it },
-                placeholder = { Text("Search for a city", color = c.subText) },
-                leadingIcon = { Icon(Icons.Filled.Search, null, tint = c.subText) },
-                singleLine = true,
-                shape = RoundedCornerShape(50),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = c.card, unfocusedContainerColor = c.card,
-                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                    focusedTextColor = c.text, unfocusedTextColor = c.text, cursorColor = c.accent,
-                ),
-                modifier = Modifier.weight(1f).padding(end = 12.dp).focusRequester(focus),
-            )
-        }
-        LazyColumn(Modifier.fillMaxSize().navigationBarsPadding()) {
-            if (!settings.useCurrentLocation) item {
-                ListGroup(Modifier.padding(vertical = 6.dp)) {
-                    Row(Modifier.fillMaxWidth().clickable(onClick = onUseCurrent).padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.LocationOn, null, tint = c.accent)
-                        Text("Use current location", color = c.accent, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 12.dp))
-                    }
-                }
-            }
-            when (val s = state) {
-                SearchState.Idle -> item {
-                    Text("Search by city name. Results come from the Open-Meteo geocoding database (GeoNames).",
-                        color = c.subText, fontSize = 13.sp, modifier = Modifier.padding(24.dp))
-                }
-                SearchState.Loading -> item { CircularProgressIndicator(Modifier.padding(24.dp)) }
-                is SearchState.Error -> item { Text(s.message, color = c.subText, modifier = Modifier.padding(24.dp)) }
-                is SearchState.Results -> {
-                    if (s.places.isEmpty()) item { Text("No results found", color = c.subText, modifier = Modifier.padding(24.dp)) }
-                    else item {
-                        ListGroup(Modifier.padding(vertical = 6.dp)) {
-                            s.places.forEachIndexed { i, p ->
-                                if (i > 0) GroupDivider()
-                                Column(Modifier.fillMaxWidth().clickable { vm.addPlace(p); vm.query.value = ""; onPicked(p) }.padding(horizontal = 20.dp, vertical = 13.dp)) {
-                                    Text(highlight(p.name, q, c.accent), color = c.text, fontSize = 17.sp)
-                                    if (p.subtitle.isNotBlank()) Text(p.subtitle, color = c.subText, fontSize = 14.sp)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+private fun CheckCircle(checked: Boolean) {
+    Box(
+        Modifier.size(24.dp).clip(CircleShape)
+            .background(if (checked) AccentBlue else Color.Transparent)
+            .border(2.dp, if (checked) AccentBlue else Color.White.copy(alpha = 0.8f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) { if (checked) Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(16.dp)) }
 }
 
-/** [text] with the part matching [query] highlighted. */
-private fun highlight(text: String, query: String, color: Color) = buildAnnotatedString {
-    val i = text.indexOf(query.trim(), ignoreCase = true)
-    if (query.isBlank() || i < 0) { append(text); return@buildAnnotatedString }
-    append(text.substring(0, i))
-    withStyle(SpanStyle(color = color, fontWeight = FontWeight.SemiBold)) { append(text.substring(i, i + query.trim().length)) }
-    append(text.substring(i + query.trim().length))
+/** Three lines to drag a place by. The current location always comes first, so it's faded. */
+@Composable
+private fun DragHandle(modifier: Modifier, movable: Boolean) {
+    Box(modifier.size(44.dp).graphicsLayer { alpha = if (movable) 1f else 0.25f }, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(20.dp)) {
+            for (i in 1..3) drawLine(Color.White, Offset(0f, size.height * 0.25f * i), Offset(size.width, size.height * 0.25f * i), 2.dp.toPx(), StrokeCap.Round)
+        }
+    }
 }

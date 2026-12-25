@@ -32,6 +32,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import io.github.lionblaze55.aquilo.AquiloApp
 import io.github.lionblaze55.aquilo.data.Conditions
 import io.github.lionblaze55.aquilo.data.Fmt
+import io.github.lionblaze55.aquilo.data.Place
 import io.github.lionblaze55.aquilo.data.Sky
 import io.github.lionblaze55.aquilo.data.allPlaces
 import io.github.lionblaze55.aquilo.data.primaryPlace
@@ -80,7 +82,7 @@ class WidgetConfigActivity : ComponentActivity() {
         val start = remember { WidgetPrefs.get(this, id) }
         var placeId by remember { mutableStateOf(start.placeId) }
         var bg by remember { mutableStateOf(start.bg) }
-        var opacity by remember { mutableStateOf(start.opacity) }
+        var opacity by remember { mutableIntStateOf(start.opacity) }
         val places = remember { allPlaces() }
         val scope = rememberCoroutineScope()
 
@@ -100,49 +102,56 @@ class WidgetConfigActivity : ComponentActivity() {
         }) {
             item { Preview(placeId, bg, opacity) }
             item { GroupHeader("Location") }
-            item {
-                ListGroup {
-                    val options = listOf<Pair<String?, String>>(null to "Same as the first location in the app") +
-                        places.map { it.id to (if (it.isCurrent) "Current location (${it.name})" else it.name) }
-                    options.forEachIndexed { i, (pid, label) ->
-                        if (i > 0) GroupDivider()
-                        Row(Modifier.fillMaxWidth().clickable { placeId = pid }.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = placeId == pid, onClick = { placeId = pid }, colors = RadioButtonDefaults.colors(selectedColor = c.accent))
-                            Text(label, color = c.text, fontSize = 16.sp)
-                        }
-                    }
-                }
-            }
+            item { PlaceChoice(places, placeId) { placeId = it } }
             item { GroupHeader("Background") }
-            item {
-                ListGroup {
-                    Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        WidgetBg.values().forEach { option ->
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { bg = option }.padding(4.dp)) {
-                                Box(
-                                    Modifier.size(44.dp).clip(CircleShape).background(swatch(option))
-                                        .border(if (bg == option) 3.dp else 1.dp, if (bg == option) c.accent else c.divider, CircleShape)
-                                )
-                                Text(option.label, color = if (bg == option) c.accent else c.subText, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-                            }
-                        }
-                    }
-                    if (bg != WidgetBg.NONE) {
-                        GroupDivider()
-                        Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                            Row {
-                                Text("Transparency", color = c.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                                Text("${100 - opacity}%", color = c.subText, fontSize = 14.sp)
-                            }
-                            Slider(
-                                value = (100 - opacity).toFloat(), onValueChange = { opacity = 100 - it.toInt() }, valueRange = 0f..100f,
-                                colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent),
-                            )
-                        }
-                    }
+            item { BackgroundChoice(bg, opacity, { bg = it }, { opacity = it }) }
+            item { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+
+    /** The list of places. Null is the first place in the app, whichever that is. */
+    @Composable
+    private fun PlaceChoice(places: List<Place>, selected: String?, onSelect: (String?) -> Unit) = ListGroup {
+        val c = LocalListColors.current
+        val options = listOf<Pair<String?, String>>(null to "Same as the first location in the app") +
+            places.map { it.id to (if (it.isCurrent) "Current location (${it.name})" else it.name) }
+        options.forEachIndexed { i, (id, label) ->
+            if (i > 0) GroupDivider()
+            Row(Modifier.fillMaxWidth().clickable { onSelect(id) }.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = selected == id, onClick = { onSelect(id) }, colors = RadioButtonDefaults.colors(selectedColor = c.accent))
+                Text(label, color = c.text, fontSize = 16.sp)
+            }
+        }
+    }
+
+    /** The backgrounds, and a slider for how see-through it is. */
+    @Composable
+    private fun BackgroundChoice(selected: WidgetBg, opacity: Int, onSelect: (WidgetBg) -> Unit, onOpacity: (Int) -> Unit) = ListGroup {
+        val c = LocalListColors.current
+        Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            WidgetBg.entries.forEach { option ->
+                val on = option == selected
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onSelect(option) }.padding(4.dp)) {
+                    Box(
+                        Modifier.size(44.dp).clip(CircleShape).background(swatch(option))
+                            .border(if (on) 3.dp else 1.dp, if (on) c.accent else c.divider, CircleShape)
+                    )
+                    Text(option.label, color = if (on) c.accent else c.subText, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 }
             }
-            item { Spacer(Modifier.height(24.dp)) }
+        }
+        if (selected != WidgetBg.NONE) {
+            GroupDivider()
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                Row {
+                    Text("Transparency", color = c.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    Text("${100 - opacity}%", color = c.subText, fontSize = 14.sp)
+                }
+                Slider(
+                    value = (100 - opacity).toFloat(), onValueChange = { onOpacity(100 - it.toInt()) }, valueRange = 0f..100f,
+                    colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent),
+                )
+            }
         }
     }
 

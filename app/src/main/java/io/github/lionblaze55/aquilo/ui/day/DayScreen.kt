@@ -53,6 +53,7 @@ import io.github.lionblaze55.aquilo.ui.TextDim
 import io.github.lionblaze55.aquilo.ui.TextFaint
 import io.github.lionblaze55.aquilo.ui.WeatherIcon
 import io.github.lionblaze55.aquilo.ui.cards.HourlyStrip
+import io.github.lionblaze55.aquilo.widget.icon
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale

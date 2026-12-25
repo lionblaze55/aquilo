@@ -35,6 +35,7 @@ import io.github.lionblaze55.aquilo.ui.TextFaint
 import io.github.lionblaze55.aquilo.ui.WeatherIcon
 import io.github.lionblaze55.aquilo.ui.dayLabel
 import io.github.lionblaze55.aquilo.ui.drawDrop
+import io.github.lionblaze55.aquilo.widget.icon
 
 /** The 10-day forecast card. Tapping a day opens its details. */
 @Composable

@@ -30,8 +30,6 @@ class Fmt(val s: AppSettings) {
 
     /** Temperature with a degree sign but no unit letter, as most of the UI shows it ("21°"). */
     fun temp(c: Double): String = "${tempValue(c)}°"
-    /** Temperature with its unit ("21°C"), for places where the unit isn't obvious. */
-    fun tempWithUnit(c: Double): String = "${tempValue(c)}${s.tempUnit.label}"
 
     /** Wind speed number in the chosen unit, without the unit. [kmh] is in km/h. */
     fun windValue(kmh: Double): String = when (s.windUnit) {

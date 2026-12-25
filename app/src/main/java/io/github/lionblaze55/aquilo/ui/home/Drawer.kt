@@ -53,6 +53,7 @@ import io.github.lionblaze55.aquilo.data.services.text
 import io.github.lionblaze55.aquilo.ui.ListGroup
 import io.github.lionblaze55.aquilo.ui.LocalListColors
 import io.github.lionblaze55.aquilo.ui.WeatherIcon
+import io.github.lionblaze55.aquilo.widget.icon
 
 /**
  * The side menu: places with their weather, and links to other screens. [onAction] closes the menu

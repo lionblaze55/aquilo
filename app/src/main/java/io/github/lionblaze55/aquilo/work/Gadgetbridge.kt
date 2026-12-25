@@ -8,9 +8,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import io.github.lionblaze55.aquilo.AquiloApp
+import io.github.lionblaze55.aquilo.data.AirQuality
 import io.github.lionblaze55.aquilo.data.Astronomy
 import io.github.lionblaze55.aquilo.data.Clock
 import io.github.lionblaze55.aquilo.data.Conditions
+import io.github.lionblaze55.aquilo.data.DailyPoint
+import io.github.lionblaze55.aquilo.data.HourlyPoint
 import io.github.lionblaze55.aquilo.data.WeatherBundle
 import io.github.lionblaze55.aquilo.data.allPlaces
 import java.io.ByteArrayOutputStream
@@ -113,39 +116,37 @@ object Gadgetbridge {
             set?.let { o.put("moonSet", it.toInt()) }
             o.put("moonPhase", (Astronomy.moonIllumination(Clock.nowMs()).phase * 360).toInt() % 360)
         }
-        b.air?.let { a ->
-            val aqi = a.usAqi ?: a.euAqi ?: -1
-            o.put("airQuality", JSONObject()
-                .put("aqi", aqi)
-                .put("co", a.co?.let { it / 1000.0 } ?: -1.0)   // µg/m³ → mg/m³
-                .put("no2", a.no2 ?: -1.0).put("o3", a.ozone ?: -1.0)
-                .put("pm10", a.pm10 ?: -1.0).put("pm25", a.pm25 ?: -1.0).put("so2", a.so2 ?: -1.0)
-                .put("coAqi", -1).put("no2Aqi", -1).put("o3Aqi", -1).put("pm10Aqi", -1).put("pm25Aqi", -1).put("so2Aqi", -1))
-        }
+        b.air?.let { o.put("airQuality", airQuality(it)) }
         // Daily forecasts start from tomorrow, per the WeatherSpec contract.
-        val forecasts = JSONArray()
-        b.forecastDays.drop(1).take(10).forEach { d ->
-            val dayHours = b.hourly.filter { b.localDate(it.time) == d.date }
-            forecasts.put(JSONObject()
-                .put("conditionCode", owmCode(d.code))
-                .put("maxTemp", k(d.tMax)).put("minTemp", k(d.tMin))
-                .put("humidity", if (dayHours.isEmpty()) 0 else dayHours.map { it.humidity }.average().roundToInt())
-                .put("windSpeed", d.windMax).put("windDirection", d.windDir)
-                .put("uvIndex", d.uvMax).put("precipProbability", d.precipProbMax.coerceAtLeast(0))
-                .put("sunRise", d.sunrise.toInt()).put("sunSet", d.sunset.toInt()))
-        }
-        o.put("forecasts", forecasts)
-        if (withHourly) {
-            val hourly = JSONArray()
-            b.hourly.filter { it.time >= now - 3600 }.take(24).forEach { h ->
-                hourly.put(JSONObject()
-                    .put("timestamp", h.time.toInt()).put("temp", k(h.temp))
-                    .put("conditionCode", owmCode(h.code)).put("humidity", h.humidity)
-                    .put("windSpeed", h.windSpeed).put("windDirection", h.windDir)
-                    .put("uvIndex", h.uv).put("precipProbability", h.precipProb.coerceAtLeast(0)))
-            }
-            o.put("hourly", hourly)
-        }
+        o.put("forecasts", JSONArray(b.forecastDays.drop(1).take(10).map { daily(b, it) }))
+        if (withHourly) o.put("hourly", JSONArray(b.hourly.filter { it.time >= now - 3600 }.take(24).map { hourly(it) }))
         return o
     }
+
+    /** One day of the forecast. */
+    private fun daily(b: WeatherBundle, d: DailyPoint): JSONObject {
+        val humidity = b.hourly.filter { b.localDate(it.time) == d.date }.map { it.humidity }
+        return JSONObject()
+            .put("conditionCode", owmCode(d.code))
+            .put("maxTemp", k(d.tMax)).put("minTemp", k(d.tMin))
+            .put("humidity", if (humidity.isEmpty()) 0 else humidity.average().roundToInt())
+            .put("windSpeed", d.windMax).put("windDirection", d.windDir)
+            .put("uvIndex", d.uvMax).put("precipProbability", d.precipProbMax.coerceAtLeast(0))
+            .put("sunRise", d.sunrise.toInt()).put("sunSet", d.sunset.toInt())
+    }
+
+    /** One hour of the forecast. */
+    private fun hourly(h: HourlyPoint) = JSONObject()
+        .put("timestamp", h.time.toInt()).put("temp", k(h.temp))
+        .put("conditionCode", owmCode(h.code)).put("humidity", h.humidity)
+        .put("windSpeed", h.windSpeed).put("windDirection", h.windDir)
+        .put("uvIndex", h.uv).put("precipProbability", h.precipProb.coerceAtLeast(0))
+
+    /** The air quality now. -1 means unknown. */
+    private fun airQuality(a: AirQuality) = JSONObject()
+        .put("aqi", a.usAqi ?: a.euAqi ?: -1)
+        .put("co", a.co?.let { it / 1000.0 } ?: -1.0)   // µg/m³ → mg/m³
+        .put("no2", a.no2 ?: -1.0).put("o3", a.ozone ?: -1.0)
+        .put("pm10", a.pm10 ?: -1.0).put("pm25", a.pm25 ?: -1.0).put("so2", a.so2 ?: -1.0)
+        .put("coAqi", -1).put("no2Aqi", -1).put("o3Aqi", -1).put("pm10Aqi", -1).put("pm25Aqi", -1).put("so2Aqi", -1)
 }

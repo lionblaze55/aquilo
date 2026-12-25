@@ -13,6 +13,7 @@ import io.github.lionblaze55.aquilo.data.Conditions
 import io.github.lionblaze55.aquilo.data.LocationHelper
 import io.github.lionblaze55.aquilo.data.Place
 import io.github.lionblaze55.aquilo.data.WeatherBundle
+import io.github.lionblaze55.aquilo.data.allPlaces
 import io.github.lionblaze55.aquilo.data.services.PlaceSearch
 import io.github.lionblaze55.aquilo.ui.sky.Landscape
 import io.github.lionblaze55.aquilo.ui.sky.MoonRender
@@ -67,13 +68,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val places: StateFlow<List<Place>> = combine(settingsStore.flow, placeStore.current, placeStore.saved) { s, cur, saved ->
         (if (s.useCurrentLocation && cur != null) listOf(cur) else emptyList()) + saved
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, currentList())
-
-    /** The current-location place (if any) followed by the saved places. */
-    private fun currentList(): List<Place> {
-        val cur = placeStore.current.value
-        return (if (settingsStore.value.useCurrentLocation && cur != null) listOf(cur) else emptyList()) + placeStore.saved.value
-    }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, allPlaces())
 
     private val _weather = MutableStateFlow<Map<String, WeatherBundle>>(emptyMap())
     val weather = _weather.asStateFlow()
