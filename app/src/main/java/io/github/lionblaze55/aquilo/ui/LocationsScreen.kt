@@ -226,7 +226,8 @@ internal fun LocationCard(
             if (sub.isNotBlank()) Text(sub, color = TextDim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (b != null) {
                 val local = Summary.timeLabel(b, Clock.nowSec(), is24h)
-                Text("$local · ${Conditions.describe(b.current.code, !b.isNightNow)}", color = TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp), maxLines = 1)
+                Text("$local · ${Conditions.describe(b.current.code, !b.isNightNow)}", color = TextDim, fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 4.dp), maxLines = 1)
             }
         }
         if (b != null) {
@@ -258,7 +259,8 @@ private fun CheckCircle(checked: Boolean) {
 private fun DragHandle(modifier: Modifier, movable: Boolean) {
     Box(modifier.size(44.dp).graphicsLayer { alpha = if (movable) 1f else 0.25f }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(20.dp)) {
-            for (i in 1..3) drawLine(Color.White, Offset(0f, size.height * 0.25f * i), Offset(size.width, size.height * 0.25f * i), 2.dp.toPx(), StrokeCap.Round)
+            for (i in 1..3) drawLine(Color.White, Offset(0f, size.height * 0.25f * i), Offset(size.width, size.height * 0.25f * i),
+                2.dp.toPx(), StrokeCap.Round)
         }
     }
 }

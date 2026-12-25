@@ -25,6 +25,7 @@ private val UvColors = listOf(Color(0xFF55C46B), Color(0xFFF2D43D), Color(0xFFF5
 /** The UV level (0 low … 4 extreme) for a UV index. */
 private fun uvLevel(uv: Double) = when (uv.roundToInt()) { in 0..2 -> 0; in 3..5 -> 1; in 6..7 -> 2; in 8..10 -> 3; else -> 4 }
 
+/** UV index. See [TileInfo] for what each part is. */
 internal object UvTile : TileInfo {
     override val about = "The UV index tells you how strong the sun's ultraviolet light is. It's highest around midday and in summer. " +
         "It can still be high on a cool or cloudy day, and snow, water and sand reflect it back at you."

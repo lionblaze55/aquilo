@@ -27,6 +27,7 @@ private fun reason(h: HourlyPoint): String {
     }
 }
 
+/** Feels like. See [TileInfo] for what each part is. */
 internal object FeelsLikeTile : TileInfo {
     override val about = "Feels like mixes the temperature with wind and humidity. Wind carries heat away from your skin so it feels colder. " +
         "Humid air stops sweat from cooling you so it feels warmer."
@@ -42,7 +43,8 @@ internal object FeelsLikeTile : TileInfo {
         val f = today.format; val hours = today.hours
         val coldest = hours.minBy { it.feelsLike - it.temp }; val warmest = hours.maxBy { it.feelsLike - it.temp }
         return Page(
-            Series(today.times, hours.map { it.feelsLike }, lo = hours.minOf { minOf(it.feelsLike, it.temp) } - 2, hi = hours.maxOf { maxOf(it.feelsLike, it.temp) } + 2,
+            Series(today.times, hours.map { it.feelsLike }, lo = hours.minOf { minOf(it.feelsLike, it.temp) } - 2,
+                hi = hours.maxOf { maxOf(it.feelsLike, it.temp) } + 2,
                 second = hours.map { it.temp }, secondLabel = "Actual", color = { Color(0xFFFFC46B) }, axis = { f.temp(it) }),
             value = { f.temp(today.hour(it).feelsLike) },
             sub = { "Actual ${f.temp(today.hour(it).temp)} · ${reason(today.hour(it))}" },

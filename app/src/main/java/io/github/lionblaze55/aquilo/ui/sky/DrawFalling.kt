@@ -31,7 +31,8 @@ internal fun DrawScope.drawRain(rain: List<Particle>, t: Float, drift: Float, he
             val total = size.height + len + extra
             val y = ((d.y * total + t * speed) % total) - len - extra / 2
             val x = left + d.x * width
-            drawImage(img, IntOffset.Zero, IntSize(img.width, img.height), IntOffset(x.toInt(), y.toInt()), IntSize(w.toInt().coerceAtLeast(1), len.toInt()),
+            drawImage(img, IntOffset.Zero, IntSize(img.width, img.height), IntOffset(x.toInt(), y.toInt()),
+                IntSize(w.toInt().coerceAtLeast(1), len.toInt()),
                 alpha = lerp(0.14f, 0.42f, z) * fade)
         }
     }
@@ -68,7 +69,8 @@ internal fun DrawScope.drawSnow(snow: List<Particle>, t: Float, drift: Float, fa
                 val sz = (r * 2.6f).toInt()
                 val spin = t * lerp(12f, 30f, z) * (if (f.phase > 3.14f) 1f else -1f) + f.phase * 57f
                 rotate(spin, Offset(x, y)) {
-                    drawImage(img, IntOffset.Zero, IntSize(img.width, img.height), IntOffset((x - sz / 2).toInt(), (y - sz / 2).toInt()), IntSize(sz, sz),
+                    drawImage(img, IntOffset.Zero, IntSize(img.width, img.height), IntOffset((x - sz / 2).toInt(), (y - sz / 2).toInt()),
+                        IntSize(sz, sz),
                         alpha = (if (soft) 0.6f else 0.9f) * fade)
                 }
             }

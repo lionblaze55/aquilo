@@ -48,12 +48,14 @@ fun DailyCard(b: WeatherBundle, f: Fmt, onClick: (Int) -> Unit) {
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onClick(b.todayIndex + i) }.height(50.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(dayLabel(b, d.date), color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(dayLabel(b, d.date), color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f), maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
                 Row(Modifier.width(54.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (d.precipProbMax >= 10) {
                         Canvas(Modifier.size(12.dp)) { drawDrop(size.width / 2, size.height / 2, size.height, PrecipBlue) }
                         // White like the hourly row, so it reads on any sky; the drop carries the blue.
-                        Text("${d.precipProbMax}%", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 3.dp))
+                        Text("${d.precipProbMax}%", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(start = 3.dp))
                     }
                 }
                 WeatherIcon(Conditions.icon(d.code, true), Modifier.size(32.dp))

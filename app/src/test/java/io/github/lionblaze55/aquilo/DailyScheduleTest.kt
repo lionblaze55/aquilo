@@ -26,6 +26,7 @@ import org.robolectric.annotation.Config
 class DailyScheduleTest {
     private val ctx: Context get() = ApplicationProvider.getApplicationContext()
 
+    /** Sets up settings, and background jobs that only run when a test says so. */
     @Before fun setUp() { startAquilo() }
 
     /** The one scheduled daily job. */

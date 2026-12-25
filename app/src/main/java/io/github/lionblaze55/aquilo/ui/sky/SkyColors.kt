@@ -119,6 +119,7 @@ fun WeatherBundle.skyArgs(atMs: Long = Clock.nowMs()): SkyArgs {
     val alt = Astronomy.sunAltitude(atMs, place.lat, place.lon).toFloat()
     val d = todayDaily
     val now = atMs / 1000
-    val pos = if (d != null && d.sunset > d.sunrise) ((now - d.sunrise).toFloat() / (d.sunset - d.sunrise)).coerceIn(-0.1f, 1.1f).coerceIn(0f, 1f) else 0.7f
+    val pos = if (d != null && d.sunset > d.sunrise) ((now - d.sunrise).toFloat() / (d.sunset - d.sunrise)).coerceIn(-0.1f,
+        1.1f).coerceIn(0f, 1f) else 0.7f
     return SkyArgs(alt, pos, Astronomy.moonIllumination(atMs).phase.toFloat())
 }

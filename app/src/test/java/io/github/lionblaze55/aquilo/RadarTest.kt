@@ -92,7 +92,8 @@ class RadarTest {
     /** Tiles cover every pixel exactly once at many zooms and places, including the date line. */
     @Test fun tilesCoverTheScreen() {
         val r = Rect()
-        for (zoom in listOf(3.0, 4.37, 5.99, 6.0, 6.6, 7.0, 7.99)) for ((lat, lon) in listOf(43.45 to -76.5, 0.0 to 179.9, -36.8 to -179.5, 69.6 to 19.0)) {
+        for (zoom in listOf(3.0, 4.37, 5.99, 6.0, 6.6, 7.0, 7.99)) for ((lat, lon) in listOf(43.45 to -76.5, 0.0 to 179.9, -36.8 to -179.5,
+            69.6 to 19.0)) {
             if (zoom < 4 && lat != 0.0) continue // past the pole there's no map to draw
             val v = TileView(webX(lon), webY(lat), 384 * Math.pow(2.0, zoom), 1080, 2340, 384)
             val z = v.zoomFor(0, 7)
@@ -230,7 +231,8 @@ class RadarTest {
 
     /** Open screens survive being saved and restored. */
     @Test fun screensRestore() {
-        listOf(Screen.Home, Screen.Radar("om_1"), Screen.Day("current", 3), Screen.Tile("om_2", TileKind.WIND), Screen.Moon("a|b"), Screen.Alerts("x"))
+        listOf(Screen.Home, Screen.Radar("om_1"), Screen.Day("current", 3), Screen.Tile("om_2", TileKind.WIND), Screen.Moon("a|b"),
+            Screen.Alerts("x"))
             .forEach { assertEquals(it, restoreScreen(it.save())) }
         assertEquals(Screen.Home, restoreScreen("something new"))
     }

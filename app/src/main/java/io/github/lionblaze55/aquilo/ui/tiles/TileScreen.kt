@@ -43,7 +43,8 @@ fun TileScreen(b: WeatherBundle, settings: AppSettings, kind: TileKind, onBack: 
     // Where the slider sits, as a point in the chart. Null means now, until it's moved.
     var picked by remember { mutableStateOf<Int?>(null) }
 
-    SkyScreen(kind.title, b.place.name, Conditions.sky(b.current.code), b.isNightNow, b.precipRateNow(), dim = 0.4f, settings.animatedBackground, onBack) {
+    SkyScreen(kind.title, b.place.name, Conditions.sky(b.current.code), b.isNightNow, b.precipRateNow(), dim = 0.4f,
+        settings.animatedBackground, onBack) {
         if (today != null && page != null) {
             val times = page.series.times
             val now = times.indexOfLast { it <= Clock.nowSec() }.coerceAtLeast(0)

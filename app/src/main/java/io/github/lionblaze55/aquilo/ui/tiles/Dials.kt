@@ -82,7 +82,8 @@ internal fun PressureGauge(hpa: Double, modifier: Modifier) {
         val r = size.minDimension / 2 - stroke
         val tl = Offset(center.x - r, center.y - r)
         val start = 135f; val sweep = 270f
-        drawArc(Color.White.copy(alpha = 0.18f), start, sweep, false, tl, Size(r * 2, r * 2), style = Stroke(stroke, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 3.dp.toPx()))))
+        drawArc(Color.White.copy(alpha = 0.18f), start, sweep, false, tl, Size(r * 2, r * 2),
+            style = Stroke(stroke, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 3.dp.toPx()))))
         val frac = ((hpa - 960) / 100).toFloat().coerceIn(0f, 1f)
         val a = Math.toRadians((start + sweep * frac).toDouble())
         val p = Offset(center.x + (cos(a) * r).toFloat(), center.y + (sin(a) * r).toFloat())

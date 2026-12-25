@@ -58,7 +58,8 @@ class RefreshSpeedTest {
     @Test fun slowAlertsDontHoldUpTheForecast() = runBlocking {
         network(forecastMs = 100, airMs = 900, alertsMs = 2500)
         val began = System.currentTimeMillis(); var early: WeatherBundle? = null; var at = 0L
-        val done = WeatherRepository(ctx, SettingsStore(ctx)).refresh(columbus, true) { early = it; at = System.currentTimeMillis() - began }.getOrThrow()
+        val done = WeatherRepository(ctx, SettingsStore(ctx)).refresh(columbus,
+            true) { early = it; at = System.currentTimeMillis() - began }.getOrThrow()
         assertNotNull(early); assertTrue("shown after $at ms", at < 900)
         assertTrue(System.currentTimeMillis() - began >= 2500)
         assertEquals(42, done.air?.usAqi)

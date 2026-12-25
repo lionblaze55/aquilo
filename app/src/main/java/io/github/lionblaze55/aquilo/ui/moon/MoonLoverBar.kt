@@ -211,7 +211,8 @@ private fun LoreMoon(lore: LoreNight, b: WeatherBundle) {
     if (badges.isNotEmpty()) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         badges.forEach {
             Text(it, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 4.dp))
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f)).padding(horizontal = 10.dp,
+                    vertical = 4.dp))
         }
     }
     Text(m.theme, color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(top = 12.dp))

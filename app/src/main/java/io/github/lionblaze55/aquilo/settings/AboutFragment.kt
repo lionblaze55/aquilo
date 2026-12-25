@@ -1,7 +1,7 @@
 /*
  * The About screen: version, where the data comes from, and licences.
  */
-@file:Suppress("DEPRECATION")
+@file:Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
 
 package io.github.lionblaze55.aquilo.settings
 
@@ -30,7 +30,8 @@ class AboutFragment : PreferenceFragment() {
             url?.let { intent = Intent(Intent.ACTION_VIEW, Uri.parse(it)) }
         })
         cat("Aquilo").apply {
-            item("Version ${AppUpdater.installedVersion(ctx)}", "Named for Aquilo, the Roman north wind. Free and open-source weather: no ads, no trackers, no accounts.")
+            item("Version ${AppUpdater.installedVersion(ctx)}",
+                "Named for Aquilo, the Roman north wind. Free and open-source weather: no ads, no trackers, no accounts.")
         }
         cat("Data sources").apply {
             item("Open-Meteo", "Forecasts, air quality, pollen and city search · CC BY 4.0", "https://open-meteo.com/")

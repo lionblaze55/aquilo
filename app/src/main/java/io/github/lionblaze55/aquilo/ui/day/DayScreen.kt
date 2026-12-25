@@ -128,7 +128,8 @@ private fun DaySelector(b: WeatherBundle, f: Fmt, selected: Int, onSelect: (Int)
 private fun DayHeader(d: DailyPoint, f: Fmt) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(d.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault())), color = TextDim, fontSize = 14.sp)
+            Text(d.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault())), color = TextDim,
+                fontSize = 14.sp)
             Text(Conditions.describe(d.code), color = Color.White, fontSize = 26.sp, modifier = Modifier.padding(top = 4.dp))
             Text("${f.temp(d.tMax)} / ${f.temp(d.tMin)}", color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(top = 2.dp))
         }

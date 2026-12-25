@@ -47,4 +47,5 @@ internal fun sstep(a: Float, b: Float, x: Float): Float {
 internal fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 
 /** Linear blend between two colours, alpha included. */
-internal fun mix(a: Color, b: Color, t: Float) = Color(lerp(a.red, b.red, t), lerp(a.green, b.green, t), lerp(a.blue, b.blue, t), lerp(a.alpha, b.alpha, t))
+internal fun mix(a: Color, b: Color, t: Float) = Color(lerp(a.red, b.red, t), lerp(a.green, b.green, t), lerp(a.blue, b.blue, t),
+    lerp(a.alpha, b.alpha, t))

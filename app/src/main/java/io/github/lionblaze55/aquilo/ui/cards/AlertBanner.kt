@@ -34,7 +34,12 @@ import io.github.lionblaze55.aquilo.ui.dayLabel
 @Composable
 fun AlertBanner(b: WeatherBundle, is24h: Boolean, onClick: () -> Unit) {
     val a = b.alerts.first()
-    val color = when (WeatherAlerts.severityRank(a.severity)) { 4 -> Color(0xFFD93A3A); 3 -> Color(0xFFE8663A); 2 -> Color(0xFFE6A23C); else -> Color(0xFFD9B93C) }
+    val color = when (WeatherAlerts.severityRank(a.severity)) {
+        4 -> Color(0xFFD93A3A)
+        3 -> Color(0xFFE8663A)
+        2 -> Color(0xFFE6A23C)
+        else -> Color(0xFFD9B93C)
+    }
     Row(
         Modifier.fillMaxWidth().clip(CardShape).background(color.copy(alpha = 0.85f)).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

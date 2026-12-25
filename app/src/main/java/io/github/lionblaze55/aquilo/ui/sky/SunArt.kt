@@ -32,7 +32,8 @@ internal class SunArt(scope: CacheDrawScope, x: Float, val alt: Float, horizonY:
         bloomR = w * 0.75f; glowR = w * 0.2f; coreR = w * 0.056f
         bloom = Brush.radialGradient(listOf(halo.copy(alpha = 0.42f * k), halo.copy(alpha = 0.12f * k), Color.Transparent), c, bloomR)
         glow = Brush.radialGradient(listOf(coreC.copy(alpha = 0.85f * k), halo.copy(alpha = 0.3f * k), Color.Transparent), c, glowR)
-        core = Brush.radialGradient(0f to coreC.copy(alpha = k), 0.6f to coreC.copy(alpha = k), 1f to coreC.copy(alpha = 0f), center = c, radius = coreR)
+        core = Brush.radialGradient(0f to coreC.copy(alpha = k), 0.6f to coreC.copy(alpha = k), 1f to coreC.copy(alpha = 0f), center = c,
+            radius = coreR)
         if (strength > 0.5f && alt > 4f) {
             // All ten rays as one shape around the sun, faded by one radial gradient.
             rays = Path().apply {
@@ -44,7 +45,8 @@ internal class SunArt(scope: CacheDrawScope, x: Float, val alt: Float, horizonY:
                     moveTo(c.x - dy * wd, c.y + dx * wd); lineTo(c.x + dx * len, c.y + dy * len); lineTo(c.x + dy * wd, c.y - dx * wd); close()
                 }
             }
-            rayBrush = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.1f * k), Color.White.copy(alpha = 0.03f * k), Color.Transparent), c, w * 0.4f)
+            rayBrush = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.1f * k), Color.White.copy(alpha = 0.03f * k),
+                Color.Transparent), c, w * 0.4f)
         } else { rays = null; rayBrush = null }
     }
 

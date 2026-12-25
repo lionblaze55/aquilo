@@ -56,11 +56,13 @@ internal fun SkyScreen(
     var size by remember { mutableStateOf(IntSize.Zero) }
     val colors = remember(sky, night) { skyGradient(sky, night, golden = false) }
     Box(Modifier.fillMaxSize().onSizeChanged { size = it }) {
-        WeatherBackground(sky, night = night, golden = false, animated = animated, dim = { dim }, precipRate = precipRate, onGlass = { blurredSky = it })
+        WeatherBackground(sky, night = night, golden = false, animated = animated, dim = { dim }, precipRate = precipRate,
+            onGlass = { blurredSky = it })
         FrostedCards(blurredSky?.takeIf { size.width > 0 }?.let { Glass(it, size) }, colors) {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp),
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp,
+                    bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item {

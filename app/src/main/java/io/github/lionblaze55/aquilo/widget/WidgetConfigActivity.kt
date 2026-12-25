@@ -117,7 +117,8 @@ class WidgetConfigActivity : ComponentActivity() {
             places.map { it.id to (if (it.isCurrent) "Current location (${it.name})" else it.name) }
         options.forEachIndexed { i, (id, label) ->
             if (i > 0) GroupDivider()
-            Row(Modifier.fillMaxWidth().clickable { onSelect(id) }.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable { onSelect(id) }.padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(selected = selected == id, onClick = { onSelect(id) }, colors = RadioButtonDefaults.colors(selectedColor = c.accent))
                 Text(label, color = c.text, fontSize = 16.sp)
             }

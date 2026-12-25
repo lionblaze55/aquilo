@@ -15,6 +15,7 @@ import io.github.lionblaze55.aquilo.ui.CardTitle
 import io.github.lionblaze55.aquilo.ui.GlassCard
 import io.github.lionblaze55.aquilo.ui.PrecipBlue
 
+/** Precipitation. See [TileInfo] for what each part is. */
 internal object PrecipitationTile : TileInfo {
     override val about = "The bars show how much rain falls each hour, with snow counted as the water it melts down to. " +
         "The dashed line is the chance that any falls at all in that hour."

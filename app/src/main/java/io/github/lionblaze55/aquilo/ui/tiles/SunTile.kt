@@ -32,6 +32,7 @@ private fun sunPhase(altitude: Double) = when {
     else -> "Night"
 }
 
+/** Sunrise and sunset. See [TileInfo] for what each part is. */
 internal object SunTile : TileInfo {
     override val inGrid = false
     override val about = "The chart follows the sun's height above the horizon through the day. Twilight is when the sun is just below the " +

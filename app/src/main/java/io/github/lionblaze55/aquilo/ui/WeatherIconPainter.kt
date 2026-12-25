@@ -81,7 +81,8 @@ object WeatherIconPainter {
 
     /** A sun with an optional ring of rays. */
     private fun sun(c: Canvas, cx: Float, cy: Float, r: Float, rays: Boolean) {
-        fill.color = -1; fill.shader = RadialGradient(cx, cy, r * 2.1f, intArrayOf(0x55FFC83D, 0x22FFB020, 0x00FFB020), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        fill.color = -1; fill.shader = RadialGradient(cx, cy, r * 2.1f, intArrayOf(0x55FFC83D, 0x22FFB020, 0x00FFB020),
+            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
         c.drawCircle(cx, cy, r * 2.1f, fill)
         if (rays) {
             stroke.shader = null
@@ -90,7 +91,8 @@ object WeatherIconPainter {
             for (i in 0 until 8) {
                 val a = Math.toRadians(i * 45.0 + 22.5)
                 val r1 = r * 1.32f; val r2 = r * 1.62f
-                c.drawLine(cx + (cos(a) * r1).toFloat(), cy + (sin(a) * r1).toFloat(), cx + (cos(a) * r2).toFloat(), cy + (sin(a) * r2).toFloat(), stroke)
+                c.drawLine(cx + (cos(a) * r1).toFloat(), cy + (sin(a) * r1).toFloat(), cx + (cos(a) * r2).toFloat(),
+                    cy + (sin(a) * r2).toFloat(), stroke)
             }
         }
         fill.color = -1; fill.shader = LinearGradient(cx - r, cy - r, cx + r, cy + r, 0xFFFFE57A.toInt(), 0xFFFF9F1A.toInt(), Shader.TileMode.CLAMP)

@@ -39,6 +39,7 @@ import org.robolectric.annotation.GraphicsMode
 class AppTest {
     @get:Rule val rule = createEmptyComposeRule()
 
+    /** Starts the app with pretend services and default settings. */
     @Before fun setUp() {
         Http.fakeNet = { FakeServices.answer(it) }
         Landscape.synchronous = true
@@ -60,6 +61,7 @@ class AppTest {
         waitFor(hasText("Hourly forecast"))
     }
 
+    /** From the welcome screen to every page and back. */
     @Test fun everyScreenOpens() {
         ActivityScenario.launch(MainActivity::class.java).use {
             // Welcome, then search for a city and add it.

@@ -33,7 +33,8 @@ fun DrawScope.drawRealMoon(phase: Float, c: Offset, r: Float, glow: Float = 1f, 
     val illum = (1 - cos(2 * Math.PI * phase).toFloat()) / 2f
     if (night > 0.01f) {
         val haloR = r * 2.6f
-        drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF6DC).copy(alpha = 0.22f * glow * (0.3f + 0.7f * illum) * night), Color(0x14FFF6DC).copy(alpha = 0.08f * night), Color.Transparent), c, haloR), haloR, c)
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF6DC).copy(alpha = 0.22f * glow * (0.3f + 0.7f * illum) * night),
+            Color(0x14FFF6DC).copy(alpha = 0.08f * night), Color.Transparent), c, haloR), haloR, c)
         // At night the Moon blocks the stars behind it; earthshine keeps the dark side faintly visible.
         drawCircle(Color(0xFF0A0E19).copy(alpha = 0.92f * night), r - 1f, c)
     }

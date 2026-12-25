@@ -29,7 +29,8 @@ import kotlin.random.Random
  * with the wind. Clouds move as one continuous sky, like real cloud cover, instead of separate
  * lumps sliding past.
  */
-internal fun DrawScope.drawCloudLayer(img: ImageBitmap, t: Float, speed: Float, drift: Float, top: Float, height: Float, tint: ColorFilter, alpha: Float) {
+internal fun DrawScope.drawCloudLayer(img: ImageBitmap, t: Float, speed: Float, drift: Float, top: Float, height: Float, tint: ColorFilter,
+    alpha: Float) {
     val w = size.width * 2f
     val dir = if (drift < 0) -1f else 1f
     val v = size.width * speed * (1f + abs(drift) * 2f) * dir
@@ -57,7 +58,8 @@ internal class MoonArt(scope: CacheDrawScope, phase: Float, private val visibili
     /** Draws it. */
     fun draw(d: DrawScope) = with(d) {
         drawCircle(glow, r * 4f, c)
-        drawImage(disc, IntOffset.Zero, IntSize(disc.width, disc.height), IntOffset((c.x - r).toInt(), (c.y - r).toInt()), IntSize((r * 2).toInt(), (r * 2).toInt()),
+        drawImage(disc, IntOffset.Zero, IntSize(disc.width, disc.height), IntOffset((c.x - r).toInt(), (c.y - r).toInt()),
+            IntSize((r * 2).toInt(), (r * 2).toInt()),
             alpha = visibility.coerceIn(0f, 1f), filterQuality = FilterQuality.Medium)
     }
 }
@@ -76,7 +78,8 @@ internal fun DrawScope.drawStars(stars: List<Particle>, t: Float, visibility: Fl
         drawCircle(col.copy(alpha = a), r, p)
         if (s.z > 0.95f) {
             val g = SkyArt.bokeh; val gs = (r * 10f).toInt()
-            drawImage(g, IntOffset.Zero, IntSize(g.width, g.height), IntOffset((p.x - gs / 2).toInt(), (p.y - gs / 2).toInt()), IntSize(gs, gs), alpha = a * 0.3f)
+            drawImage(g, IntOffset.Zero, IntSize(g.width, g.height), IntOffset((p.x - gs / 2).toInt(), (p.y - gs / 2).toInt()),
+                IntSize(gs, gs), alpha = a * 0.3f)
         }
     }
     if (!animated || visibility < 0.6f) return
@@ -91,7 +94,8 @@ internal fun DrawScope.drawStars(stars: List<Particle>, t: Float, visibility: Fl
         val head = start + v * ph
         val tail = start + v * max(0f, ph - 0.25f)
         val a = sin(ph * PI).toFloat()
-        drawLine(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.85f * a)), tail, head), tail, head, 1.4f * density, StrokeCap.Round)
+        drawLine(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.85f * a)), tail, head), tail, head,
+            1.4f * density, StrokeCap.Round)
     }
 }
 

@@ -236,7 +236,8 @@ internal fun DailyColumns(d: WidgetData, count: Int) {
 internal fun ColumnScope.DayRow(d: WidgetData, day: DailyPoint) {
     Row(GlanceModifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(dayLabel(d.b, day.date), style = d.st(14), modifier = GlanceModifier.defaultWeight(), maxLines = 1)
-        Text(if (day.precipProbMax >= 10) "${day.precipProbMax}%" else "", style = TextStyle(color = d.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End),
+        Text(if (day.precipProbMax >= 10) "${day.precipProbMax}%" else "",
+            style = TextStyle(color = d.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End),
             modifier = GlanceModifier.width(40.dp))
         Image(icon(Conditions.icon(day.code, true), 96), null, GlanceModifier.size(26.dp).padding(horizontal = 2.dp))
         Image(icon(Conditions.icon(day.nightCode, false), 96), null, GlanceModifier.size(26.dp).padding(horizontal = 2.dp))

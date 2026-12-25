@@ -133,6 +133,7 @@ class WidgetRenderTest {
         val info = ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_RECEIVERS)
         val inManifest = info.receivers.orEmpty().map { Class.forName(it.name) }.filter { AquiloWidgetReceiver::class.java.isAssignableFrom(it) }
             .map { (it.getDeclaredConstructor().newInstance() as AquiloWidgetReceiver).glanceAppWidget.javaClass.simpleName }
-        assertEquals("AllWidgets in Widgets.kt and the receivers in AndroidManifest.xml", inManifest.sorted(), AllWidgets.map { it.javaClass.simpleName }.sorted())
+        assertEquals("AllWidgets in Widgets.kt and the receivers in AndroidManifest.xml", inManifest.sorted(),
+            AllWidgets.map { it.javaClass.simpleName }.sorted())
     }
 }

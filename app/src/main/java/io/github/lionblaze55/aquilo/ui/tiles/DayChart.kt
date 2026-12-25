@@ -113,7 +113,8 @@ private fun DrawScope.drawNightAndGrid(c: Scale, daylight: LongRange) {
 /** The values as bars, the chosen one brighter. */
 private fun DrawScope.drawBars(c: Scale, at: Int) = c.s.values.forEachIndexed { i, v ->
     val h = (c.height - c.y(v)).coerceAtLeast(if (v > 0) 2.dp.toPx() else 0f)
-    drawRoundRect(c.s.color(v).copy(alpha = if (i == at) 1f else 0.78f), Offset(c.x(i) - c.step * 0.33f, c.height - h), Size(c.step * 0.66f, h), CornerRadius(3.dp.toPx()))
+    drawRoundRect(c.s.color(v).copy(alpha = if (i == at) 1f else 0.78f), Offset(c.x(i) - c.step * 0.33f, c.height - h),
+        Size(c.step * 0.66f, h), CornerRadius(3.dp.toPx()))
 }
 
 /** The values as a line, coloured point by point, with a soft fill under it. */

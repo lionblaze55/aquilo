@@ -5,7 +5,6 @@
  */
 package io.github.lionblaze55.aquilo.ui.sky
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -29,9 +28,6 @@ import kotlin.math.sqrt
  * phase on the CPU, so every phone gets the same look.
  */
 internal object MoonRender {
-    /** Where to read the lunar map from; the app by default. */
-    @Volatile var context: Context? = null
-
     /** The decoded moon texture: pixels and size. */
     private class Map(val px: IntArray, val w: Int, val h: Int)
 
@@ -39,7 +35,7 @@ internal object MoonRender {
         runCatching {
             // Quarter resolution: softer detail suits the painted look.
             val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
-            val bmp = (context ?: AquiloApp.instance).assets.open("moon_map.jpg").use { BitmapFactory.decodeStream(it, null, opts) }!!
+            val bmp = AquiloApp.instance.assets.open("moon_map.jpg").use { BitmapFactory.decodeStream(it, null, opts) }!!
             val px = IntArray(bmp.width * bmp.height)
             bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
             Map(px, bmp.width, bmp.height)

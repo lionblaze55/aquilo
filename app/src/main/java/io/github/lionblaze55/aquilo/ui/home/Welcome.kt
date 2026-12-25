@@ -57,7 +57,8 @@ fun WelcomeScreen(onContinue: () -> Unit, onSearchInstead: () -> Unit, animated:
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.weight(1f))
-            Box(Modifier.size(104.dp).clip(RoundedCornerShape(30.dp)).background(Brush.verticalGradient(listOf(Color(0xFF2F7FE6), Color(0xFF66C3F5)))), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(104.dp).clip(RoundedCornerShape(30.dp)).background(Brush.verticalGradient(listOf(Color(0xFF2F7FE6),
+                Color(0xFF66C3F5)))), contentAlignment = Alignment.Center) {
                 WeatherIcon(IconKind.SUN_CLOUD, Modifier.size(80.dp))
             }
             Text("Aquilo", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Normal, modifier = Modifier.padding(top = 20.dp))

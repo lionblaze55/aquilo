@@ -91,7 +91,8 @@ fun AirQualityCard(b: WeatherBundle, s: AppSettings, onClick: (() -> Unit)? = nu
 /** The pollutants in the air now, three in a row. */
 @Composable
 private fun Pollutants(air: AirQuality) {
-    val known = listOf("PM2.5" to air.pm25, "PM10" to air.pm10, "O₃" to air.ozone, "NO₂" to air.no2, "SO₂" to air.so2, "CO" to air.co).filter { it.second != null }
+    val known = listOf("PM2.5" to air.pm25, "PM10" to air.pm10, "O₃" to air.ozone, "NO₂" to air.no2, "SO₂" to air.so2,
+        "CO" to air.co).filter { it.second != null }
     known.chunked(3).forEach { row ->
         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
             row.forEach { (name, value) ->
@@ -119,11 +120,13 @@ fun PollenCard(b: WeatherBundle) {
             val (label, lvl) = Summary.pollenLevel(type, v)
             Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(type, color = Color.White, fontSize = 15.sp, modifier = Modifier.width(90.dp))
-                Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
                     for (i in 1..3) {
                         val on = i <= lvl
                         Canvas(Modifier.weight(1f).height(6.dp)) {
-                            drawRoundRect(if (on) listOf(AqiColors[0], AqiColors[1], AqiColors[3])[lvl - 1] else Color.White.copy(alpha = 0.18f), cornerRadius = CornerRadius(3.dp.toPx()))
+                            drawRoundRect(if (on) listOf(AqiColors[0], AqiColors[1],
+                                AqiColors[3])[lvl - 1] else Color.White.copy(alpha = 0.18f), cornerRadius = CornerRadius(3.dp.toPx()))
                         }
                     }
                 }

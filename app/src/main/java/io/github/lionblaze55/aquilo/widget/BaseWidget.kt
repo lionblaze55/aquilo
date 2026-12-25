@@ -91,7 +91,8 @@ abstract class BaseWidget : GlanceAppWidget() {
             Box(
                 GlanceModifier.fillMaxSize().then(round).background(ColorProvider(Color(0xFF2A62B5))).clickable(open).padding(16.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text("Open Aquilo to add a location", style = TextStyle(color = ColorProvider(Color.White), fontSize = 14.sp, textAlign = TextAlign.Center)) }
+            ) { Text("Open Aquilo to add a location",
+                style = TextStyle(color = ColorProvider(Color.White), fontSize = 14.sp, textAlign = TextAlign.Center)) }
             return
         }
         val base = GlanceModifier.fillMaxSize().then(round).clickable(open)

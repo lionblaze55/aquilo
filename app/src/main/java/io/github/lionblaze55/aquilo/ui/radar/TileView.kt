@@ -42,7 +42,8 @@ internal data class TileView(val cx: Double, val cy: Double, val world: Double, 
     /** Where a tile goes on screen. Neighbours share rounded edges, so there are no seams. */
     fun rect(t: TilePos, out: Rect) {
         val n = (1 shl t.z).toDouble()
-        out.set(screenX(t.x / n).roundToInt(), screenY(t.y / n).roundToInt(), screenX((t.x + 1) / n).roundToInt(), screenY((t.y + 1) / n).roundToInt())
+        out.set(screenX(t.x / n).roundToInt(), screenY(t.y / n).roundToInt(), screenX((t.x + 1) / n).roundToInt(),
+            screenY((t.y + 1) / n).roundToInt())
     }
 
     /** A web-map x (0..1) as a screen position. */

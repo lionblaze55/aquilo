@@ -95,7 +95,8 @@ private fun SearchField(query: String, modifier: Modifier, onChange: (String) ->
 @Composable
 private fun UseCurrentLocation(onClick: () -> Unit) = ListGroup(Modifier.padding(vertical = 6.dp)) {
     val c = LocalListColors.current
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.LocationOn, null, tint = c.accent)
         Text("Use current location", color = c.accent, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 12.dp))
     }

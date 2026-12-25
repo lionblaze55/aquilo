@@ -87,7 +87,8 @@ fun WeatherBackground(
         // Built once per size and light. Creating anything per frame causes stutters.
         val horizonY = size.height * Landscape.HORIZON
         val haze = mix(colors.mid, colors.glow, 0.42f)
-        val plainSky = Brush.verticalGradient(0f to mix(colors.top, haze, 0.2f), 0.5f to mix(colors.mid, haze, 0.12f), 1f to mix(colors.bottom, haze, 0.22f))
+        val plainSky = Brush.verticalGradient(0f to mix(colors.top, haze, 0.2f), 0.5f to mix(colors.mid, haze, 0.12f),
+            1f to mix(colors.bottom, haze, 0.22f))
         val sun = if (clearish && alt > -3f) SunArt(this, (0.14f + 0.72f * sunPos.coerceIn(0f, 1f)) * size.width, alt, horizonY, 1f) else null
         val moon = moonPhase?.takeIf { clearish && alt < -4f }?.let { MoonArt(this, it, colors.stars, horizonY) }
         // Distant clouds melt into the haze, near ones are brighter.
@@ -104,8 +105,10 @@ fun WeatherBackground(
             val sunK = sunShown()
             if (sunK > 0.01f) sun?.draw(this, t, animated, sunK)
             if (clouds) {
-                if (scene.farClouds > 0f) drawCloudLayer(SkyArt.layers[0], t, 0.003f, drift, horizonY * 0.42f, horizonY * 0.5f, farTint, scene.farClouds * cloudLight)
-                if (scene.nearClouds > 0f) drawCloudLayer(SkyArt.layers[1], t, 0.007f, drift, -horizonY * 0.06f, horizonY * 0.78f, nearTint, scene.nearClouds * cloudLight)
+                if (scene.farClouds > 0f) drawCloudLayer(SkyArt.layers[0], t, 0.003f, drift, horizonY * 0.42f, horizonY * 0.5f, farTint,
+                    scene.farClouds * cloudLight)
+                if (scene.nearClouds > 0f) drawCloudLayer(SkyArt.layers[1], t, 0.007f, drift, -horizonY * 0.06f, horizonY * 0.78f, nearTint,
+                    scene.nearClouds * cloudLight)
             }
             if (scene.fog) drawFog(t, horizonY)
             if (scene.lightning && animated) lightningFlash(t).let { if (it > 0f) drawLightning(t, it, horizonY) }

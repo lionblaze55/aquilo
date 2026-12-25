@@ -123,7 +123,8 @@ fun HomeScreen(vm: MainViewModel, pager: PagerState, actions: HomeActions) {
 
 /** One place's page, connected to the sky behind it. */
 @Composable
-private fun PlacePage(vm: MainViewModel, place: Place, b: WeatherBundle?, settings: AppSettings, skies: SkyLinks, isCurrent: Boolean, actions: HomeActions) {
+private fun PlacePage(vm: MainViewModel, place: Place, b: WeatherBundle?, settings: AppSettings, skies: SkyLinks, isCurrent: Boolean,
+    actions: HomeActions) {
     val refreshing by vm.refreshing.collectAsState()
     val errors by vm.errors.collectAsState()
     // Until the sky has drawn itself, use its picture from last time so cards don't change colour.
@@ -179,7 +180,8 @@ private fun PageDots(page: Int, count: Int, firstIsCurrent: Boolean) {
         repeat(count.coerceAtMost(12)) { i ->
             val active = i == page
             if (i == 0 && firstIsCurrent) {
-                Icon(Icons.Filled.LocationOn, null, tint = Color.White.copy(alpha = if (active) 1f else 0.45f), modifier = Modifier.size(10.dp).offset(y = (-0.5).dp))
+                Icon(Icons.Filled.LocationOn, null, tint = Color.White.copy(alpha = if (active) 1f else 0.45f),
+                    modifier = Modifier.size(10.dp).offset(y = (-0.5).dp))
             } else Dot(Color.White.copy(alpha = if (active) 1f else 0.45f), 6)
         }
     }

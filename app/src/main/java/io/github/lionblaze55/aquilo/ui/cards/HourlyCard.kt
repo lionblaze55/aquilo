@@ -107,7 +107,8 @@ fun HourlyStrip(b: WeatherBundle, f: Fmt, is24h: Boolean, hours: List<HourlyPoin
             val layout = StripLayout(this, measurer, columnWidth.toPx(), slots.map { f.tempValue(it.temp) })
             slots.forEachIndexed { i, slot ->
                 when (slot) {
-                    is HourSlot -> layout.addHour(i, slot.p, if (i == 0 && showNow) "Now" else Summary.hourLabel(b, slot.time, is24h), now = i == 0 && showNow)
+                    is HourSlot -> layout.addHour(i, slot.p, if (i == 0 && showNow) "Now" else Summary.hourLabel(b, slot.time, is24h),
+                        now = i == 0 && showNow)
                     is SunSlot -> layout.addSun(i, slot.rise, Summary.timeLabel(b, slot.time, is24h))
                 }
             }

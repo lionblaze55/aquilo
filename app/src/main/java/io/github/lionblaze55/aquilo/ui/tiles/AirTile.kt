@@ -25,7 +25,8 @@ import io.github.lionblaze55.aquilo.ui.cards.AqiColors
 import io.github.lionblaze55.aquilo.ui.cards.PollenCard
 import kotlin.math.roundToInt
 
-private val UsLevels = listOf("0–50  Good", "51–100  Moderate", "101–150  Unhealthy for sensitive groups", "151–200  Unhealthy", "201–300  Very unhealthy", "301+  Hazardous")
+private val UsLevels = listOf("0–50  Good", "51–100  Moderate", "101–150  Unhealthy for sensitive groups", "151–200  Unhealthy",
+    "201–300  Very unhealthy", "301+  Hazardous")
 private val EuLevels = listOf("0–20  Good", "21–40  Fair", "41–60  Moderate", "61–80  Poor", "81–100  Very poor", "100+  Extremely poor")
 
 /** Today's hourly index (time and value), on [scaleOf]'s scale. */
@@ -45,6 +46,7 @@ private fun scaleOf(today: Today): AqiScale {
     }
 }
 
+/** Air quality. See [TileInfo] for what each part is. */
 internal object AirTile : TileInfo {
     override val inGrid = false
     override val about = "The air quality index turns the levels of common pollutants into one number. Lower is better. " +

@@ -43,6 +43,7 @@ fun Footer(b: WeatherBundle, is24h: Boolean) {
             if (b.alerts.isNotEmpty() || WeatherAlerts.covers(b.place)) add("alerts: NWS")
         }.joinToString(" · ")
         Text(sources, color = TextFaint, fontSize = 12.sp)
-        Text("Updated ${dayLabel(b, b.localDate(b.fetchedAt / 1000))} ${Summary.timeLabel(b, b.fetchedAt / 1000, is24h)}", color = TextFaint, fontSize = 12.sp)
+        Text("Updated ${dayLabel(b, b.localDate(b.fetchedAt / 1000))} ${Summary.timeLabel(b, b.fetchedAt / 1000, is24h)}", color = TextFaint,
+            fontSize = 12.sp)
     }
 }

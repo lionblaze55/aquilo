@@ -67,7 +67,6 @@ import io.github.lionblaze55.aquilo.ui.home.WelcomeScreen
 import io.github.lionblaze55.aquilo.ui.moon.MoonHero
 import io.github.lionblaze55.aquilo.ui.moon.MoonScreen
 import io.github.lionblaze55.aquilo.ui.sky.Landscape
-import io.github.lionblaze55.aquilo.ui.sky.MoonRender
 import io.github.lionblaze55.aquilo.ui.sky.WeatherBackground
 import io.github.lionblaze55.aquilo.ui.sky.drawRealMoon
 import io.github.lionblaze55.aquilo.ui.sky.skyGradient
@@ -98,7 +97,7 @@ class ScreenshotTest {
     /** Renders [content] full screen and saves it as app/build/screens/[name].png. */
     private fun shot(name: String, content: @Composable () -> Unit) {
         Landscape.synchronous = true
-        MoonRender.context = ApplicationProvider.getApplicationContext()
+        startAquilo()
         rule.setContent { AquiloTheme { content() } }
         rule.waitForIdle()
         val view = rule.activity.window.decorView
@@ -228,13 +227,15 @@ class ScreenshotTest {
     /** Saved places list. */
     @Test
     fun locations() {
-        val list = listOf(Fixture.bundle(2, true), Fixture.bundle(63, false, "London", current = false), Fixture.bundle(0, true, "Phoenix", current = false), Fixture.bundle(73, true, "Denver", current = false))
+        val list = listOf(Fixture.bundle(2, true), Fixture.bundle(63, false, "London", current = false),
+            Fixture.bundle(0, true, "Phoenix", current = false), Fixture.bundle(73, true, "Denver", current = false))
         val f = Fmt(Fixture.settings)
         shot("08_locations") {
             ListScreen("Manage locations", {}) {
                 item {
                     Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        list.forEachIndexed { i, b -> Box(Modifier.height(108.dp)) { LocationCard(b.place, b, f, false, i == 3, i == 3, Modifier, {}, {}) } }
+                        list.forEachIndexed { i, b -> Box(Modifier.height(108.dp)) { LocationCard(b.place, b, f, false, i == 3, i == 3,
+                            Modifier, {}, {}) } }
                     }
                 }
             }
@@ -263,7 +264,8 @@ class ScreenshotTest {
     /** The side drawer. */
     @Test
     fun drawer() {
-        val list = listOf(Fixture.bundle(2, true), Fixture.bundle(63, false, "London", current = false), Fixture.bundle(0, true, "Phoenix", current = false))
+        val list = listOf(Fixture.bundle(2, true), Fixture.bundle(63, false, "London", current = false),
+            Fixture.bundle(0, true, "Phoenix", current = false))
         shot("12_drawer") {
             Box(Modifier.fillMaxSize().background(Color(0xFF1F3A63))) {
                 Drawer(list.map { it.place }, list.associateBy { it.place.id }, Fixture.settings, 0, actions, {}, { it() }, {}, {})
@@ -291,7 +293,8 @@ class ScreenshotTest {
         val cells = listOf(
             Cell("Clear · noon", Sky.CLEAR, 45f, 0.5f), Cell("Clear · morning", Sky.CLEAR, 12f, 0.2f), Cell("Clear · golden", Sky.CLEAR, 3f, 0.92f),
             Cell("Clear · dusk", Sky.CLEAR, -3f, 1f), Cell("Clear · blue hour", Sky.CLEAR, -9f, 1f), Cell("Clear · night", Sky.CLEAR, -25f, 0.5f),
-            Cell("Partly · day", Sky.PARTLY, 30f, 0.4f), Cell("Partly · golden", Sky.PARTLY, 4f, 0.1f), Cell("Partly · night", Sky.PARTLY, -20f, 0.5f),
+            Cell("Partly · day", Sky.PARTLY, 30f, 0.4f), Cell("Partly · golden", Sky.PARTLY, 4f, 0.1f), Cell("Partly · night", Sky.PARTLY,
+                -20f, 0.5f),
             Cell("Cloudy · day", Sky.CLOUDY, 30f, 0.5f), Cell("Rain · day", Sky.RAIN, 25f, 0.5f), Cell("Rain · night", Sky.RAIN, -20f, 0.5f),
             Cell("Thunder", Sky.THUNDER, 20f, 0.5f), Cell("Snow · day", Sky.SNOW, 20f, 0.5f), Cell("Fog · morning", Sky.FOG, 6f, 0.3f),
         )
@@ -304,7 +307,8 @@ class ScreenshotTest {
                                 WeatherBackground(c.sky, c.alt < -6f, false, animated = false, sunAlt = c.alt, sunPos = c.pos, moonPhase = 0.35f)
                                 Column(Modifier.padding(8.dp)) {
                                     Text(c.label, color = Color.White, fontSize = TextUnit(10f, TextUnitType.Sp))
-                                    Text("21°", color = Color.White, fontSize = TextUnit(34f, TextUnitType.Sp), modifier = Modifier.padding(top = 70.dp))
+                                    Text("21°", color = Color.White, fontSize = TextUnit(34f, TextUnitType.Sp),
+                                        modifier = Modifier.padding(top = 70.dp))
                                 }
                             }
                         }
@@ -379,7 +383,8 @@ class ScreenshotTest {
         at(21.0)
         val b = Fixture.bundle(0, false)
         val today = java.time.LocalDate.of(2026, 12, 18)
-        val days = java.time.temporal.ChronoUnit.DAYS.between(today, today.withMonth(6).withDayOfMonth(20).let { if (it.isBefore(today)) it.plusYears(1) else it }).toFloat()
+        val days = java.time.temporal.ChronoUnit.DAYS.between(today,
+            today.withMonth(6).withDayOfMonth(20).let { if (it.isBefore(today)) it.plusYears(1) else it }).toFloat()
         shot("15h_moon_lover_long") {
             Box(Modifier.fillMaxSize()) {
                 WeatherBackground(Sky.CLEAR, true, false, animated = false, sunAlt = -18f)

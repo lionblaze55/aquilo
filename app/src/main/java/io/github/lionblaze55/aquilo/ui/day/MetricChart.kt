@@ -59,15 +59,19 @@ private enum class Metric(
 ) {
     TEMP("Temperature", Color(0xFFFFC46B), value = { h, f -> f.tempValue(h.temp).toDouble() }, text = { h, f -> f.temp(h.temp) }),
     FEELS("Feels like", Color(0xFFFFC46B), value = { h, f -> f.tempValue(h.feelsLike).toDouble() }, text = { h, f -> f.temp(h.feelsLike) }),
-    PRECIP("Precipitation", PrecipBlue, fromZero = true, value = { h, _ -> h.precip }, text = { h, f -> "${f.precip(h.precip)} · ${h.precipProb.coerceAtLeast(0)}%" }),
+    PRECIP("Precipitation", PrecipBlue, fromZero = true, value = { h, _ -> h.precip },
+        text = { h, f -> "${f.precip(h.precip)} · ${h.precipProb.coerceAtLeast(0)}%" }),
     WIND("Wind", Color(0xFF9FE3C9), fromZero = true, value = { h, _ -> h.windSpeed },
         text = { h, f -> "${f.wind(h.windSpeed)} ${Fmt.compass(h.windDir)} · gusts ${f.windValue(h.windGust)}" }),
-    UV("UV index", Color(0xFFC89BFF), fromZero = true, value = { h, _ -> h.uv }, text = { h, _ -> "${h.uv.roundToInt()} · ${Summary.uvLevel(h.uv)}" }),
+    UV("UV index", Color(0xFFC89BFF), fromZero = true, value = { h, _ -> h.uv },
+        text = { h, _ -> "${h.uv.roundToInt()} · ${Summary.uvLevel(h.uv)}" }),
     HUMIDITY("Humidity", Color(0xFF7FD3FF), fromZero = true, max = 100.0, value = { h, _ -> h.humidity.toDouble() },
         text = { h, f -> "${h.humidity}% · dew point ${f.temp(h.dewPoint)}" }),
     PRESSURE("Pressure", Color.White, value = { h, _ -> h.pressure }, text = { h, f -> f.pressure(h.pressure) }),
-    VISIBILITY("Visibility", Color(0xFFD7E3F0), value = { h, _ -> h.visibility }, text = { h, f -> if (h.visibility.isNaN()) "--" else f.dist(h.visibility) }),
-    CLOUDS("Cloud cover", Color(0xFFCAD3DE), fromZero = true, max = 100.0, value = { h, _ -> h.cloudCover.toDouble() }, text = { h, _ -> "${h.cloudCover}%" }),
+    VISIBILITY("Visibility", Color(0xFFD7E3F0), value = { h, _ -> h.visibility },
+        text = { h, f -> if (h.visibility.isNaN()) "--" else f.dist(h.visibility) }),
+    CLOUDS("Cloud cover", Color(0xFFCAD3DE), fromZero = true, max = 100.0, value = { h, _ -> h.cloudCover.toDouble() },
+        text = { h, _ -> "${h.cloudCover}%" }),
 }
 
 /** A chart of one value across the day, with buttons to pick which one. */
@@ -105,7 +109,8 @@ private fun Chart(b: WeatherBundle, hours: List<HourlyPoint>, f: Fmt, is24h: Boo
     fun hourAt(x: Float, width: Int) = (x / width * hours.size).toInt().coerceIn(0, hours.lastIndex)
     Canvas(
         Modifier.fillMaxWidth().height(150.dp)
-            .pointerInput(hours) { detectDragGestures(onDragStart = { onTouch(hourAt(it.x, size.width)) }) { change, _ -> onTouch(hourAt(change.position.x, size.width)) } }
+            .pointerInput(hours) { detectDragGestures(onDragStart = { onTouch(hourAt(it.x,
+                size.width)) }) { change, _ -> onTouch(hourAt(change.position.x, size.width)) } }
             .pointerInput(hours) { detectTapGestures { onTouch(hourAt(it.x, size.width)) } }
     ) {
         val h = size.height - 20.dp.toPx()
@@ -133,10 +138,12 @@ private fun Chart(b: WeatherBundle, hours: List<HourlyPoint>, f: Fmt, is24h: Boo
 private fun DrawScope.drawRain(tops: List<Offset>, hours: List<HourlyPoint>, step: Float, h: Float, touched: Int?) {
     tops.forEachIndexed { i, p ->
         val bar = (h - p.y).coerceAtLeast(if (hours[i].precip > 0) 2.dp.toPx() else 0f)
-        drawRoundRect(PrecipBlue.copy(alpha = if (touched == i) 1f else 0.8f), Offset(p.x - step * 0.32f, h - bar), Size(step * 0.64f, bar), CornerRadius(3.dp.toPx()))
+        drawRoundRect(PrecipBlue.copy(alpha = if (touched == i) 1f else 0.8f), Offset(p.x - step * 0.32f, h - bar), Size(step * 0.64f, bar),
+            CornerRadius(3.dp.toPx()))
     }
     val chance = Path().apply {
-        tops.forEachIndexed { i, p -> (h - hours[i].precipProb.coerceAtLeast(0) / 100f * h).let { y -> if (i == 0) moveTo(p.x, y) else lineTo(p.x, y) } }
+        tops.forEachIndexed { i, p -> (h - hours[i].precipProb.coerceAtLeast(0) / 100f * h).let { y -> if (i == 0) moveTo(p.x,
+            y) else lineTo(p.x, y) } }
     }
     drawPath(chance, Color.White.copy(alpha = 0.5f), style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round))
 }

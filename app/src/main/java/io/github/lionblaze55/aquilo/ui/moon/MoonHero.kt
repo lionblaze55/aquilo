@@ -185,7 +185,8 @@ private fun Moon(now: Long, offsetDays: Float, daylight: Float, modifier: Modifi
             // A soft dark pool behind the moon at night. By day it sits straight on the blue.
             val pool = (r * 1.9f).coerceAtMost(size.width / 2f)
             if (daylight < 0.99f) {
-                drawCircle(Brush.radialGradient(listOf(Color(0x66000814).copy(alpha = 0.4f * (1f - daylight)), Color.Transparent), center, pool), pool, center)
+                drawCircle(Brush.radialGradient(listOf(Color(0x66000814).copy(alpha = 0.4f * (1f - daylight)), Color.Transparent), center,
+                    pool), pool, center)
             }
             drawRealMoon(phase.value, center, r, glow, tilt, quick = phase.isRunning, daylight = daylight)
         }
@@ -205,7 +206,8 @@ private fun MoonFacts(night: MoonNight, distUnit: DistUnit) {
     val is24h = DateFormat.is24HourFormat(LocalContext.current)
     val moon = night.illumination
     val distance = if (distUnit == DistUnit.MI) night.distanceKm / 1.609344 else night.distanceKm
-    Text(Astronomy.phaseName(moon.phase), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Light, style = TextStyle(shadow = HeaderShadow))
+    Text(Astronomy.phaseName(moon.phase), color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Light,
+        style = TextStyle(shadow = HeaderShadow))
     Text("${(moon.fraction * 100).roundToInt()}% illuminated · ${"%.1f".format(moon.phase * SYNODIC_DAYS)} days old",
         color = TextDim, fontSize = 15.sp, modifier = Modifier.padding(top = 2.dp))
     Row(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {

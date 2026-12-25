@@ -62,7 +62,8 @@ object Notifier {
 
     /** Whether notifications may be posted: permission granted (Android 13+) and not blocked. */
     private fun allowed(ctx: Context): Boolean =
-        (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
+        (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx,
+            Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
             NotificationManagerCompat.from(ctx).areNotificationsEnabled()
 
     /** Shows a notification, if we're allowed to. */
@@ -135,7 +136,8 @@ object Notifier {
             .setLargeIcon(WeatherIconPainter.bitmap(Conditions.icon(d.code, true), 128))
             .setContentTitle("Today in ${b.place.name}: ${f.temp(d.tMax)} / ${f.temp(d.tMin)}")
             .setContentText(Summary.dailyLine(b, f))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(Summary.dailyLine(b, f) + "\n" + Summary.headline(b, f, DateFormat.is24HourFormat(ctx))))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(Summary.dailyLine(b, f) + "\n" + Summary.headline(b, f,
+                DateFormat.is24HourFormat(ctx))))
             .setAutoCancel(true)
             .setContentIntent(openIntent(ctx, b.place.id, 2))
             .build()

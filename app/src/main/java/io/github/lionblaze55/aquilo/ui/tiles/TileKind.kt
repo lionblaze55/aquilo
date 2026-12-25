@@ -68,7 +68,8 @@ internal interface TileInfo {
 }
 
 /** Today at one place: everything a page needs to know. */
-internal class Today(val bundle: WeatherBundle, val settings: AppSettings, val daily: DailyPoint, val hours: List<HourlyPoint>, val start: Long, val is24h: Boolean) {
+internal class Today(val bundle: WeatherBundle, val settings: AppSettings, val daily: DailyPoint, val hours: List<HourlyPoint>,
+    val start: Long, val is24h: Boolean) {
     val format = Fmt(settings)
     val times = hours.map { it.time }
 

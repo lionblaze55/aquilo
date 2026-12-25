@@ -26,9 +26,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.lionblaze55.aquilo.AquiloApp
 import io.github.lionblaze55.aquilo.data.Motion
 import io.github.lionblaze55.aquilo.data.WeatherBundle
@@ -104,7 +104,8 @@ private fun screenChange(motion: Motion, forward: Boolean): ContentTransform {
     return when (motion) {
         Motion.OFF -> EnterTransition.None togetherWith ExitTransition.None
         Motion.REDUCED -> fadeIn(tween(180)) togetherWith fadeOut(tween(120))
-        Motion.FULL -> (slideInHorizontally(tween(420, easing = EaseOutSmooth)) { side * it / 5 } + fadeIn(tween(300, easing = EaseOutSmooth))) togetherWith
+        Motion.FULL -> (slideInHorizontally(tween(420, easing = EaseOutSmooth)) { side * it / 5 } + fadeIn(tween(300,
+            easing = EaseOutSmooth))) togetherWith
             (slideOutHorizontally(tween(420, easing = EaseOutSmooth)) { -side * it / 8 } + fadeOut(tween(220)))
     }
 }

@@ -103,7 +103,8 @@ fun UpdateCard(
         }
         when {
             downloading -> {
-                LinearProgressIndicator({ progress }, Modifier.fillMaxWidth().padding(top = 4.dp), color = Color.White, trackColor = Color.White.copy(alpha = 0.2f))
+                LinearProgressIndicator({ progress }, Modifier.fillMaxWidth().padding(top = 4.dp), color = Color.White,
+                    trackColor = Color.White.copy(alpha = 0.2f))
                 Text("Downloading… ${(progress * 100).toInt()}%", color = TextDim, fontSize = 13.sp)
             }
             ready -> Text("Downloaded and ready to install.", color = TextDim, fontSize = 13.sp)

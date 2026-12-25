@@ -11,6 +11,7 @@ import io.github.lionblaze55.aquilo.data.HourlyPoint
 import io.github.lionblaze55.aquilo.data.Summary
 import io.github.lionblaze55.aquilo.data.WeatherBundle
 
+/** Visibility. See [TileInfo] for what each part is. */
 internal object VisibilityTile : TileInfo {
     override val about = "Visibility is how far away you can clearly make out things like buildings and hills. " +
         "Fog, mist, haze, rain and snow all bring it down."

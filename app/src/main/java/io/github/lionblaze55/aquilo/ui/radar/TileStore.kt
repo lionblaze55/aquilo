@@ -148,7 +148,8 @@ internal class TileStore(
             val tile = saved ?: run {
                 val bytes = fetch(w.source.url(w.pos.z, w.pos.wrappedX, w.pos.y))
                 at = now
-                decode(bytes, at).also { runCatching { dir.mkdirs(); val part = File(dir, file.name + ".part"); part.writeBytes(bytes); part.renameTo(file) } }
+                decode(bytes, at).also { runCatching { dir.mkdirs(); val part = File(dir,
+                    file.name + ".part"); part.writeBytes(bytes); part.renameTo(file) } }
             }
             memory.put(w.key, tile)
             synchronized(lock) { failures -= w.key }

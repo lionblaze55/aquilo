@@ -51,7 +51,8 @@ internal object SkyArt {
             val m = Matrix().apply { setRotate(i * 60f, c0, c0) }
             val a = android.graphics.Path()
             a.moveTo(c0, c0); a.lineTo(c0, c0 - arm)
-            val branches = when (design) { 0 -> listOf(0.35f to 0.26f, 0.55f to 0.22f, 0.75f to 0.14f); 1 -> listOf(0.5f to 0.18f); else -> listOf(0.62f to 0.2f) }
+            val branches = when (design) { 0 -> listOf(0.35f to 0.26f, 0.55f to 0.22f,
+                0.75f to 0.14f); 1 -> listOf(0.5f to 0.18f); else -> listOf(0.62f to 0.2f) }
             branches.forEach { (at, len) ->
                 val y = c0 - arm * at
                 val l = arm * len
@@ -152,7 +153,8 @@ internal object SkyArt {
     private fun fogBitmap(): Bitmap {
         val bmp = Bitmap.createBitmap(1000, 200, Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(bmp)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; maskFilter = BlurMaskFilter(30f, BlurMaskFilter.Blur.NORMAL) }
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; maskFilter = BlurMaskFilter(30f,
+            BlurMaskFilter.Blur.NORMAL) }
         c.drawRoundRect(RectF(60f, 70f, 940f, 130f), 30f, 30f, p)
         p.alpha = 150
         c.drawRoundRect(RectF(240f, 40f, 700f, 90f), 25f, 25f, p)
@@ -163,7 +165,8 @@ internal object SkyArt {
     private fun bokehBitmap(): Bitmap {
         val bmp = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(32f, 32f, 32f, intArrayOf(0xFFFFFFFF.toInt(), 0xAAFFFFFF.toInt(), 0x00FFFFFF), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+            shader = RadialGradient(32f, 32f, 32f, intArrayOf(0xFFFFFFFF.toInt(), 0xAAFFFFFF.toInt(), 0x00FFFFFF),
+                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
         }
         android.graphics.Canvas(bmp).drawCircle(32f, 32f, 32f, p)
         return bmp
@@ -173,7 +176,8 @@ internal object SkyArt {
     private fun streakBitmap(): Bitmap {
         val bmp = Bitmap.createBitmap(4, 160, Bitmap.Config.ARGB_8888)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, 0f, 0f, 160f, intArrayOf(0x00FFFFFF, 0x88FFFFFF.toInt(), 0xEEFFFFFF.toInt()), floatArrayOf(0f, 0.7f, 1f), Shader.TileMode.CLAMP)
+            shader = LinearGradient(0f, 0f, 0f, 160f, intArrayOf(0x00FFFFFF, 0x88FFFFFF.toInt(), 0xEEFFFFFF.toInt()),
+                floatArrayOf(0f, 0.7f, 1f), Shader.TileMode.CLAMP)
         }
         android.graphics.Canvas(bmp).drawRoundRect(RectF(0f, 0f, 4f, 160f), 2f, 2f, p)
         return bmp

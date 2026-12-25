@@ -38,6 +38,7 @@ private fun trend(before: Double?, now: Double): String = when {
 /** The trend over the 3 hours before point [i] in the chart. */
 private fun Today.trendAt(i: Int): String = trend(hours.getOrNull(i - 3)?.pressure, hour(i).pressure)
 
+/** Pressure. See [TileInfo] for what each part is. */
 internal object PressureTile : TileInfo {
     override val about = "Air pressure is the weight of the air above you. Falling pressure often means cloud, wind or rain is coming. " +
         "Rising pressure usually brings calmer and clearer weather."

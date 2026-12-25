@@ -38,6 +38,7 @@ private val Beaufort = listOf(
     "Hurricane force" to "Severe and widespread damage.",
 )
 
+/** Wind. See [TileInfo] for what each part is. */
 internal object WindTile : TileInfo {
     override val about = "Wind speed is the average over a few minutes, measured 10 m above the ground. Gusts are short bursts " +
         "that can be much stronger. The direction is where the wind is coming from."
@@ -85,7 +86,8 @@ internal object WindTile : TileInfo {
             Column(Modifier.padding(start = 18.dp).weight(1f)) {
                 Text("Force $force · $name", color = Color.White, fontSize = 17.sp)
                 Text(effect, color = TextDim, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp))
-                Text("Coming from the ${Fmt.compass(h.windDir)} (${h.windDir}°)", color = TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                Text("Coming from the ${Fmt.compass(h.windDir)} (${h.windDir}°)", color = TextDim, fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 8.dp))
             }
         }
     }

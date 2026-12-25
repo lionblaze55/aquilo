@@ -27,7 +27,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Place as PlaceIcon
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
@@ -78,7 +78,8 @@ internal fun Drawer(
                 IconButton(onClick = { onAction(actions.openSettings) }) { Icon(Icons.Filled.Settings, "Settings", tint = c.text) }
             }
             Spacer(Modifier.height(14.dp))
-            Text("Favourite locations", color = c.subText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 30.dp, bottom = 8.dp))
+            Text("Favourite locations", color = c.subText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 30.dp, bottom = 8.dp))
             ListGroup {
                 places.forEachIndexed { i, p -> DrawerPlace(p, weather[p.id], f, i == current) { onSelect(i) } }
                 if (places.isEmpty()) Text("No locations yet", color = c.subText, modifier = Modifier.padding(20.dp))
@@ -87,7 +88,7 @@ internal fun Drawer(
             ListGroup {
                 DrawerRow(Icons.AutoMirrored.Filled.List, "Manage locations") { onAction(actions.openLocations) }
                 DrawerRow(Icons.Filled.Add, "Add location") { onAction(actions.openSearch) }
-                DrawerRow(Icons.Filled.Place, "Radar & satellite") { onAction(onRadar) }
+                DrawerRow(Icons.Filled.PlaceIcon, "Radar & satellite") { onAction(onRadar) }
                 DrawerRow(Icons.Filled.Share, "Share weather") { onAction(onShare) }
             }
             Spacer(Modifier.height(14.dp))
@@ -118,9 +119,11 @@ private fun DrawerPlace(p: Place, b: WeatherBundle?, f: Fmt, selected: Boolean, 
         if (b != null) WeatherIcon(Conditions.icon(b.current.code, !b.isNightNow), Modifier.size(32.dp)) else Spacer(Modifier.size(32.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(p.name, color = if (selected) c.accent else c.text, fontSize = 16.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                Text(p.name, color = if (selected) c.accent else c.text, fontSize = 16.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
-                if (p.isCurrent) Icon(Icons.Filled.LocationOn, "Current location", tint = c.subText, modifier = Modifier.padding(start = 3.dp).size(14.dp))
+                if (p.isCurrent) Icon(Icons.Filled.LocationOn, "Current location", tint = c.subText,
+                    modifier = Modifier.padding(start = 3.dp).size(14.dp))
             }
             b?.todayDaily?.let { Text("${f.temp(it.tMax)} / ${f.temp(it.tMin)}", color = c.subText, fontSize = 13.sp) }
         }
@@ -132,7 +135,8 @@ private fun DrawerPlace(p: Place, b: WeatherBundle?, f: Fmt, selected: Boolean, 
 @Composable
 private fun DrawerRow(icon: ImageVector, label: String, onClick: () -> Unit) {
     val c = LocalListColors.current
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = c.subText, modifier = Modifier.size(22.dp))
         Text(label, color = c.text, fontSize = 16.sp, modifier = Modifier.padding(start = 16.dp))
     }

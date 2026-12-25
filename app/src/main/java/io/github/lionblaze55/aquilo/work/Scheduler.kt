@@ -51,7 +51,8 @@ object Scheduler {
      * its next run is changed (new settings, or [DailyWorker] booking tomorrow's).
      */
     internal fun scheduleDaily(ctx: Context, hour: Int, move: Boolean) {
-        val at = nextDaily(LocalDateTime.ofInstant(Clock.instant(), ZoneId.systemDefault()), hour).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val at = nextDaily(LocalDateTime.ofInstant(Clock.instant(), ZoneId.systemDefault()),
+            hour).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(
             DAILY, if (move) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<DailyWorker>(24, TimeUnit.HOURS).setNextScheduleTimeOverride(at).build(),

@@ -65,11 +65,11 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.lionblaze55.aquilo.data.Clock
 import io.github.lionblaze55.aquilo.data.Place
@@ -258,7 +258,8 @@ private fun RadarControls(player: RadarPlayer) {
 /** The round play and pause button. */
 @Composable
 private fun PlayButton(playing: Boolean, onClick: () -> Unit) {
-    Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White).clickable(onClickLabel = if (playing) "Pause" else "Play", onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White).clickable(onClickLabel = if (playing) "Pause" else "Play",
+        onClick = onClick), contentAlignment = Alignment.Center) {
         if (!playing) Icon(Icons.Filled.PlayArrow, "Play", tint = DarkOnWhite)
         else Canvas(Modifier.size(14.dp)) {
             val bar = Size(size.width * 0.33f, size.height)

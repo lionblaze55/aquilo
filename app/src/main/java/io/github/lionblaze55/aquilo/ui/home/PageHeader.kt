@@ -53,14 +53,17 @@ internal fun PageHeader(b: WeatherBundle, f: Fmt, is24h: Boolean, error: String?
         horizontalAlignment = Alignment.Start,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (b.place.isCurrent) Icon(Icons.Filled.LocationOn, "Current location", tint = Color.White, modifier = Modifier.size(18.dp).padding(end = 2.dp))
-            Text(b.place.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            if (b.place.isCurrent) Icon(Icons.Filled.LocationOn, "Current location", tint = Color.White,
+                modifier = Modifier.size(18.dp).padding(end = 2.dp))
+            Text(b.place.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 300.dp), style = shadow)
         }
         Spacer(Modifier.weight(0.35f))
         // Capped so huge accessibility font sizes don't push the temperature off-screen.
         val bigTemp = (if (compact) 64f else 88f).let { (it / LocalDensity.current.fontScale * LocalDensity.current.fontScale.coerceAtMost(1.15f)).sp }
-        Text(f.temp(c.temp), color = Color.White, fontSize = bigTemp, fontWeight = FontWeight.Light, lineHeight = bigTemp, style = shadow, maxLines = 1)
+        Text(f.temp(c.temp), color = Color.White, fontSize = bigTemp, fontWeight = FontWeight.Light, lineHeight = bigTemp, style = shadow,
+            maxLines = 1)
         Text(Conditions.describe(c.code, !b.isNightNow), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, style = shadow,
             modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(10.dp))
@@ -69,7 +72,8 @@ internal fun PageHeader(b: WeatherBundle, f: Fmt, is24h: Boolean, error: String?
         val now = remember(b.fetchedAt, Clock.nowMs() / 60_000) {
             Clock.instant().atZone(b.zone).format(DateTimeFormatter.ofPattern(if (is24h) "EEE, HH:mm" else "EEE, h:mm a", Locale.getDefault()))
         }
-        Text(error ?: now, color = if (error != null) Color(0xFFFFD1D1) else Color.White, fontSize = 15.sp, style = shadow, modifier = Modifier.padding(top = 2.dp))
+        Text(error ?: now, color = if (error != null) Color(0xFFFFD1D1) else Color.White, fontSize = 15.sp, style = shadow,
+            modifier = Modifier.padding(top = 2.dp))
         Spacer(Modifier.weight(1f))
     }
 }

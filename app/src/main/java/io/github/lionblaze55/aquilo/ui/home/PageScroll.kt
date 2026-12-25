@@ -76,7 +76,8 @@ internal fun rememberPageScroll(moonMode: Boolean, headerHeight: Dp): PageScroll
     val state = rememberScrollState()
     val moonHeight = moonHeight()
     val density = LocalDensity.current
-    return remember(moonMode, moonHeight, headerHeight, density) { with(density) { PageScroll(state, moonMode, moonHeight, 12.dp.toPx(), headerHeight.toPx()) } }
+    return remember(moonMode, moonHeight, headerHeight,
+        density) { with(density) { PageScroll(state, moonMode, moonHeight, 12.dp.toPx(), headerHeight.toPx()) } }
 }
 
 /** The moon fills the window down to the bottom bar, so its slider is near the bottom of the screen. */

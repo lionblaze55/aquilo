@@ -37,7 +37,8 @@ private fun cloudWord(percent: Int) = when {
 /** From sunny yellow at 0% cloud to grey at 100%. */
 private fun cloudColor(percent: Float): Color {
     val t = percent / 100
-    return Color(Sunny.red + (Cloudy.red - Sunny.red) * t, Sunny.green + (Cloudy.green - Sunny.green) * t, Sunny.blue + (Cloudy.blue - Sunny.blue) * t, 1f)
+    return Color(Sunny.red + (Cloudy.red - Sunny.red) * t, Sunny.green + (Cloudy.green - Sunny.green) * t,
+        Sunny.blue + (Cloudy.blue - Sunny.blue) * t, 1f)
 }
 
 /** The part of the daylight with sunshine (0..1), or null when the forecast doesn't say. */
@@ -47,6 +48,7 @@ private val DailyPoint.sunnyShare: Float?
 /** Whether the middle of an hour is between sunrise and sunset. */
 private fun Today.isLight(h: HourlyPoint) = h.time + 1800 in daily.sunrise..daily.sunset
 
+/** Sunshine, or cloud cover if the forecast has no sunshine. See [TileInfo] for what each part is. */
 internal object SunshineTile : TileInfo {
     override val about = "Sunshine is the time the sun shines straight down without thick cloud in the way. " +
         "Cloud cover is how much of the sky is hidden. Night hours are shaded on the chart."

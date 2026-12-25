@@ -152,7 +152,8 @@ private fun PageContent(b: WeatherBundle, settings: AppSettings, actions: HomeAc
         if (b.todayDaily != null) MoonCard(b, is24h) {
             if (!settings.moonMode) actions.openMoon(id)
             // In Moon mode the moon is already at the top, so glide back up to it.
-            else scope.launch { if (motion == Motion.OFF) scroll.state.scrollTo(0) else scroll.state.animateScrollTo(0, tween(750, easing = EaseOutSmooth)) }
+            else scope.launch { if (motion == Motion.OFF) scroll.state.scrollTo(0) else scroll.state.animateScrollTo(0,
+                tween(750, easing = EaseOutSmooth)) }
         }
         RadarCard { actions.openRadar(id) }
         Footer(b, is24h)

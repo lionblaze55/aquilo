@@ -58,7 +58,8 @@ class SettingsTest {
         }
         SettingsStore(ctx).update { changed }
         val after = fields(SettingsStore(ctx).value)
-        fields(changed).forEach { (name, value) -> assertEquals("\"$name\" isn't saved. Add it to ALL_SETTINGS in data/Settings.kt", value, after[name]) }
+        fields(changed).forEach { (name, value) -> assertEquals("\"$name\" isn't saved. Add it to ALL_SETTINGS in data/Settings.kt", value,
+            after[name]) }
     }
 
     /** No two settings share a key. */

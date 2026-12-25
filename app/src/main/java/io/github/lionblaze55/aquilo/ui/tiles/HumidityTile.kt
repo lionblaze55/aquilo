@@ -31,6 +31,7 @@ private fun dewComfort(dew: Double): Pair<String, Int> = when {
     else -> "Oppressive" to 4
 }
 
+/** Humidity. See [TileInfo] for what each part is. */
 internal object HumidityTile : TileInfo {
     override val about = "Relative humidity is how much water the air holds compared with the most it could hold at that temperature. " +
         "The dew point is a better guide to how muggy it feels. The higher it is, the stickier the air."
@@ -46,7 +47,8 @@ internal object HumidityTile : TileInfo {
             val gap = 3.dp.toPx(); val w = (size.width - gap * 9) / 10
             for (i in 0 until 10) {
                 val on = (i + 1) * 10 <= humidity + 5
-                drawRoundRect(if (on) PrecipBlue else Color.White.copy(alpha = 0.18f), Offset(i * (w + gap), 0f), Size(w, size.height), CornerRadius(3.dp.toPx()))
+                drawRoundRect(if (on) PrecipBlue else Color.White.copy(alpha = 0.18f), Offset(i * (w + gap), 0f), Size(w, size.height),
+                    CornerRadius(3.dp.toPx()))
             }
         }
         Footnote(Summary.humidityText(b.current, f))
