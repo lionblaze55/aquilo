@@ -19,8 +19,6 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import org.json.JSONArray
-import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -43,37 +41,16 @@ class RefreshSpeedTest {
     /** Puts the real network back. */
     @After fun tearDown() { Http.fakeNet = null }
 
-    /** A forecast response with every field the app asked for in [url]. */
-    private fun forecast(url: String, visibility: Boolean): String {
-        val start = java.time.LocalDate.now(java.time.ZoneId.of("America/New_York")).minusDays(1).atStartOfDay(java.time.ZoneId.of("America/New_York")).toEpochSecond()
-        /** The names listed after [key] in the address. */
-        fun names(key: String) = url.substringAfter("&$key=").substringBefore("&").split(",")
-        /** Values for [n] steps of [step] seconds. */
-        fun block(key: String, n: Int, step: Long) = JSONObject().put("time", JSONArray((0 until n).map { start + it * step })).also { o ->
-            names(key).forEach { name -> o.put(name, JSONArray((0 until n).map { i ->
-                when { name == "visibility" && !visibility -> JSONObject.NULL; name == "sunrise" -> start + i * 86400 + 28000; name == "sunset" -> start + i * 86400 + 61000; else -> 10 } })) }
-        }
-        val cur = JSONObject().put("time", System.currentTimeMillis() / 1000)
-        names("current").forEach { cur.put(it, if (it == "visibility" && !visibility) JSONObject.NULL else 10) }
-        return JSONObject().put("timezone", "America/New_York").put("utc_offset_seconds", -18000).put("current", cur)
-            .put("hourly", block("hourly", 360, 3600)).apply { if ("&daily=" in url) put("daily", block("daily", 15, 86400)) }.toString()
-    }
-
     /** A network where each service takes the given time. A negative time fails after that long. */
     private fun network(forecastMs: Long, airMs: Long, alertsMs: Long, visibilityMs: Long = 0, hasVisibility: Boolean = true) {
         val began = System.currentTimeMillis()
         Http.fakeNet = { url ->
-            val name = when { "air-quality" in url -> "air"; "weather.gov" in url -> "alerts"; "gfs_seamless" in url -> "visibility"; else -> "forecast" }
+            val name = FakeServices.nameOf(url)
             asked[name] = System.currentTimeMillis() - began
             val ms = when (name) { "air" -> airMs; "alerts" -> alertsMs; "visibility" -> visibilityMs; else -> forecastMs }
             delay(kotlin.math.abs(ms))
             if (ms < 0) throw IOException("failed")
-            when (name) {
-                "air" -> """{"current":{"us_aqi":42}}"""
-                "alerts" -> """{"features":[]}"""
-                "visibility" -> forecast(url, true)
-                else -> forecast(url, hasVisibility)
-            }
+            FakeServices.answer(url, hasVisibility)
         }
     }
 

@@ -52,6 +52,7 @@ internal class ServerBusy(val waitMs: Long) : IOException("Server busy")
 
 /** Downloads one tile. Connections are left open for reuse, which matters with many small files. */
 internal fun downloadTile(url: String): ByteArray {
+    if (Http.fakeNet != null) throw IOException("No internet in tests")
     val conn = URL(url).openConnection() as HttpURLConnection
     conn.connectTimeout = 10_000
     conn.readTimeout = 15_000

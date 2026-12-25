@@ -5,12 +5,9 @@
 package io.github.lionblaze55.aquilo
 
 import android.content.Context
-import android.content.ContextWrapper
 import androidx.test.core.app.ApplicationProvider
-import androidx.work.Configuration
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.lionblaze55.aquilo.work.Scheduler
 import java.time.LocalDateTime
@@ -29,9 +26,7 @@ import org.robolectric.annotation.Config
 class DailyScheduleTest {
     private val ctx: Context get() = ApplicationProvider.getApplicationContext()
 
-    /** A WorkManager that only runs work when a test says so. */
-    @Before fun setUp() = WorkManagerTestInitHelper.initializeTestWorkManager(
-        ctx, Configuration.Builder().setExecutor(SynchronousExecutor()).setTaskExecutor(SynchronousExecutor()).build())
+    @Before fun setUp() { startAquilo() }
 
     /** The one scheduled daily job. */
     private fun job(): WorkInfo = WorkManager.getInstance(ctx).getWorkInfosForUniqueWork("aquilo-daily").get().single()
@@ -62,10 +57,6 @@ class DailyScheduleTest {
 
     /** Running the job books the next one for the exact hour. */
     @Test fun runBooksTheNext() {
-        // The worker reads its settings from AquiloApp, so stand one up without its start-up work.
-        val app = AquiloApp()
-        ContextWrapper::class.java.getDeclaredMethod("attachBaseContext", Context::class.java).apply { isAccessible = true }.invoke(app, ctx)
-        AquiloApp::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, app)
         AquiloApp.settings.update { it.copy(dailyNotification = true, dailyNotificationHour = 8) }
         Scheduler.scheduleDaily(ctx, 7, move = false)
         assertNotEquals(next(8), job().nextScheduleTimeMillis)

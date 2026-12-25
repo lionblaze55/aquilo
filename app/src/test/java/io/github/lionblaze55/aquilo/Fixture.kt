@@ -3,6 +3,12 @@
  */
 package io.github.lionblaze55.aquilo
 
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.test.core.app.ApplicationProvider
+import androidx.work.Configuration
+import androidx.work.testing.SynchronousExecutor
+import androidx.work.testing.WorkManagerTestInitHelper
 import io.github.lionblaze55.aquilo.data.*
 import io.github.lionblaze55.aquilo.data.AirQuality
 import io.github.lionblaze55.aquilo.data.AppSettings
@@ -79,4 +85,18 @@ object Fixture {
             "Snow expected. Total accumulations of 2 to 4 inches.\n\nPlan on slippery road conditions.", "Slow down and use caution while traveling.", "NWS Wilmington OH", now, now + 50000)) else emptyList()
         return WeatherBundle(place, Clock.nowMs() - 4 * 60000, "America/New_York", -18000, "best_match", cur, hourly, daily, minutely, air, al)
     }
+}
+
+/**
+ * Makes an [AquiloApp] for tests that need its settings and places. Background jobs only run when a
+ * test says so. Call onCreate() on it to also do what the app does when it starts.
+ */
+fun startAquilo(): AquiloApp {
+    val ctx = ApplicationProvider.getApplicationContext<Context>()
+    val direct = SynchronousExecutor()
+    WorkManagerTestInitHelper.initializeTestWorkManager(ctx, Configuration.Builder().setExecutor(direct).setTaskExecutor(direct).build())
+    val app = AquiloApp()
+    ContextWrapper::class.java.getDeclaredMethod("attachBaseContext", Context::class.java).apply { isAccessible = true }.invoke(app, ctx)
+    AquiloApp::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, app)
+    return app
 }
