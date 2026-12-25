@@ -2,6 +2,8 @@
  * Checks that every setting is saved, read back and on the settings screen. If you added a setting
  * and one of these fails, the message says which step is missing (see data/Settings.kt).
  */
+@file:Suppress("DEPRECATION")
+
 package io.github.lionblaze55.aquilo
 
 import android.content.Context
@@ -26,7 +28,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /** The settings file and the settings screen. */
-@Suppress("DEPRECATION")
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = android.app.Application::class)
 class SettingsTest {

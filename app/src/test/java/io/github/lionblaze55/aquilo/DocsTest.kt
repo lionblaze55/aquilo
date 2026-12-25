@@ -28,7 +28,7 @@ class DocsTest {
     @Test fun linksWork() {
         val broken = guides.flatMap { file ->
             Regex("""]\(([^)#\s:]*\.md)?(#[^)\s]+)?\)""").findAll(file.readText()).filter { it.value != "]()" }.mapNotNull { link ->
-                val target = if (link.groupValues[1].isEmpty()) file else file.parentFile.resolve(link.groupValues[1])
+                val target = if (link.groupValues[1].isEmpty()) file else file.resolveSibling(link.groupValues[1])
                 val heading = link.groupValues[2].removePrefix("#")
                 val headings = if (target.exists()) target.readLines().filter { it.startsWith("#") }.map { slug(it) } else null
                 if (headings == null || heading.isNotEmpty() && heading !in headings) "${file.name}: ${link.value}" else null

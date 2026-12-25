@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -62,6 +64,12 @@ android {
                 it.systemProperty("robolectric.dependency.dir", "/opt/robo")
             }
             it.maxHeapSize = "3g"
+            // Say why a test failed, since the message names the picture to look at.
+            it.testLogging {
+                events("failed")
+                exceptionFormat = TestExceptionFormat.FULL
+                showStackTraces = false
+            }
             // The same time zone, language and numbers everywhere, so screenshots match on any machine.
             it.systemProperty("user.timezone", "America/New_York")
             it.systemProperty("user.language", "en")
