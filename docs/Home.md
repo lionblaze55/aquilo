@@ -1,29 +1,19 @@
 # Aquilo wiki
 
-Aquilo is a free, open-source Android weather app with a polished, familiar layout and an
-animated painted sky. No ads, no trackers, no API keys.
+Aquilo is a free, open-source Android weather app. No ads, no trackers, no API keys.
 
-These pages live in `docs/` so they're versioned with the code, and they're published as the wiki
-on the website.
+New here? Read [Start here](Start-here.md). It takes you from nothing to a change you can see on
+a phone. After that you'll mostly need [Recipes](Recipes.md).
 
 | Page | What's in it |
 |---|---|
-| [Architecture](Architecture.md) | How the app is put together: data → state → screens, and where each piece lives |
-| [Rendering](Rendering.md) | How the sky, moon, frosted cards, icons and charts are drawn |
-| [Performance](Performance.md) | The rules we follow for smooth 60/120 Hz, and a log of every optimisation and why |
-| [Customizing](Customizing.md) | "I want to change X" → which file and which setting |
-| [Data sources](Data-sources.md) | Every API, its limits and its attribution rules |
-| [Widgets](Widgets.md) | The home-screen widgets and how to add one |
-| [Building and testing](Building-and-testing.md) | Building, screenshot tests, and release-build gotchas |
-| [Releasing](Releasing.md) | How releases and the website are built and published |
+| [Start here](Start-here.md) | Get the code, run it, find your way around and make a change |
+| [Recipes](Recipes.md) | Steps for common jobs: add a setting or tile, fix a crash, replace a weather service |
+| [How it works](Architecture.md) | How weather gets from the internet to the screen |
+| [The sky](The-sky.md) | How the sky and moon are drawn, and how to keep them fast |
+| [Performance](Performance.md) | What we did to make it smooth, and why |
+| [Widgets](Widgets.md) | Home screen widgets and the traps in them |
+| [Data sources](Data-sources.md) | Where the weather comes from, and the rules for using it |
+| [Releasing](Releasing.md) | Making a new version |
 
-The version history is in [CHANGELOG.md](../CHANGELOG.md).
-
-## Conventions
-
-- Every source file starts with a short comment saying what it's for, and every class, object and
-  function has a comment saying what it does.
-- Values meant to be tweaked by hand are marked **`HAND-TUNING`** in the code. Search for it.
-- Anything subtle (a workaround, a performance trick, a licence condition) has a comment saying *why*,
-  not just *what*.
-- When you make something faster, add a line to the log in [Performance](Performance.md).
+These pages are the files in `docs/`, so they change together with the code.

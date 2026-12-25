@@ -41,8 +41,7 @@ updates install over the top.
 - **Moon lover** (Settings › Display): adds this moon's traditional name
   (Wolf, Snow, Harvest, Hunter's… plus Blue moons and Supermoons) with its crystal, herb and colour,
   what tonight's phase is good for with a small ritual to try, the sign the moon is in, and the
-  next festival on the Wheel of the Year. All folk tradition, no gods; the text is in
-  `data/MoonLore.kt` and easy to edit. It follows whichever night you pick on the timeline. It sits above the timeline as a slim row of
+  next festival on the Wheel of the Year. All folk tradition, no gods. It follows whichever night you pick on the timeline. It sits above the timeline as a slim row of
   four buttons (Moon, Energy, Sign, Wheel) showing the headline; tap one and its details slide up
   over the moon.
 - One scene behind all pages cross-fades as you swipe between cities.
@@ -94,13 +93,13 @@ updates install over the top.
 - Sent as both the legacy `WeatherJson`/`WeatherSecondaryJson` extras and the newer gzipped `WeatherGz` extra.
 - Toggle it, or send now, under Settings › Connected devices.
 
-## Documentation
+## Helping out
 
-The project wiki lives in [`docs/`](docs/Home.md) and is published on the
-[website](https://lionblaze55.github.io/aquilo/wiki/): architecture, how the sky and moon are drawn,
-the performance rules and log, where to change things (values marked `HAND-TUNING` in the code),
-data sources and their limits, widgets, building and testing, and how releases are made. Version history is in
-[CHANGELOG.md](CHANGELOG.md).
+[Start here](docs/Start-here.md) takes you from nothing to your first change, and
+[Recipes](docs/Recipes.md) has steps for common jobs like adding a setting, a tile or a widget. The
+rest of the guides are in [`docs/`](docs/Home.md) and on the
+[website](https://lionblaze55.github.io/aquilo/wiki/). What changed in each version is in the
+[changelog](CHANGELOG.md).
 
 ## Data sources
 
@@ -120,32 +119,15 @@ All attributions are shown in the app (main screen footer, radar map, About).
 
 ## Building
 
-Requirements: JDK 17+ and the Android SDK (platform 35).
+You need JDK 17 or newer and the Android SDK (platform 35).
 
 ```
-./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
-./gradlew assembleRelease    # minified; signed with the release key if configured, else the debug key
+./gradlew assembleDebug                    # a test build, in app/build/outputs/apk/debug/
+./gradlew testDebugUnitTest lintDebug      # all checks
 ```
 
-Official releases are built and signed by GitHub Actions when the version changes on `main`;
-see [Releasing](docs/Releasing.md).
-
-`./gradlew testDebugUnitTest` renders screenshots of the main screens and widgets with sample data into
-`app/build/screens/` (Robolectric). It also checks the Gadgetbridge payload.
-
-## Project layout
-
-```
-data/     Models, Open-Meteo/NWS parsing, repository + disk cache, settings, places, backup,
-          location, astronomy, summaries, licence notices
-ui/       Compose screens: home + drawer, cards, tiles, day details, locations/search, alerts, radar,
-          animated sky, icon painter (shared with widgets and notifications)
-widget/   Glance widgets and the widget settings screen
-work/     WorkManager refresh, daily forecast, notifications, Gadgetbridge, scheduling
-SettingsActivity.kt   Native settings and About
-```
-
-The app uses the system font. Third-party notices are in `THIRD_PARTY_NOTICES.md`.
+The tests compare every screen with a saved picture, so a change you didn't mean to make shows up.
+How releases are made is in [Releasing](docs/Releasing.md).
 
 ## License
 

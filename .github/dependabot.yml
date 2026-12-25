@@ -1,0 +1,24 @@
+# Opens a pull request when something Aquilo is built with has a new version.
+# What to do with them is under "Update libraries" in docs/Recipes.md.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      # These belong together. Updating only one of them often doesn't build.
+      kotlin-and-build:
+        patterns: ["org.jetbrains.kotlin*", "com.android.application"]
+      androidx:
+        patterns: ["androidx.*"]
+      tests:
+        patterns: ["junit*", "org.robolectric*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

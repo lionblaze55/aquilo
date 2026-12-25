@@ -1,79 +1,69 @@
 # Releasing
 
-Releases are built on GitHub, not on someone's laptop, so every APK can be traced to a commit.
+## The signing key
+
+Android only installs an update if it's signed with the same key as the app that's already there. So
+every release has to be signed with Aquilo's key. If the key is lost, nobody can update and everyone
+has to uninstall first. Keep a backup in a safe place and never put it in the code.
+
+To sign with it, set these before you build:
+
+| Variable | What it is |
+|---|---|
+| `AQUILO_KEYSTORE` | where the key file is |
+| `AQUILO_KEYSTORE_PASSWORD` | the password of the file |
+| `AQUILO_KEY_ALIAS` | the name of the key in the file |
+| `AQUILO_KEY_PASSWORD` | the password of the key |
+
+Without them the build uses the debug key of your computer. That's fine for trying things out but not
+for a release. This shows which key an app was signed with
+(`apksigner` is in the `build-tools` folder of the Android SDK):
+
+```
+apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
+```
+
+The SHA-256 digest has to be
+`460b0714eb9b854b3db832e6ee94b03af0242334ad514092aff94f4af1626af7`.
 
 ## Making a release
 
-1. Add a section for the new version at the top of `CHANGELOG.md` (`## 1.2.16`, then the notes).
-2. Bump `versionCode` and `versionName` in `app/build.gradle.kts`, and push to `main`.
-3. Publish it, in one of two ways:
+1. Check that the [Build](https://github.com/lionblaze55/aquilo/actions/workflows/build.yml) on
+   `main` is green.
+2. Build it with `./gradlew assembleRelease`. Check the key as above and try it on a phone. Look at a
+   widget too, since release builds can break those.
+3. In `app/build.gradle.kts` add 1 to `versionCode` and raise `versionName`.
+4. Add a section for the version at the top of `CHANGELOG.md`. People see it in the update popup, so
+   write it for them.
+5. Commit and push to `main`.
+6. Run `tools/drop-release.sh`. It builds and signs the app and pushes it to the `apk-drop` branch.
+   GitHub then makes the release and updates the website.
+7. Open the [latest release](https://github.com/lionblaze55/aquilo/releases/latest) and check that the
+   app is attached.
 
-**From a signed build (how it's done now).** Run `tools/drop-release.sh`. It builds the signed
-release APK, then force-pushes it to the `apk-drop` branch together with its version and the
-`main` commit it was built from. The **Publish APK** workflow on that branch
-(`tools/publish-apk.yml`, copied onto the branch by the script) creates the tag `v<version>` and a
-GitHub release with that version's changelog section as notes, the APK and its SHA-256 checksum.
-It then rebuilds the website so the download buttons point at the new APK. The branch only ever
-holds the latest drop, so it doesn't grow.
+A version that already has a release is skipped, so running it twice does no harm.
 
-**Fully on GitHub.** If the signing key is stored in the repository secrets (below), the
-**Release** workflow (`.github/workflows/release.yml`) does all of it by itself whenever
-`versionName` changes on `main`: it builds, signs and publishes. Without the secrets it skips
-quietly and leaves releasing to the drop.
+## If a release is broken
 
-Either way a version that already has a release is never published twice.
+You can't take back an update that people have installed. Undo the change with `git revert`, raise the
+version again and release that. The app offers it to everyone at the next check.
 
-## The built-in updater
+## Releasing without your own computer
 
-The app checks `api.github.com/repos/lionblaze55/aquilo/releases/latest` (`data/AppUpdater.kt`)
-and offers the first `.apk` attached to it. For that to keep working:
+GitHub can build and sign releases by itself whenever `versionName` changes. For that it needs the key
+in the repository's secrets: `AQUILO_KEYSTORE_BASE64` (the key file as base64 text),
+`AQUILO_KEYSTORE_PASSWORD`, `AQUILO_KEY_ALIAS` and `AQUILO_KEY_PASSWORD`. Until those are there,
+`.github/workflows/release.yml` does nothing and you need the script above.
 
-- tag releases `v<versionName>`, like `v1.4.0`. The tag is compared with the installed
-  `versionName` number by number;
-- attach exactly one APK, signed with the same key as before. Android refuses an update signed
-  with a different key;
-- the release text becomes the popup's notes. Wrapped lines are joined and the `**Install:**`
-  footer is dropped.
+## The update popup
 
-`tools/drop-release.sh` and the Publish APK workflow already do all of this.
-
-The check runs each time the app comes to the front when "Check for updates when the app opens" is
-on. The 6 hour wait (`AUTO_CHECK_GAP_MS`) starts when nothing new is found or the popup is closed.
-The popup's state is in `UpdateSession`, outside the screen, so it survives a rotation. It also runs from "Check for updates now" in Settings. The download goes to
-the app's cache and is handed to Android's installer through a FileProvider
-(`res/xml/update_paths.xml`), which needs `REQUEST_INSTALL_PACKAGES`.
-
-## Signing
-
-All releases must be signed with the same key, or Android refuses to install them as updates.
-Keep a backup of the keystore somewhere safe (as a base64 text file, for example): if it's lost,
-the next version can't update existing installs.
-
-For the fully-on-GitHub route, the workflow reads the key from these repository secrets:
-
-| Secret | What it is |
-|---|---|
-| `AQUILO_KEYSTORE_BASE64` | The keystore file, base64-encoded |
-| `AQUILO_KEYSTORE_PASSWORD` | Keystore password |
-| `AQUILO_KEY_ALIAS` | Key alias |
-| `AQUILO_KEY_PASSWORD` | Key password |
-
-Locally, `./gradlew assembleRelease` uses the same variables if they're set (`AQUILO_KEYSTORE` is
-then a path to the file), and the debug key otherwise.
+The app looks for the latest release on GitHub (`data/AppUpdater.kt`). For that to keep working a
+release needs a tag like `v1.5.0` and one `.apk` file. The script does both.
 
 ## The website
 
-The site is built by `site/build.py` and published by the **Website** workflow whenever `site/`,
-`docs/`, `CHANGELOG.md` or `README.md` change on `main`, and after each release.
-
-- Landing page: `site/pages/index.html`. Shared header and footer: `site/template.html`.
-- Styles: `site/assets/style.css`. Screenshots: `site/assets/shots/`.
-- The landing page's sky follows the visitor's local time (day, dusk or night with stars) and at
-  night leads with the darker screenshots; both are set by a small script in `site/template.html`
-  and `site/assets/site.js`. Phones get smaller, fainter clouds (`@media (max-width: 700px)`).
-- Wiki pages are the files in `docs/`; add new ones to the `WIKI` list in `site/build.py`.
-
-To preview locally:
+It's made from `site/` and `docs/` by `site/build.py`. GitHub publishes it by itself when one of them
+changes on `main`. To see it on your computer first:
 
 ```
 pip install markdown
@@ -81,5 +71,4 @@ python site/build.py
 python -m http.server -d _site
 ```
 
-To refresh the screenshots, run `./gradlew testDebugUnitTest` and copy the ones you want from
-`app/build/screens/` into `site/assets/shots/` (as WebP, about 540 px wide).
+A new page in `docs/` also needs a line in the `WIKI` list in `site/build.py`.

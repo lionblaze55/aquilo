@@ -1,3 +1,11 @@
+# Release builds leave out code that looks unused, which makes the app much smaller. This file lists
+# what has to stay. Debug builds don't do this, so always try a release build before publishing.
+
+# Keep real names and line numbers, so crash reports can be read as they are. The code is public anyway.
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable
+
+# Android finds widgets and background jobs by name.
 -keep class io.github.lionblaze55.aquilo.widget.** { *; }
 -keep class io.github.lionblaze55.aquilo.work.** { *; }
 

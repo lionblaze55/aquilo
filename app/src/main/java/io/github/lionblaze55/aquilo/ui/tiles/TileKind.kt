@@ -17,7 +17,7 @@ import io.github.lionblaze55.aquilo.data.Summary
 import io.github.lionblaze55.aquilo.data.WeatherBundle
 import java.util.Locale
 
-/** Every tile, in the order the main page shows them. The names are saved, so don't rename them. */
+/** Every tile, in the order the main page shows them. */
 enum class TileKind(val title: String, internal val info: TileInfo) {
     UV("UV index", UvTile),
     HUMIDITY("Humidity", HumidityTile),

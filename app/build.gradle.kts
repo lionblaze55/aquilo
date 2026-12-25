@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.lionblaze55.aquilo"
         minSdk = 26
         targetSdk = 35
-        versionCode = 44
-        versionName = "1.4.3"
+        versionCode = 45
+        versionName = "1.5.0"
     }
 
     // Release signing. CI passes the keystore through environment variables (repo secrets);
@@ -29,6 +29,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Lets a test build sit next to the real app on one phone.
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -64,7 +68,9 @@ android {
             it.systemProperty("user.country", "US")
             // ./gradlew testDebugUnitTest -PupdateScreens saves new pictures (see Screens.kt).
             it.systemProperty("updateScreens", project.hasProperty("updateScreens").toString())
+            // Run the tests again when one of these changes.
             it.inputs.dir("src/test/screens").optional()
+            it.inputs.files(fileTree("../docs"), "../README.md", "../CONTRIBUTING.md")
         }
     }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }

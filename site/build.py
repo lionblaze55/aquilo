@@ -38,13 +38,13 @@ REPO_URL = f"https://github.com/{REPO}"
 # Wiki pages in sidebar order: file name (in docs/) and the title shown in the sidebar.
 WIKI = [
     ("Home", "Overview"),
-    ("Architecture", "Architecture"),
-    ("Rendering", "Rendering"),
+    ("Start-here", "Start here"),
+    ("Recipes", "Recipes"),
+    ("Architecture", "How it works"),
+    ("The-sky", "The sky"),
     ("Performance", "Performance"),
-    ("Customizing", "Customizing"),
-    ("Data-sources", "Data sources"),
     ("Widgets", "Widgets"),
-    ("Building-and-testing", "Building and testing"),
+    ("Data-sources", "Data sources"),
     ("Releasing", "Releasing"),
 ]
 

@@ -1,0 +1,4 @@
+<!-- Tells a test build apart from the real app on the home screen. -->
+<resources>
+    <string name="app_name">Aquilo test</string>
+</resources>

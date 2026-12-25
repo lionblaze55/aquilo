@@ -1,7 +1,6 @@
 # Data sources
 
-No API keys are used anywhere. Attributions are shown in the app (main-screen footer, radar
-map, Settings › About) and listed in `THIRD_PARTY_NOTICES.md`.
+None of these need an API key.
 
 | What | Source | Limits / terms |
 |---|---|---|
@@ -16,26 +15,23 @@ map, Settings › About) and listed in `THIRD_PARTY_NOTICES.md`.
 | Radar base map | NASA GIBS: VIIRS Black Marble | Up to zoom 8; no key |
 | Moon surface | Solar System Scope 2k moon texture (bundled) | CC BY 4.0 |
 
-## Things that broke and why (so they don't again)
+If one of them stops working, see
+[When a weather service stops working](Recipes.md#when-a-weather-service-stops-working).
 
-- **CARTO basemaps now need a key** and return "API KEY REQUIRED" tiles. We switched the radar
-  base map to NASA Black Marble (1.0.6).
-- **RainViewer's free tier** (since 1 Jan 2026) returns a "Zoom Level Not Supported" tile above
-  zoom 7, and dropped nowcast and satellite. The map is capped at 7.99 (`MAX_ZOOM`).
-- **Satellite holes (1.1.3).** Two causes. Asking GIBS for the current clock time returns 404 for
-  30–45 minutes after each scan, so we ask for `default` (latest available) instead. The daily
-  VIIRS image has black wedges between orbits, so the base is now Blue Marble. Failed tiles
-  are tried again by `TileStore`.
-- **Radar slow to start (1.1.3).** All 13 frames used to download at once while the animation was
-  already cycling. Now the frame on screen loads first and the animation starts once they're all in,
-  or after 12 seconds if most are (`AUTOPLAY_WAIT_MS`).
-- **Holes until the map was touched (1.4.2).** osmdroid only redraws the map for its own base
-  layer's tiles, not for extra layers. Aquilo now loads and draws the tiles itself (`ui/MapTiles.kt`).
+## Rules to keep
 
-## Visibility from GFS
+- Open-Meteo is free for apps that don't make money. If Aquilo ever does, it needs a paid plan.
+- The credits for Open-Meteo, RainViewer, NASA and the moon map have to stay visible in the app.
+- Nominatim allows one request a second. We only ask for the name of the current location.
+- Every request says it comes from Aquilo (`USER_AGENT` in `data/services/Http.kt`). Some services
+  refuse apps that don't.
 
-Some forecast models don't provide visibility. When a forecast comes back without any,
-`WeatherRepository.fetch` makes one more small request for visibility alone from GFS
-(`Api.visibilityUrl`), which covers the whole world, and `Api.mergeVisibility` fills the
-missing hours and the current value. Hours the main forecast already has are kept.
+## Odd things about them
 
+- **RainViewer's free pictures stop at zoom 7.** Closer than that it sends a picture that says "Zoom
+  Level Not Supported", so the map doesn't go further.
+- **NASA's satellite pictures are 30 to 45 minutes old.** Asking for the current time gives an error.
+  Ask for `default`, which is the newest there is.
+- **Some forecast models have no visibility.** We then ask Open-Meteo's GFS model for just that.
+- **A missing value is `null`.** Android's `optString()` turns that into the word "null", which once
+  kept old storm warnings on screen forever. Use `text()` and `number()` from `Http.kt`.

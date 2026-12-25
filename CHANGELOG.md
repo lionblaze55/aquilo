@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0
+- The transparency slider for widgets works with the white and black backgrounds. It had no effect
+  on those.
+- Severe weather warnings go away when they expire. Some stayed on screen after that.
+- Dragging, pinching and flicking the radar map is new code of our own. Double tap zooms in.
+- The app is a little smaller.
+- A lot of work inside the app to make it easier to look after. Nothing else should look or work
+  differently, so please report it if something does.
+
 ## 1.4.3
 - Loading and refreshing are much quicker. The forecast shows as soon as it arrives. Before, it
   waited for your location, air quality and weather alerts.
