@@ -15,6 +15,7 @@ import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -26,8 +27,10 @@ import org.robolectric.annotation.Config
 class DailyScheduleTest {
     private val ctx: Context get() = ApplicationProvider.getApplicationContext()
 
-    /** Sets up settings, and background jobs that only run when a test says so. */
-    @Before fun setUp() { startAquilo() }
+    @get:Rule val jobs = BackgroundJobs()
+
+    /** Gives the job its settings. */
+    @Before fun setUp() { standInApp() }
 
     /** The one scheduled daily job. */
     private fun job(): WorkInfo = WorkManager.getInstance(ctx).getWorkInfosForUniqueWork("aquilo-daily").get().single()

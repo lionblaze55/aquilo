@@ -96,8 +96,10 @@ one now and replace it later.
 GitHub opens a pull request when a library has a new version (`.github/dependabot.yml`). If the
 checks pass, merge it. If they fail:
 
-- **"requires compileSdk 36" or similar**: raise `compileSdk` in `app/build.gradle.kts`. If the
-  Android Gradle Plugin is too old for it, merge its update first.
+- **"compile against version 37 or later" or similar**: raise `compileSdk` in `app/build.gradle.kts`
+  to that number.
+- **"Minimum supported Gradle version" or "maximum recommended compile SDK"**: the tools that build
+  the app are too old. Merge the "kotlin-and-build" pull request first, then try the others again.
 - **A picture changed a little everywhere**: the library draws text slightly differently. Look at a
   few pictures and save the new ones with `-PupdateScreens`.
 - **Anything you can't work out**: close the pull request. An older version keeps working. You can

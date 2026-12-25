@@ -10,7 +10,7 @@ updates:
     groups:
       # These belong together. Updating only one of them often doesn't build.
       kotlin-and-build:
-        patterns: ["org.jetbrains.kotlin*", "com.android.application"]
+        patterns: ["org.jetbrains.kotlin*", "com.android.application", "gradle-wrapper"]
       androidx:
         patterns: ["androidx.*"]
       tests:

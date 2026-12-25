@@ -40,13 +40,14 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = Application::class, qualifiers = "w400dp-h860dp-xhdpi")
 class AppTest {
-    @get:Rule val rule = createEmptyComposeRule()
+    @get:Rule(order = 0) val jobs = BackgroundJobs()
+    @get:Rule(order = 1) val rule = createEmptyComposeRule()
 
     /** Starts the app with pretend services and default settings. */
     @Before fun setUp() {
         Http.fakeNet = { FakeServices.answer(it) }
         Landscape.synchronous = true
-        startAquilo().onCreate()
+        standInApp().onCreate()
         // The other test's places are still there, since both use the same app.
         AquiloApp.places.run { remove(saved.value.map { it.id }.toSet()) }
         AquiloApp.settings.update { Fixture.settings.copy(onboarded = false, checkUpdates = false, motion = Motion.OFF) }

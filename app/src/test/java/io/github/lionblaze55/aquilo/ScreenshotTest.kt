@@ -97,7 +97,7 @@ class ScreenshotTest {
     /** Renders [content] full screen and saves it as app/build/screens/[name].png. */
     private fun shot(name: String, content: @Composable () -> Unit) {
         Landscape.synchronous = true
-        startAquilo()
+        standInApp()
         rule.setContent { AquiloTheme { content() } }
         rule.waitForIdle()
         val view = rule.activity.window.decorView

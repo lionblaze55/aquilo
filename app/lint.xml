@@ -11,7 +11,11 @@
     <issue id="DisableBaselineAlignment"><ignore path="src/main/res/layout" /></issue>
     <!-- Newer Android versions read more from the widget files. Older ones skip what they don't know. -->
     <issue id="UnusedAttribute"><ignore path="src/main/res" /></issue>
-    <!-- Dependabot suggests library updates in pull requests of their own. -->
+    <!--
+      These depend on the date or on what's installed, so they'd turn up without anyone changing the
+      code. Dependabot suggests library updates, and docs/Recipes.md says when to raise targetSdk.
+    -->
+    <issue id="OldTargetApi" severity="ignore" />
     <issue id="GradleDependency" severity="ignore" />
     <issue id="NewerVersionAvailable" severity="ignore" />
     <issue id="AndroidGradlePluginVersion" severity="ignore" />

@@ -92,15 +92,23 @@ object Fixture {
 }
 
 /**
- * Makes an [AquiloApp] for tests that need its settings and places. Background jobs only run when a
- * test says so. Call onCreate() on it to also do what the app does when it starts.
+ * An [AquiloApp] for tests that need its settings and places. Call onCreate() on it to also do what
+ * the app does when it starts.
  */
-fun startAquilo(): AquiloApp {
+fun standInApp(): AquiloApp {
     val ctx = ApplicationProvider.getApplicationContext<Context>()
-    val direct = SynchronousExecutor()
-    WorkManagerTestInitHelper.initializeTestWorkManager(ctx, Configuration.Builder().setExecutor(direct).setTaskExecutor(direct).build())
     val app = AquiloApp()
     ContextWrapper::class.java.getDeclaredMethod("attachBaseContext", Context::class.java).apply { isAccessible = true }.invoke(app, ctx)
     AquiloApp::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, app)
     return app
+}
+
+/** Sets up background jobs that only run when a test says so. */
+class BackgroundJobs : ExternalResource() {
+    override fun before() {
+        val direct = SynchronousExecutor()
+        val config = Configuration.Builder().setExecutor(direct).setTaskExecutor(direct).build()
+        WorkManagerTestInitHelper.initializeTestWorkManager(ApplicationProvider.getApplicationContext(), config)
+    }
+    override fun after() = WorkManagerTestInitHelper.closeWorkDatabase()
 }
