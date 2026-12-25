@@ -32,8 +32,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 ### Libraries (Apache License 2.0)
-AndroidX (Core, Activity, Lifecycle, Compose, Material 3, Glance, WorkManager), Kotlin coroutines and
-osmdroid are used under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+AndroidX (Core, Activity, Lifecycle, Compose, Material 3, Glance, WorkManager), and Kotlin coroutines
+are used under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
 
 Material Symbols icons from `androidx.compose.material:material-icons-core` are Apache 2.0.
 

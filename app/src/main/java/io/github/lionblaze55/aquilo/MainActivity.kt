@@ -52,7 +52,7 @@ import io.github.lionblaze55.aquilo.ui.HomeActions
 import io.github.lionblaze55.aquilo.ui.HomeScreen
 import io.github.lionblaze55.aquilo.ui.LocationsScreen
 import io.github.lionblaze55.aquilo.ui.MainViewModel
-import io.github.lionblaze55.aquilo.ui.RadarScreen
+import io.github.lionblaze55.aquilo.ui.radar.RadarScreen
 import io.github.lionblaze55.aquilo.ui.SearchScreen
 import io.github.lionblaze55.aquilo.ui.WelcomeScreen
 import io.github.lionblaze55.aquilo.data.Backup

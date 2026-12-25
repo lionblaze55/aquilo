@@ -49,7 +49,7 @@ class AboutFragment : PreferenceFragment() {
                 }
             })
             notice("SunCalc", "BSD 2-Clause · sun and moon calculations", Licenses.SUNCALC)
-            notice("Jetpack Compose, Glance, WorkManager, osmdroid", "Apache License 2.0", Licenses.APACHE)
+            notice("Jetpack Compose, Glance, WorkManager", "Apache License 2.0", Licenses.APACHE)
         }
     }
 }

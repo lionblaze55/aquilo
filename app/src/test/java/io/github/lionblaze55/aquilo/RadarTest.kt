@@ -11,23 +11,41 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.IntSize
 import io.github.lionblaze55.aquilo.ui.AquiloTheme
 import io.github.lionblaze55.aquilo.ui.Detail
-import io.github.lionblaze55.aquilo.ui.MapNet
-import io.github.lionblaze55.aquilo.ui.RadarScreen
-import io.github.lionblaze55.aquilo.ui.ServerBusy
-import io.github.lionblaze55.aquilo.ui.TileLayer
-import io.github.lionblaze55.aquilo.ui.TileOverlay
-import io.github.lionblaze55.aquilo.ui.TilePos
-import io.github.lionblaze55.aquilo.ui.TileSource
-import io.github.lionblaze55.aquilo.ui.TileStore
-import io.github.lionblaze55.aquilo.ui.TileView
-import io.github.lionblaze55.aquilo.ui.frameIndex
-import io.github.lionblaze55.aquilo.ui.parseFrames
-import io.github.lionblaze55.aquilo.ui.tileWants
+import io.github.lionblaze55.aquilo.ui.radar.MapNet
+import io.github.lionblaze55.aquilo.ui.radar.RadarScreen
+import io.github.lionblaze55.aquilo.ui.radar.ServerBusy
+import io.github.lionblaze55.aquilo.ui.radar.TileLayer
+import io.github.lionblaze55.aquilo.ui.radar.MapCamera
+import io.github.lionblaze55.aquilo.ui.radar.TilePainter
+import io.github.lionblaze55.aquilo.ui.radar.mapGestures
+import io.github.lionblaze55.aquilo.ui.radar.webX
+import io.github.lionblaze55.aquilo.ui.radar.webY
+import io.github.lionblaze55.aquilo.ui.radar.TilePos
+import io.github.lionblaze55.aquilo.ui.radar.TileSource
+import io.github.lionblaze55.aquilo.ui.radar.TileStore
+import io.github.lionblaze55.aquilo.ui.radar.TileView
+import io.github.lionblaze55.aquilo.ui.radar.frameIndex
+import io.github.lionblaze55.aquilo.ui.radar.parseFrames
+import io.github.lionblaze55.aquilo.ui.radar.tileWants
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -73,7 +91,7 @@ class RadarTest {
         val r = Rect()
         for (zoom in listOf(3.0, 4.37, 5.99, 6.0, 6.6, 7.0, 7.99)) for ((lat, lon) in listOf(43.45 to -76.5, 0.0 to 179.9, -36.8 to -179.5, 69.6 to 19.0)) {
             if (zoom < 4 && lat != 0.0) continue // past the pole there's no map to draw
-            val v = TileView.of(lat, lon, 384 * Math.pow(2.0, zoom), 1080, 2340, 384)
+            val v = TileView(webX(lon), webY(lat), 384 * Math.pow(2.0, zoom), 1080, 2340, 384)
             val z = v.zoomFor(0, 7)
             assertEquals(zoom.toInt(), z)
             var area = 0L
@@ -88,7 +106,7 @@ class RadarTest {
 
     /** What's on screen comes before frames fetched ahead, and nothing is asked for twice. */
     @Test fun loadsWhatYouSeeFirst() {
-        val v = TileView.of(43.45, -76.5, 384 * Math.pow(2.0, 6.6), 1080, 2340, 384)
+        val v = TileView(webX(-76.5), webY(43.45), 384 * Math.pow(2.0, 6.6), 1080, 2340, 384)
         val now = TileLayer(TileSource("now", 0, 7) { _, _, _ -> "" }); val other = TileLayer(TileSource("other", 0, 7) { _, _, _ -> "" })
         val w = tileWants(v, listOf(now), listOf(other))
         assertEquals(w.size, w.map { it.key }.toSet().size)
@@ -112,7 +130,7 @@ class RadarTest {
         val calls = ConcurrentHashMap<String, AtomicInteger>(); val redraws = AtomicInteger()
         val folder = dir()
         val src = TileSource("t", 0, 7) { z, x, y -> "$z/$x/$y" }
-        val v = TileView.of(43.45, -76.5, 384 * Math.pow(2.0, 6.6), 800, 1700, 384)
+        val v = TileView(webX(-76.5), webY(43.45), 384 * Math.pow(2.0, 6.6), 800, 1700, 384)
         val list = tileWants(v, listOf(TileLayer(src)), emptyList())
         val store = TileStore(folder, 64 shl 20, { url ->
             val n = calls.getOrPut(url) { AtomicInteger() }.incrementAndGet()
@@ -133,7 +151,7 @@ class RadarTest {
 
     /** With only rough tiles loaded there are still no holes, and rainless tiles take no memory. */
     @Test fun roughTilesFillIn() {
-        val v = TileView.of(43.45, -76.5, 384 * Math.pow(2.0, 7.5), 800, 1700, 384)
+        val v = TileView(webX(-76.5), webY(43.45), 384 * Math.pow(2.0, 7.5), 800, 1700, 384)
         val src = TileSource("t", 0, 7) { z, _, _ -> "$z" }
         val store = TileStore(dir(), 64 shl 20, { png(if (it == "7") Color.TRANSPARENT else Color.RED) }) {}
         store.start()
@@ -141,12 +159,59 @@ class RadarTest {
         store.want(tileWants(v, listOf(layer), emptyList()).filter { it.pos.z == 4 })
         waitFor("rough tiles") { v.tiles(4).all { store.peek(src.key(it)) != null } }
         val out = Bitmap.createBitmap(800, 1700, Bitmap.Config.ARGB_8888)
-        TileOverlay(store, 384) {}.apply { layers = listOf(layer) }.draw(Canvas(out), v)
+        TilePainter(store).draw(Canvas(out), v, listOf(layer))
         for (x in 0 until 800 step 7) for (y in 0 until 1700 step 7) assertEquals("$x,$y", Color.RED, out.getPixel(x, y))
         store.want(tileWants(v, listOf(layer), emptyList()))
         waitFor("sharp tiles") { v.tiles(7).all { store.peek(src.key(it)) != null } }
         assertTrue(v.tiles(7).all { store.peek(src.key(it))!!.bitmap == null })
         store.stop()
+    }
+
+    /** Fingers move the map: what's under them stays there, and the map's edges stay off the screen. */
+    @Test fun moving() {
+        val c = MapCamera.at(43.45, -76.5, 384); c.size = IntSize(1080, 2340)
+        /** The web-map position at a spot on screen. */
+        fun under(p: Offset) = c.view!!.let { v -> v.cx + (p.x - v.w / 2) / v.world to v.cy + (p.y - v.h / 2) / v.world }
+        /** Checks that [a] and [b] are the same spot to within a tenth of a pixel. */
+        fun same(a: Pair<Double, Double>, b: Pair<Double, Double>) {
+            assertEquals(a.first, b.first, 0.1 / c.view!!.world); assertEquals(a.second, b.second, 0.1 / c.view!!.world)
+        }
+        val finger = Offset(200f, 1500f)
+        var spot = under(finger)
+        c.panBy(Offset(150f, -80f)); same(spot, under(finger + Offset(150f, -80f)))
+        spot = under(finger); c.zoomBy(1.7f, finger); same(spot, under(finger))
+        spot = under(finger); c.zoomBy(0.3f, finger); same(spot, under(finger))
+        c.zoomBy(100f, finger); assertEquals(7.99, c.zoom, 0.0)
+        repeat(30) { c.zoomBy(0.5f, finger); c.panBy(Offset(-900f, 5000f)) }
+        val v = c.view!!
+        assertTrue("zoomed out", c.zoom < 3.1)
+        assertEquals("the top edge stays at the top", 0f, v.screenY(0.0), 0.5f)
+        assertTrue("round the world is fine", v.cx in 0.0..1.0)
+    }
+
+    /** Dragging, flicking, pinching and double tapping reach the camera. */
+    @Test fun gestures() {
+        val c = MapCamera.at(43.45, -76.5, 384)
+        rule.setContent {
+            Box(Modifier.fillMaxSize().testTag("map").onSizeChanged { c.size = it }.mapGestures(c, rememberCoroutineScope()))
+        }
+        val map = rule.onNodeWithTag("map")
+        var x = c.x; val zoom = c.zoom
+        // Slow drag, held still at the end: moves exactly with the finger.
+        map.performTouchInput { down(center); repeat(10) { moveBy(Offset(-40f, 0f), 30) }; repeat(10) { moveBy(Offset.Zero, 50) }; up() }
+        rule.waitForIdle()
+        assertEquals(400.0, (c.x - x) * c.view!!.world, 45.0)
+        assertEquals("a drag doesn't zoom", zoom, c.zoom, 0.0)
+        x = c.x
+        map.performTouchInput { swipe(center, center - Offset(400f, 0f), 80) }
+        rule.waitForIdle()
+        assertTrue("a flick keeps going", (c.x - x) * c.view!!.world > 600)
+        map.performTouchInput { doubleClick() }
+        rule.waitForIdle()
+        assertEquals("double tap zooms in", minOf(zoom + 1, 7.99), c.zoom, 0.01)
+        map.performTouchInput { pinch(center - Offset(300f, 0f), center - Offset(100f, 0f), center + Offset(300f, 0f), center + Offset(100f, 0f)) }
+        rule.waitForIdle()
+        assertTrue("pinching zooms out", c.zoom < zoom)
     }
 
     /** RainViewer's list is read in order, and a chosen time survives the list being refreshed. */
@@ -215,9 +280,13 @@ class RadarTest {
         val radar = picture("20_radar")
         // Every radar and base tile colour is one we drew: no untouched background shows through.
         var holes = 0
-        for (x in 0 until radar.width step 5) for (y in 200 until radar.height * 2 / 3 step 5) if (radar.getPixel(x, y) == 0xFF05070D.toInt() || radar.getPixel(x, y) == 0xFF0E1116.toInt()) holes++
+        for (x in 0 until radar.width step 5) for (y in 200 until radar.height * 2 / 3 step 5) if (radar.getPixel(x, y) == 0xFF05070D.toInt()) holes++
         assertEquals("holes in the map", 0, holes)
         assertEquals("frames loaded", 13, seen.keys.filter { "//host" in it }.map { it.split("/")[5] }.toSet().size)
+        val before = seen.keys.size
+        rule.onRoot().performTouchInput { swipe(center, center - Offset(500f, 0f), 200) }
+        run(9000)
+        assertTrue("moving the map loads more", seen.keys.size > before)
         val requests = seen.values.sumOf { it.get() }
         run(3000)
         assertTrue("stops downloading once loaded ($requests)", seen.values.sumOf { it.get() } - requests <= 2)

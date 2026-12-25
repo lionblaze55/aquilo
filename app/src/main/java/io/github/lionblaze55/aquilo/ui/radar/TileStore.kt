@@ -1,133 +1,28 @@
 /*
- * Map tiles for the radar and satellite map: which tiles the screen needs, downloading them, and
- * drawing them.
- *
- *   TileView     what part of the world is on screen, and where each tile lands
- *   TileSource   one set of tiles (a radar frame, a satellite, the base map)
- *   TileLayer    one or more sources drawn as a single layer
- *   TileStore    downloads tiles in order of importance and keeps them in memory and on disk
- *   TileOverlay  draws the layers on osmdroid's map
- *
- * osmdroid itself only handles the gestures and the marker. Its own tile overlays need a thread
- * pool each and never redraw the map when an extra layer's tile arrives, which left holes in the
- * radar until the map was touched.
+ * Downloads map tiles in order of importance and keeps them in memory and on disk.
  */
-package io.github.lionblaze55.aquilo.ui
+package io.github.lionblaze55.aquilo.ui.radar
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Rect
 import android.util.LruCache
 import io.github.lionblaze55.aquilo.data.services.Http
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import org.osmdroid.views.Projection
-import org.osmdroid.views.overlay.Overlay
-import java.io.File
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.asinh
-import kotlin.math.floor
-import kotlin.math.ln
-import kotlin.math.roundToInt
-import kotlin.math.tan
-
-/** A tile's place in the grid. [x] counts on past the date line; [wrappedX] is the real column. */
-internal data class TilePos(val z: Int, val x: Int, val y: Int) {
-    val wrappedX: Int get() = Math.floorMod(x, 1 shl z)
-}
-
-/**
- * The part of the world on screen. [cx] and [cy] are the centre in web-map coordinates (0..1 across
- * the world, y down), [world] is the whole world's width in pixels and [w] × [h] the screen.
- */
-internal data class TileView(val cx: Double, val cy: Double, val world: Double, val w: Int, val h: Int, val tileSize: Int) {
-    /** The tile zoom that suits this view, within a source's limits. */
-    fun zoomFor(minZ: Int, maxZ: Int): Int = floor(ln(world / tileSize) / ln(2.0) + 1e-6).toInt().coerceIn(minZ, maxZ)
-
-    /** Tiles at zoom [z] that touch the screen, plus [margin] extra on each side, centre first. */
-    fun tiles(z: Int, margin: Int = 0): List<TilePos> {
-        val n = 1 shl z
-        val halfW = w / 2.0 / world; val halfH = h / 2.0 / world
-        val x0 = floor((cx - halfW) * n).toInt() - margin; val x1 = floor((cx + halfW) * n).toInt() + margin
-        val y0 = (floor((cy - halfH) * n).toInt() - margin).coerceIn(0, n - 1); val y1 = (floor((cy + halfH) * n).toInt() + margin).coerceIn(0, n - 1)
-        val midX = cx * n - 0.5; val midY = cy * n - 0.5
-        return (y0..y1).flatMap { y -> (x0..x1).map { x -> TilePos(z, x, y) } }
-            .sortedBy { abs(it.x - midX) + abs(it.y - midY) }
-    }
-
-    /** Where a tile goes on screen. Neighbours share rounded edges, so there are no seams. */
-    fun rect(t: TilePos, out: Rect) {
-        val n = (1 shl t.z).toDouble()
-        out.set(px(t.x / n), py(t.y / n), px((t.x + 1) / n), py((t.y + 1) / n))
-    }
-
-    /** A web-map x (0..1) as a screen position. */
-    private fun px(x: Double) = (w / 2.0 + (x - cx) * world).roundToInt()
-    /** A web-map y (0..1) as a screen position. */
-    private fun py(y: Double) = (h / 2.0 + (y - cy) * world).roundToInt()
-
-    companion object {
-        /** The view for a centre in degrees. */
-        fun of(lat: Double, lon: Double, world: Double, w: Int, h: Int, tileSize: Int) =
-            TileView((lon + 180) / 360, (1 - asinh(tan(lat * PI / 180)) / PI) / 2, world, w, h, tileSize)
-    }
-}
-
-/**
- * One set of tiles. [id] names it in the caches. [ttlMs] is how long a tile stays current: older
- * ones are still shown while a new copy downloads. [satelliteLon] is where a weather satellite sits
- * above the equator, used to pick the best one for each tile.
- */
-internal class TileSource(
-    val id: String, val minZ: Int, val maxZ: Int, val ttlMs: Long = Long.MAX_VALUE, val satelliteLon: Double? = null,
-    val url: (z: Int, x: Int, y: Int) -> String,
-) {
-    /** This source's cache key for a tile. */
-    fun key(t: TilePos) = "$id/${t.z}/${t.wrappedX}/${t.y}"
-}
-
-/** Sources drawn as one layer with [alpha] (0..1). All must have the same zoom limits. */
-internal class TileLayer(val sources: List<TileSource>, val alpha: Float = 1f) {
-    constructor(source: TileSource, alpha: Float = 1f) : this(listOf(source), alpha)
-
-    val minZ get() = sources.first().minZ
-    val maxZ get() = sources.first().maxZ
-
-    /**
-     * The sources to draw for a tile, bottom first. A satellite sees the edge of its view at a
-     * steep, stretched angle, so each tile uses the satellite closest to it. Zoomed far out, one
-     * tile spans several satellites' views and they are layered with the closest on top.
-     */
-    fun sourcesFor(t: TilePos): List<TileSource> {
-        if (sources.size == 1) return sources
-        val width = 360.0 / (1 shl t.z)
-        val lon = -180 + (t.wrappedX + 0.5) * width
-        /** Degrees between the tile's middle and the point under a satellite. */
-        fun away(s: TileSource): Double { val d = abs(lon - (s.satelliteLon ?: lon)) % 360; return minOf(d, 360 - d) }
-        val inView = sources.filter { away(it) <= SATELLITE_REACH + width / 2 }.sortedByDescending { away(it) }
-        return if (t.z >= 4) inView.takeLast(1) else inView
-    }
-
-    private companion object {
-        /** How far from its own longitude a weather satellite gives a usable picture, in degrees. */
-        const val SATELLITE_REACH = 75.0
-    }
-}
 
 /** A tile to download. [must] is false for ones only fetched ahead of time. */
 internal class TileWant(val source: TileSource, val pos: TilePos, val must: Boolean) { val key = source.key(pos) }
@@ -221,7 +116,7 @@ internal class TileStore(
 
     /** One worker: takes the most important tile that isn't loaded, or waits for a change. */
     private suspend fun work() {
-        while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+        while (currentCoroutineContext().isActive) {
             val seen = changed.value
             val next = next()
             // Also wakes up now and then, since a failed tile's pause may be over.
@@ -279,6 +174,8 @@ internal class TileStore(
 
     /** Deletes radar frames that have expired, then the oldest files while the cache is too big. */
     private fun trimDisk() {
+        // Versions before 1.5 used a map library whose cache could grow to 600 MB.
+        File(dir.parentFile, "osmdroid").deleteRecursively()
         val now = System.currentTimeMillis()
         val files = dir.listFiles().orEmpty().filter { f ->
             if (f.name.startsWith("rv") && now - f.lastModified() > 3 * 3_600_000L) { f.delete(); false } else true
@@ -292,55 +189,5 @@ internal class TileStore(
         const val WORKERS = 6
         /** Most space map tiles may use on disk. */
         const val DISK_BYTES = 60L * 1024 * 1024
-    }
-}
-
-/**
- * Draws [layers] (bottom first) from [store]. A tile that isn't loaded yet is filled in with a
- * sharper or rougher one that is, so panning and zooming don't leave holes. [onView] is told when
- * the visible area changes.
- */
-internal class TileOverlay(private val store: TileStore, private val tileSize: Int, private val onView: (TileView) -> Unit) : Overlay() {
-    var layers: List<TileLayer> = emptyList()
-    private var last: TileView? = null
-    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val dst = Rect()
-    private val src = Rect()
-
-    override fun draw(canvas: Canvas, projection: Projection) {
-        val r = projection.intrinsicScreenRect
-        val c = projection.currentCenter
-        val v = TileView.of(c.latitude, c.longitude, projection.worldMapSize, r.width(), r.height(), tileSize)
-        if (v != last) { last = v; onView(v) }
-        draw(canvas, v)
-    }
-
-    /** Draws every layer for view [v]. */
-    fun draw(canvas: Canvas, v: TileView) = layers.forEach { l ->
-        paint.alpha = (l.alpha * 255).roundToInt()
-        v.tiles(v.zoomFor(l.minZ, l.maxZ)).forEach { t -> l.sourcesFor(t).forEach { s -> drawTile(canvas, v, s, t) } }
-    }
-
-    /** Draws one tile, or the best stand-in for it. */
-    private fun drawTile(canvas: Canvas, v: TileView, s: TileSource, t: TilePos) {
-        store.peek(s.key(t))?.let { tile -> tile.bitmap?.let { v.rect(t, dst); canvas.drawBitmap(it, null, dst, paint) }; return }
-        // The four sharper tiles inside it, left from being zoomed in.
-        val children = if (t.z < s.maxZ) (0..3).map { TilePos(t.z + 1, t.x * 2 + (it and 1), t.y * 2 + (it shr 1)) } else emptyList()
-        val loaded = children.mapNotNull { c -> store.peek(s.key(c))?.let { c to it } }
-        if (loaded.size < 4) {
-            // Part of a rougher tile around it.
-            for (up in 1..(t.z - s.minZ)) {
-                val parent = store.peek(s.key(TilePos(t.z - up, t.x shr up, t.y shr up))) ?: continue
-                val b = parent.bitmap ?: return
-                val n = 1 shl up
-                val pw = b.width / n; val ph = b.height / n
-                if (pw < 1 || ph < 1) return
-                val sx = (t.x and (n - 1)) * pw; val sy = (t.y and (n - 1)) * ph
-                src.set(sx, sy, sx + pw, sy + ph)
-                v.rect(t, dst); canvas.drawBitmap(b, src, dst, paint)
-                return
-            }
-        }
-        loaded.forEach { (c, tile) -> tile.bitmap?.let { v.rect(c, dst); canvas.drawBitmap(it, null, dst, paint) } }
     }
 }

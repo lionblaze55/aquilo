@@ -1,5 +1,3 @@
--keep class org.osmdroid.** { *; }
--dontwarn org.osmdroid.**
 -keep class io.github.lionblaze55.aquilo.widget.** { *; }
 -keep class io.github.lionblaze55.aquilo.work.** { *; }
 
