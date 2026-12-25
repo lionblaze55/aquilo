@@ -6,26 +6,35 @@
  */
 package io.github.lionblaze55.aquilo.widget
 
-import io.github.lionblaze55.aquilo.data.Clock
-import kotlinx.coroutines.launch
+import android.appwidget.AppWidgetManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
+import android.net.Uri
 import android.os.Build
+import android.text.format.DateFormat
+import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionStartActivity
@@ -39,8 +48,10 @@ import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
+import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -61,20 +72,28 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import io.github.lionblaze55.aquilo.AquiloApp
 import io.github.lionblaze55.aquilo.MainActivity
+import io.github.lionblaze55.aquilo.data.Clock
 import io.github.lionblaze55.aquilo.data.Conditions
+import io.github.lionblaze55.aquilo.data.DailyPoint
 import io.github.lionblaze55.aquilo.data.Fmt
 import io.github.lionblaze55.aquilo.data.IconKind
 import io.github.lionblaze55.aquilo.data.Summary
 import io.github.lionblaze55.aquilo.data.WeatherBundle
-import io.github.lionblaze55.aquilo.ui.WeatherIconPainter
-import io.github.lionblaze55.aquilo.ui.dayLabel
-import io.github.lionblaze55.aquilo.ui.palette
-import io.github.lionblaze55.aquilo.ui.skyGradient
-import io.github.lionblaze55.aquilo.work.Scheduler
 import io.github.lionblaze55.aquilo.data.allPlaces
 import io.github.lionblaze55.aquilo.data.primaryPlace
+import io.github.lionblaze55.aquilo.settings.action
+import io.github.lionblaze55.aquilo.ui.WeatherIconPainter
+import io.github.lionblaze55.aquilo.ui.dayLabel
+import io.github.lionblaze55.aquilo.ui.radar.Frame
+import io.github.lionblaze55.aquilo.ui.sky.palette
+import io.github.lionblaze55.aquilo.work.Scheduler
+import io.github.lionblaze55.aquilo.work.refreshEverything
 import java.time.format.TextStyle as JTextStyle
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Redraws every placed widget with fresh settings and weather.
@@ -101,7 +120,7 @@ object WidgetUpdater {
     /** Redraws every placed instance of one widget type, bumping its revision so Glance recomposes. */
     private suspend fun refresh(ctx: Context, widget: GlanceAppWidget) {
         GlanceAppWidgetManager(ctx).getGlanceIds(widget.javaClass).forEach { id ->
-            androidx.glance.appwidget.state.updateAppWidgetState(ctx, id) { it[RevisionKey] = Clock.nowMs() }
+            updateAppWidgetState(ctx, id) { it[RevisionKey] = Clock.nowMs() }
             widget.update(ctx, id)
         }
     }
@@ -115,18 +134,18 @@ object WidgetUpdater {
  * is redrawn the launcher can't inflate what it has stored, so it shows "Can't load widget".
  * Android tells the app it was replaced, and this redraws the widgets straight away.
  */
-class AppUpdatedReceiver : android.content.BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: android.content.Intent) {
-        if (intent.action != android.content.Intent.ACTION_MY_PACKAGE_REPLACED) return
+class AppUpdatedReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val pending = goAsync()
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+        CoroutineScope(Dispatchers.Default).launch {
             try { runCatching { WidgetUpdater.updateAll(context.applicationContext) } } finally { pending?.finish() }
         }
     }
 }
 
 /** Bumped on every update so Glance knows the widget needs redrawing (see WidgetUpdater). */
-internal val RevisionKey = androidx.datastore.preferences.core.longPreferencesKey("aquilo_revision")
+internal val RevisionKey = longPreferencesKey("aquilo_revision")
 
 /** The ↻ time on a widget: refreshes the weather now. */
 class RefreshCallback : ActionCallback {
@@ -142,8 +161,8 @@ class RefreshCallback : ActionCallback {
         try {
             // Any failure (offline, a bad response) just leaves the old forecast showing.
             runCatching {
-                kotlinx.coroutines.withTimeoutOrNull(25_000) { io.github.lionblaze55.aquilo.work.refreshEverything(ctx, force = true) }
-            }.onFailure { android.util.Log.w("AquiloWidget", "Widget refresh failed", it) }
+                withTimeoutOrNull(25_000) { refreshEverything(ctx, force = true) }
+            }.onFailure { Log.w("AquiloWidget", "Widget refresh failed", it) }
         } finally {
             WidgetUpdater.updatingUntil = 0
             runCatching { WidgetUpdater.updateAll(ctx) }
@@ -158,7 +177,7 @@ class RefreshCallback : ActionCallback {
  * queued if the forecast is older than the refresh interval.
  */
 abstract class AquiloWidgetReceiver : GlanceAppWidgetReceiver() {
-    override fun onUpdate(context: Context, appWidgetManager: android.appwidget.AppWidgetManager, appWidgetIds: IntArray) {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
         // The rest runs as a background job. Don't call goAsync() here: Glance's onUpdate has
         // already taken the broadcast's one async result, so a second call gets null and crashes.
@@ -252,7 +271,7 @@ private fun load(ctx: Context, appWidgetId: Int, size: DpSize): WidgetData? {
     return WidgetData(
         b = b,
         f = Fmt(AquiloApp.settings.value),
-        is24h = android.text.format.DateFormat.is24HourFormat(ctx),
+        is24h = DateFormat.is24HourFormat(ctx),
         bg = backgroundBitmap(b, cfg, size),
         text = if (light) DarkText else WhiteText,
         dim = ColorProvider(if (light) Color(0xFF6B6B6B) else Color.White.copy(alpha = 0.78f)),
@@ -276,12 +295,12 @@ private fun pin(color: Int): Bitmap = synchronized(pinCache) {
         val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
-        val path = android.graphics.Path().apply {
-            addCircle(24f, 18f, 13f, android.graphics.Path.Direction.CW)
+        val path = Path().apply {
+            addCircle(24f, 18f, 13f, Path.Direction.CW)
             moveTo(13.5f, 25f); lineTo(24f, 44f); lineTo(34.5f, 25f); close()
         }
         c.drawPath(path, p)
-        p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+        p.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
         c.drawCircle(24f, 18f, 5f, p)
         bmp
     }
@@ -309,7 +328,7 @@ abstract class BaseWidget : GlanceAppWidget() {
     // If drawing a widget ever fails, say why in the log (adb logcat -s AquiloWidget) before Glance
     // shows its error layout, so a broken widget can be diagnosed instead of guessed at.
     override fun onCompositionError(context: Context, glanceId: GlanceId, appWidgetId: Int, throwable: Throwable) {
-        android.util.Log.e("AquiloWidget", "Widget $appWidgetId (${javaClass.simpleName}) failed to draw", throwable)
+        Log.e("AquiloWidget", "Widget $appWidgetId (${javaClass.simpleName}) failed to draw", throwable)
         super.onCompositionError(context, glanceId, appWidgetId, throwable)
     }
 
@@ -318,7 +337,7 @@ abstract class BaseWidget : GlanceAppWidget() {
         provideContent {
             // Reading the revision ties this content to it: when WidgetUpdater bumps it, the
             // widget is recomposed and load() re-reads settings and weather.
-            @Suppress("UNUSED_VARIABLE") val revision = androidx.glance.currentState(RevisionKey)
+            @Suppress("UNUSED_VARIABLE") val revision = currentState(RevisionKey)
             val size = LocalSize.current
             Frame(load(context, appWidgetId, size))
         }
@@ -332,12 +351,12 @@ abstract class BaseWidget : GlanceAppWidget() {
     private fun Frame(d: WidgetData?) {
         // Opens the app on this widget's own place. The address is unique per place so Android
         // keeps a separate tap action for each widget instead of reusing the first one.
-        val ctx = androidx.glance.LocalContext.current
+        val ctx = LocalContext.current
         val open = if (d == null) actionStartActivity<MainActivity>() else androidx.glance.appwidget.action.actionStartActivity(
-            android.content.Intent(ctx, MainActivity::class.java)
-                .setData(android.net.Uri.parse("aquilo://place/" + android.net.Uri.encode(d.b.place.id)))
+            Intent(ctx, MainActivity::class.java)
+                .setData(Uri.parse("aquilo://place/" + Uri.encode(d.b.place.id)))
                 .putExtra(MainActivity.EXTRA_PLACE, d.b.place.id)
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
         // appWidgetBackground() tags the root as the widget's background. Launchers read that tag to
         // round the widget with their own radius, so the corners match the launcher's outline.
@@ -485,7 +504,7 @@ private fun arrow(color: Int): Bitmap = synchronized(arrowCache) {
         val s = 40
         val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
-        val path = android.graphics.Path().apply { moveTo(36f, 4f); lineTo(4f, 18f); lineTo(19f, 21f); lineTo(22f, 36f); close() }
+        val path = Path().apply { moveTo(36f, 4f); lineTo(4f, 18f); lineTo(19f, 21f); lineTo(22f, 36f); close() }
         Canvas(bmp).drawPath(path, p)
         bmp
     }
@@ -590,7 +609,7 @@ class ForecastWidget : BaseWidget() {
 
 /** One day in the daily list widget: weekday, precipitation chance, day and night icons, high and low. */
 @Composable
-private fun ColumnScope.DayRow(d: WidgetData, day: io.github.lionblaze55.aquilo.data.DailyPoint) {
+private fun ColumnScope.DayRow(d: WidgetData, day: DailyPoint) {
     Row(GlanceModifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(dayLabel(d.b, day.date), style = d.st(14), modifier = GlanceModifier.defaultWeight(), maxLines = 1)
         Text(if (day.precipProbMax >= 10) "${day.precipProbMax}%" else "", style = TextStyle(color = d.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End),

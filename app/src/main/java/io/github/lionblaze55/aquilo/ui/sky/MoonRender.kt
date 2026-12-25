@@ -3,10 +3,12 @@
  * sphere and texture lookup are built once per size; each new phase only re-runs the lighting.
  * Results are cached, so drawing the same phase again is just a bitmap.
  */
-package io.github.lionblaze55.aquilo.ui
+package io.github.lionblaze55.aquilo.ui.sky
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import io.github.lionblaze55.aquilo.AquiloApp
@@ -14,6 +16,7 @@ import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -27,7 +30,7 @@ import kotlin.math.sqrt
  */
 internal object MoonRender {
     /** Where to read the lunar map from; the app by default. */
-    @Volatile var context: android.content.Context? = null
+    @Volatile var context: Context? = null
 
     /** The decoded moon texture: pixels and size. */
     private class Map(val px: IntArray, val w: Int, val h: Int)
@@ -46,7 +49,7 @@ internal object MoonRender {
     /** Decode the lunar map ahead of time, off the main thread. */
     fun warm() { map }
 
-    private val cache = android.util.LruCache<Long, ImageBitmap>(80)
+    private val cache = LruCache<Long, ImageBitmap>(80)
 
     /**
      * The disc for [phase] (0 new → 0.5 full → 1 new), [size] pixels square.
@@ -74,7 +77,7 @@ internal object MoonRender {
     /** Everything about the disc that doesn't depend on the phase, worked out once per size. */
     private class Sphere(val nx: FloatArray, val nz: FloatArray, val edge: FloatArray, val albedo: FloatArray)
 
-    private val spheres = android.util.LruCache<Int, Sphere>(6)
+    private val spheres = LruCache<Int, Sphere>(6)
 
     /**
      * The parts of the moon render that don't depend on the phase, for an [n]-pixel disc: surface
@@ -99,11 +102,11 @@ internal object MoonRender {
             if (m != null) {
                 val lon = atan2(nx, nz)
                 val lat = asin(ny.coerceIn(-1f, 1f))
-                var u = 0.5f + lon / (2f * PI.toFloat()); u -= kotlin.math.floor(u)
+                var u = 0.5f + lon / (2f * PI.toFloat()); u -= floor(u)
                 val v = (0.5f - lat / PI.toFloat()).coerceIn(0f, 0.9999f)
                 // Bilinear sampling keeps the surface smooth rather than crunchy.
                 val fx = u * m.w - 0.5f; val fy = v * m.h - 0.5f
-                val x0 = kotlin.math.floor(fx).toInt(); val y0 = kotlin.math.floor(fy).toInt()
+                val x0 = floor(fx).toInt(); val y0 = floor(fy).toInt()
                 val ax = fx - x0; val ay = fy - y0
                 fun l(xx: Int, yy: Int): Float {
                     val p = m.px[yy.coerceIn(0, m.h - 1) * m.w + ((xx % m.w) + m.w) % m.w]

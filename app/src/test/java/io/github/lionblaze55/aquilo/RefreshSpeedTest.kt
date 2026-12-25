@@ -9,12 +9,14 @@ import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.test.core.app.ApplicationProvider
-import io.github.lionblaze55.aquilo.data.services.Http
 import io.github.lionblaze55.aquilo.data.Place
 import io.github.lionblaze55.aquilo.data.SettingsStore
 import io.github.lionblaze55.aquilo.data.WeatherBundle
 import io.github.lionblaze55.aquilo.data.WeatherRepository
+import io.github.lionblaze55.aquilo.data.services.Http
 import io.github.lionblaze55.aquilo.ui.MainViewModel
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -28,8 +30,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
 
 /** How long a refresh keeps you waiting. */
 @RunWith(RobolectricTestRunner::class)

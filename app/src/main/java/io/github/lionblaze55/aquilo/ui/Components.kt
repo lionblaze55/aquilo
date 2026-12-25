@@ -4,15 +4,15 @@
  */
 package io.github.lionblaze55.aquilo.ui
 
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.draw.drawBehind
-
+import android.graphics.Bitmap
+import android.util.LruCache
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +36,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.HorizontalDivider
@@ -50,24 +52,34 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import io.github.lionblaze55.aquilo.data.IconKind
+import io.github.lionblaze55.aquilo.data.Motion
+import io.github.lionblaze55.aquilo.data.services.text
 
 /** A weather icon, drawn once per kind and size and cached (see IconCache). */
 @Composable
@@ -75,19 +87,19 @@ fun WeatherIcon(kind: IconKind, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val s = size.minDimension
         val img = IconCache.get(kind, s.toInt())
-        drawImage(img, topLeft = androidx.compose.ui.geometry.Offset((size.width - img.width) / 2f, (size.height - img.height) / 2f))
+        drawImage(img, topLeft = Offset((size.width - img.width) / 2f, (size.height - img.height) / 2f))
     }
 }
 
 /** Weather icons rendered once per kind and size, so lists and charts just stamp a bitmap. */
 object IconCache {
-    private val cache = android.util.LruCache<Long, androidx.compose.ui.graphics.ImageBitmap>(96)
+    private val cache = LruCache<Long, ImageBitmap>(96)
     /** The icon bitmap for a kind at [px] pixels square, from the cache or drawn now. */
-    fun get(kind: IconKind, px: Int): androidx.compose.ui.graphics.ImageBitmap {
+    fun get(kind: IconKind, px: Int): ImageBitmap {
         val n = px.coerceAtLeast(1)
         val key = kind.ordinal.toLong() shl 32 or n.toLong()
         cache.get(key)?.let { return it }
-        val bmp = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
+        val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
         WeatherIconPainter.draw(android.graphics.Canvas(bmp), n.toFloat(), kind)
         return bmp.asImageBitmap().also { cache.put(key, it) }
     }
@@ -108,16 +120,16 @@ fun GlassCard(
     padding: PaddingValues = PaddingValues(18.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val motion = LocalMotion.current
-    val scale by androidx.compose.animation.core.animateFloatAsState(
-        if (pressed && onClick != null && motion != io.github.lionblaze55.aquilo.data.Motion.OFF) 0.97f else 1f,
-        androidx.compose.animation.core.tween(if (pressed) 90 else 260, easing = EaseOutSmooth), label = "press",
+    val scale by animateFloatAsState(
+        if (pressed && onClick != null && motion != Motion.OFF) 0.97f else 1f,
+        tween(if (pressed) 90 else 260, easing = EaseOutSmooth), label = "press",
     )
     val glass = LocalGlass.current
     val fill = LocalCardFill.current.let { if (pressed && onClick != null) it.copy(alpha = it.alpha + 0.06f) else it }
-    androidx.compose.foundation.layout.Box(
+    Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .fillMaxWidth()
@@ -141,19 +153,19 @@ fun GlassCard(
  */
 @Composable
 internal fun FrostLayer(glass: Glass, modifier: Modifier) {
-    var pos by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
-    androidx.compose.foundation.layout.Spacer(
+    var pos by remember { mutableStateOf(Offset.Zero) }
+    Spacer(
         modifier
             .onGloballyPositioned { pos = it.positionInRoot() }
             .graphicsLayer()
             .drawBehind {
                 drawImage(
-                    glass.image, androidx.compose.ui.unit.IntOffset.Zero,
-                    androidx.compose.ui.unit.IntSize(glass.image.width, glass.image.height),
-                    androidx.compose.ui.unit.IntOffset(-pos.x.toInt(), -pos.y.toInt()), glass.size,
-                    filterQuality = androidx.compose.ui.graphics.FilterQuality.Low,
+                    glass.image, IntOffset.Zero,
+                    IntSize(glass.image.width, glass.image.height),
+                    IntOffset(-pos.x.toInt(), -pos.y.toInt()), glass.size,
+                    filterQuality = FilterQuality.Low,
                 )
-                drawRect(Color.White.copy(alpha = 0.06f), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+                drawRect(Color.White.copy(alpha = 0.06f), size = Size(size.width, 1.dp.toPx()))
             }
     )
 }
@@ -302,7 +314,7 @@ fun <T> ChoiceDialog(title: String, options: List<Pair<T, String>>, selected: T,
             Text(title, color = c.text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
             Spacer(Modifier.height(8.dp))
             Column(Modifier.fillMaxWidth().height((options.size.coerceAtMost(8) * 52).dp)
-                .verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                .verticalScroll(rememberScrollState())) {
                 options.forEach { (value, label) ->
                     Row(
                         Modifier.fillMaxWidth().height(52.dp).clickable { onSelect(value); onDismiss() }.padding(horizontal = 14.dp),

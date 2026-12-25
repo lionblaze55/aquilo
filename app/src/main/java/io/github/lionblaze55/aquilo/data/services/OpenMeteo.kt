@@ -18,10 +18,10 @@ import io.github.lionblaze55.aquilo.data.MinutelyPoint
 import io.github.lionblaze55.aquilo.data.Place
 import io.github.lionblaze55.aquilo.data.WeatherAlert
 import io.github.lionblaze55.aquilo.data.WeatherBundle
-import org.json.JSONArray
-import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneOffset
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** Asks for the forecast and reads the answer. */
 object OpenMeteo {

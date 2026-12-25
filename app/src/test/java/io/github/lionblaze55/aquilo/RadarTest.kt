@@ -20,8 +20,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -29,23 +29,31 @@ import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.IntSize
 import io.github.lionblaze55.aquilo.ui.AquiloTheme
-import io.github.lionblaze55.aquilo.ui.Detail
+import io.github.lionblaze55.aquilo.ui.app.Screen
+import io.github.lionblaze55.aquilo.ui.app.restoreScreen
+import io.github.lionblaze55.aquilo.ui.app.save
+import io.github.lionblaze55.aquilo.ui.radar.MapCamera
 import io.github.lionblaze55.aquilo.ui.radar.MapNet
 import io.github.lionblaze55.aquilo.ui.radar.RadarScreen
 import io.github.lionblaze55.aquilo.ui.radar.ServerBusy
 import io.github.lionblaze55.aquilo.ui.radar.TileLayer
-import io.github.lionblaze55.aquilo.ui.radar.MapCamera
 import io.github.lionblaze55.aquilo.ui.radar.TilePainter
-import io.github.lionblaze55.aquilo.ui.radar.mapGestures
-import io.github.lionblaze55.aquilo.ui.radar.webX
-import io.github.lionblaze55.aquilo.ui.radar.webY
 import io.github.lionblaze55.aquilo.ui.radar.TilePos
 import io.github.lionblaze55.aquilo.ui.radar.TileSource
 import io.github.lionblaze55.aquilo.ui.radar.TileStore
 import io.github.lionblaze55.aquilo.ui.radar.TileView
 import io.github.lionblaze55.aquilo.ui.radar.frameIndex
+import io.github.lionblaze55.aquilo.ui.radar.mapGestures
 import io.github.lionblaze55.aquilo.ui.radar.parseFrames
 import io.github.lionblaze55.aquilo.ui.radar.tileWants
+import io.github.lionblaze55.aquilo.ui.radar.webX
+import io.github.lionblaze55.aquilo.ui.radar.webY
+import io.github.lionblaze55.aquilo.ui.tiles.TileKind
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -56,11 +64,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
 
 /** The radar and satellite map. */
 @RunWith(RobolectricTestRunner::class)
@@ -227,7 +230,7 @@ class RadarTest {
 
     /** Open screens survive being saved and restored. */
     @Test fun screensRestore() {
-        listOf(Screen.Home, Screen.Radar("om_1"), Screen.Day("current", 3), Screen.Detail("om_2", Detail.WIND), Screen.Moon("a|b"), Screen.Alerts("x"))
+        listOf(Screen.Home, Screen.Radar("om_1"), Screen.Day("current", 3), Screen.Tile("om_2", TileKind.WIND), Screen.Moon("a|b"), Screen.Alerts("x"))
             .forEach { assertEquals(it, restoreScreen(it.save())) }
         assertEquals(Screen.Home, restoreScreen("something new"))
     }

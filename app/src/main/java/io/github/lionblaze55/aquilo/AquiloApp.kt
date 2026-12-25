@@ -6,12 +6,17 @@
 package io.github.lionblaze55.aquilo
 
 import android.app.Application
+import androidx.core.content.pm.PackageInfoCompat
 import io.github.lionblaze55.aquilo.data.PlaceStore
 import io.github.lionblaze55.aquilo.data.SettingsStore
 import io.github.lionblaze55.aquilo.data.WeatherRepository
+import io.github.lionblaze55.aquilo.ui.sky.MoonRender
+import io.github.lionblaze55.aquilo.ui.sky.SkyArt
 import io.github.lionblaze55.aquilo.widget.WidgetUpdater
+import io.github.lionblaze55.aquilo.work.Gadgetbridge
 import io.github.lionblaze55.aquilo.work.Notifier
 import io.github.lionblaze55.aquilo.work.Scheduler
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
@@ -27,26 +32,26 @@ class AquiloApp : Application() {
         super.onCreate()
         instance = this
         settings.saveMissing()
-        scope.launch(kotlinx.coroutines.Dispatchers.Default) { runCatching { io.github.lionblaze55.aquilo.ui.SkyArt.warm(); io.github.lionblaze55.aquilo.ui.MoonRender.warm() } }
+        scope.launch(Dispatchers.Default) { runCatching { SkyArt.warm(); MoonRender.warm() } }
         Notifier.createChannels(this)
         Scheduler.apply(this)
         // Belt and braces for AppUpdatedReceiver: the first time a new version starts, redraw the
         // widgets so none is left showing "Can't load widget" with a layout from the old version.
-        val version = runCatching { packageManager.getPackageInfo(packageName, 0).let { androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(it) } }.getOrDefault(0L)
+        val version = runCatching { packageManager.getPackageInfo(packageName, 0).let { PackageInfoCompat.getLongVersionCode(it) } }.getOrDefault(0L)
         val ui = getSharedPreferences("ui", MODE_PRIVATE)
         if (ui.getLong("widgetsDrawnFor", -1L) != version) {
             ui.edit().putLong("widgetsDrawnFor", version).apply()
-            scope.launch(kotlinx.coroutines.Dispatchers.Default) { runCatching { WidgetUpdater.updateAll(this@AquiloApp) } }
+            scope.launch(Dispatchers.Default) { runCatching { WidgetUpdater.updateAll(this@AquiloApp) } }
         }
         // Settings can change from the native settings screen, the app, or a restored backup.
         settings.onChange { old, new ->
             val dailyChanged = old.dailyNotification != new.dailyNotification || old.dailyNotificationHour != new.dailyNotificationHour
             if (old.refreshHours != new.refreshHours || dailyChanged) Scheduler.apply(this, dailyChanged)
             if (old.model != new.model) Scheduler.refreshNow(this)
-            scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            scope.launch(Dispatchers.Default) {
                 Notifier.updateAll(this@AquiloApp)
                 WidgetUpdater.updateAll(this@AquiloApp)
-                io.github.lionblaze55.aquilo.work.Gadgetbridge.send(this@AquiloApp)
+                Gadgetbridge.send(this@AquiloApp)
             }
         }
     }

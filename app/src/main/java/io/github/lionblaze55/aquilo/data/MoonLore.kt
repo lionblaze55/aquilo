@@ -14,6 +14,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 
 /**
  * Moon lover content: phase meanings, the traditional moon names, zodiac signs and the Wheel of
@@ -147,8 +148,8 @@ object MoonLore {
         val equinoxSec = equinox.atStartOfDay(zone).toEpochSecond()
         val harvestAt = nearestFull(equinoxSec)
         val moon = when {
-            kotlin.math.abs(fullAt - harvestAt) < 86_400 -> HARVEST
-            kotlin.math.abs(fullAt - Astronomy.nextPhase(harvestAt + 86_400, 0.5)) < 86_400 -> HUNTERS
+            abs(fullAt - harvestAt) < 86_400 -> HARVEST
+            abs(fullAt - Astronomy.nextPhase(harvestAt + 86_400, 0.5)) < 86_400 -> HUNTERS
             else -> MONTH_MOONS[monthIndex]
         }
         val prevFull = Astronomy.previousPhase(fullAt - 86_400, 0.5)

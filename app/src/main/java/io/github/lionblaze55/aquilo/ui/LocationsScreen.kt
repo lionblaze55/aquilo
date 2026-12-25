@@ -3,7 +3,7 @@
  */
 package io.github.lionblaze55.aquilo.ui
 
-import io.github.lionblaze55.aquilo.data.Clock
+import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
@@ -24,10 +24,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -68,18 +69,22 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import io.github.lionblaze55.aquilo.data.Clock
 import io.github.lionblaze55.aquilo.data.Conditions
 import io.github.lionblaze55.aquilo.data.Fmt
 import io.github.lionblaze55.aquilo.data.Place
 import io.github.lionblaze55.aquilo.data.Sky
 import io.github.lionblaze55.aquilo.data.Summary
 import io.github.lionblaze55.aquilo.data.WeatherBundle
-import java.time.Instant
+import io.github.lionblaze55.aquilo.data.services.text
+import io.github.lionblaze55.aquilo.ui.sky.palette
+import io.github.lionblaze55.aquilo.ui.sky.skyGradient
 
 /** The saved places list: tap to open, long-press to select, drag to reorder, delete in edit mode. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -93,7 +98,7 @@ fun LocationsScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (Int) -> Unit
     val selected = remember { mutableStateListOf<String>() }
     val order = remember { mutableStateListOf<Place>() }
     LaunchedEffect(places, editing) { if (!editing) { order.clear(); order.addAll(places) } }
-    val is24h = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
+    val is24h = DateFormat.is24HourFormat(LocalContext.current)
 
     /** Leaves edit mode and saves the new order. */
     fun exitEdit() {
@@ -136,7 +141,7 @@ fun LocationsScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (Int) -> Unit
                     Text(
                         "Touch and hold a location to edit or reorder.",
                         color = LocalListColors.current.subText, fontSize = 13.sp,
-                        modifier = Modifier.fillMaxWidth().padding(24.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center,
                     )
                 }
             }
@@ -299,7 +304,7 @@ fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onPicked: (Place) -> Uni
                 modifier = Modifier.weight(1f).padding(end = 12.dp).focusRequester(focus),
             )
         }
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().navigationBarsPadding()) {
+        LazyColumn(Modifier.fillMaxSize().navigationBarsPadding()) {
             if (!settings.useCurrentLocation) item {
                 ListGroup(Modifier.padding(vertical = 6.dp)) {
                     Row(Modifier.fillMaxWidth().clickable(onClick = onUseCurrent).padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -342,4 +347,3 @@ private fun highlight(text: String, query: String, color: Color) = buildAnnotate
     withStyle(SpanStyle(color = color, fontWeight = FontWeight.SemiBold)) { append(text.substring(i, i + query.trim().length)) }
     append(text.substring(i + query.trim().length))
 }
-

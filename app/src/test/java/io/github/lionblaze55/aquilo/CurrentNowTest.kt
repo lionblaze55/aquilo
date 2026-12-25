@@ -8,7 +8,6 @@ import io.github.lionblaze55.aquilo.data.Clock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
-import java.time.LocalDate
 
 /** "Now" for widgets, fresh and a few hours after the last download. */
 class CurrentNowTest {

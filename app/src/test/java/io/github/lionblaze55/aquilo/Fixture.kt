@@ -4,11 +4,28 @@
 package io.github.lionblaze55.aquilo
 
 import io.github.lionblaze55.aquilo.data.*
-import org.junit.rules.ExternalResource
+import io.github.lionblaze55.aquilo.data.AirQuality
+import io.github.lionblaze55.aquilo.data.AppSettings
+import io.github.lionblaze55.aquilo.data.AqiScale
+import io.github.lionblaze55.aquilo.data.Clock
+import io.github.lionblaze55.aquilo.data.CurrentWeather
+import io.github.lionblaze55.aquilo.data.DailyPoint
+import io.github.lionblaze55.aquilo.data.DistUnit
+import io.github.lionblaze55.aquilo.data.HourlyPoint
+import io.github.lionblaze55.aquilo.data.MinutelyPoint
+import io.github.lionblaze55.aquilo.data.Motion
+import io.github.lionblaze55.aquilo.data.Place
+import io.github.lionblaze55.aquilo.data.PrecipUnit
+import io.github.lionblaze55.aquilo.data.PressureUnit
+import io.github.lionblaze55.aquilo.data.TempUnit
+import io.github.lionblaze55.aquilo.data.WeatherAlert
+import io.github.lionblaze55.aquilo.data.WeatherBundle
+import io.github.lionblaze55.aquilo.data.WindUnit
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.PI
 import kotlin.math.sin
+import org.junit.rules.ExternalResource
 
 /**
  * Stops [Clock] on Friday 18 December 2026 in Columbus, at 2 PM unless a test picks another hour

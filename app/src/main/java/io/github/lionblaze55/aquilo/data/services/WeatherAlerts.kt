@@ -7,8 +7,8 @@ package io.github.lionblaze55.aquilo.data.services
 import io.github.lionblaze55.aquilo.data.Clock
 import io.github.lionblaze55.aquilo.data.Place
 import io.github.lionblaze55.aquilo.data.WeatherAlert
-import org.json.JSONObject
 import java.time.OffsetDateTime
+import org.json.JSONObject
 
 /** Asks for active warnings and reads the answer. */
 object WeatherAlerts {

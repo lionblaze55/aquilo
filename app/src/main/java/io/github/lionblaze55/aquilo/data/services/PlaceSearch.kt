@@ -5,9 +5,9 @@
 package io.github.lionblaze55.aquilo.data.services
 
 import io.github.lionblaze55.aquilo.data.Place
-import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.Locale
+import org.json.JSONObject
 
 /** City search, and naming a location. */
 object PlaceSearch {

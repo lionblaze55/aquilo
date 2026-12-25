@@ -13,15 +13,17 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
+import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import io.github.lionblaze55.aquilo.data.services.PlaceSearch
+import java.util.Locale
+import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.Locale
-import kotlin.coroutines.resume
 
 /** Location without Google Play Services, so the app stays fully FOSS. */
 object LocationHelper {
@@ -60,7 +62,7 @@ object LocationHelper {
         val fresh = withTimeoutOrNull(timeoutMs) {
             suspendCancellableCoroutine<Location?> { cont ->
                 if (Build.VERSION.SDK_INT >= 30) {
-                    val signal = android.os.CancellationSignal()
+                    val signal = CancellationSignal()
                     cont.invokeOnCancellation { signal.cancel() }
                     lm.getCurrentLocation(provider, signal, ContextCompat.getMainExecutor(ctx)) { loc ->
                         if (cont.isActive) cont.resume(loc)
@@ -71,7 +73,7 @@ object LocationHelper {
                             if (cont.isActive) cont.resume(location)
                         }
                         @Deprecated("Deprecated in Java")
-                        override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
+                        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
                         override fun onProviderEnabled(provider: String) {}
                         override fun onProviderDisabled(provider: String) {}
                     }

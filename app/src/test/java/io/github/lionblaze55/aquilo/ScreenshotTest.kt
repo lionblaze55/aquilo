@@ -17,17 +17,63 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.lionblaze55.aquilo.data.*
+import io.github.lionblaze55.aquilo.data.AppSettings
+import io.github.lionblaze55.aquilo.data.AppUpdater
+import io.github.lionblaze55.aquilo.data.Fmt
+import io.github.lionblaze55.aquilo.data.IconKind
+import io.github.lionblaze55.aquilo.data.Sky
+import io.github.lionblaze55.aquilo.data.WeatherBundle
 import io.github.lionblaze55.aquilo.ui.*
+import io.github.lionblaze55.aquilo.ui.AlertsScreen
+import io.github.lionblaze55.aquilo.ui.AquiloTheme
+import io.github.lionblaze55.aquilo.ui.Glass
+import io.github.lionblaze55.aquilo.ui.ListScreen
+import io.github.lionblaze55.aquilo.ui.LocationCard
+import io.github.lionblaze55.aquilo.ui.UpdateCard
+import io.github.lionblaze55.aquilo.ui.WeatherIcon
+import io.github.lionblaze55.aquilo.ui.cards.AirQualityCard
+import io.github.lionblaze55.aquilo.ui.cards.AlertBanner
+import io.github.lionblaze55.aquilo.ui.cards.DailyCard
+import io.github.lionblaze55.aquilo.ui.cards.Footer
+import io.github.lionblaze55.aquilo.ui.cards.HourlyCard
+import io.github.lionblaze55.aquilo.ui.cards.MoonCard
+import io.github.lionblaze55.aquilo.ui.cards.NowcastCard
+import io.github.lionblaze55.aquilo.ui.cards.RadarCard
+import io.github.lionblaze55.aquilo.ui.cards.SunCard
+import io.github.lionblaze55.aquilo.ui.day.DayScreen
+import io.github.lionblaze55.aquilo.ui.home.Drawer
+import io.github.lionblaze55.aquilo.ui.home.HomeActions
+import io.github.lionblaze55.aquilo.ui.home.MoonSky
+import io.github.lionblaze55.aquilo.ui.home.PlaceSky
+import io.github.lionblaze55.aquilo.ui.home.WeatherPage
+import io.github.lionblaze55.aquilo.ui.home.WelcomeScreen
+import io.github.lionblaze55.aquilo.ui.moon.MoonHero
+import io.github.lionblaze55.aquilo.ui.moon.MoonScreen
+import io.github.lionblaze55.aquilo.ui.sky.Landscape
+import io.github.lionblaze55.aquilo.ui.sky.MoonRender
+import io.github.lionblaze55.aquilo.ui.sky.WeatherBackground
+import io.github.lionblaze55.aquilo.ui.sky.drawRealMoon
+import io.github.lionblaze55.aquilo.ui.sky.skyGradient
+import io.github.lionblaze55.aquilo.ui.tiles.TileGrid
+import io.github.lionblaze55.aquilo.ui.tiles.TileKind
+import io.github.lionblaze55.aquilo.ui.tiles.TileScreen
 import io.github.lionblaze55.aquilo.work.Gadgetbridge
 import java.io.File
 import java.time.LocalDate
@@ -61,11 +107,19 @@ class ScreenshotTest {
         Screens.check(name, bmp)
     }
 
-    private val actions = HomeActions({}, {}, {}, { _, _ -> }, {}, {}, {})
+    private val actions = HomeActions({}, {}, {}, {}, { _, _ -> }, {}, {}, {}, { _, _ -> }, {}, {})
 
-    /** A full weather page for [b], with the shared sky behind it. */
-    private fun page(name: String, b: WeatherBundle) = shot(name) {
-        WeatherPage(b.place, b, Fixture.settings, 0, 3, true, false, null, {}, actions)
+    /** A full weather page for [b] over its sky, as on the main screen. */
+    private fun page(name: String, b: WeatherBundle, settings: AppSettings = Fixture.settings) = shot(name) {
+        var glass by remember { mutableStateOf<ImageBitmap?>(null) }
+        var moonGlass by remember { mutableStateOf<ImageBitmap?>(null) }
+        var size by remember { mutableStateOf(IntSize.Zero) }
+        Box(Modifier.fillMaxSize().onSizeChanged { size = it }) {
+            PlaceSky(b, settings, animated = false) { glass = it }
+            if (settings.moonMode) MoonSky(b, animated = false) { moonGlass = it }
+            WeatherPage(b.place, b, settings, actions, refreshing = false, error = null, onRefresh = {},
+                glass = glass?.let { Glass(it, size) }, moonGlass = moonGlass?.let { Glass(it, size) })
+        }
     }
 
     /** Moves the clock to a local hour in Columbus. */
@@ -88,11 +142,11 @@ class ScreenshotTest {
         shot("05_cards") {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(skyGradient(Sky.PARTLY, false, false)))) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AlertBanner(b, f, false) {}
+                    AlertBanner(b, false) {}
                     HourlyCard(b, f, false)
                     NowcastCard(b, f, false)
                     DailyCard(b, f) {}
-                    DetailTiles(b, f)
+                    TileGrid(b, f)
                 }
             }
         }
@@ -112,36 +166,36 @@ class ScreenshotTest {
     }
 
     /** Renders one tile's detail page as 18_detail_<kind>.png. */
-    private fun detail(kind: Detail) {
+    private fun detail(kind: TileKind) {
         val b = Fixture.bundle(2, true)
-        shot("18_detail_${kind.name.lowercase()}") { DetailScreen(b, Fixture.settings, kind) {} }
+        shot("18_detail_${kind.name.lowercase()}") { TileScreen(b, Fixture.settings, kind) {} }
     }
 
     /** The uv detail page. */
-    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailUv() = detail(Detail.UV)
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailUv() = detail(TileKind.UV)
     /** The humidity detail page. */
-    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailHumidity() = detail(Detail.HUMIDITY)
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailHumidity() = detail(TileKind.HUMIDITY)
     /** The wind detail page. */
-    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailWind() = detail(Detail.WIND)
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailWind() = detail(TileKind.WIND)
     /** The feels detail page. */
-    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailFeels() = detail(Detail.FEELS)
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailFeels() = detail(TileKind.FEELS)
     /** The pressure detail page. */
-    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailPressure() = detail(Detail.PRESSURE)
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailPressure() = detail(TileKind.PRESSURE)
     /** The visibility detail page. */
-    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailVisibility() = detail(Detail.VISIBILITY)
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailVisibility() = detail(TileKind.VISIBILITY)
     /** The precip detail page. */
-    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailPrecip() = detail(Detail.PRECIP)
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailPrecip() = detail(TileKind.PRECIP)
     /** The sunshine detail page. */
-    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailSunshine() = detail(Detail.SUNSHINE)
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailSunshine() = detail(TileKind.SUNSHINE)
     /** The sun detail page. */
-    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailSun() = detail(Detail.SUN)
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailSun() = detail(TileKind.SUN)
     /** The air detail page. */
-    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailAir() = detail(Detail.AIR)
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailAir() = detail(TileKind.AIR)
 
     /** The visibility page when the forecast has no visibility at all. */
     @Test fun detailNoData() {
         val b = Fixture.bundle(2, true).let { it.copy(hourly = it.hourly.map { h -> h.copy(visibility = Double.NaN) }) }
-        shot("18_detail_nodata") { DetailScreen(b, Fixture.settings, Detail.VISIBILITY) {} }
+        shot("18_detail_nodata") { TileScreen(b, Fixture.settings, TileKind.VISIBILITY) {} }
     }
 
     /** The update popup, ready and while downloading. */
@@ -164,12 +218,12 @@ class ScreenshotTest {
             b.copy(place = b.place.copy(name = "Tromsø", lat = 69.65, lon = 18.96), daily = b.daily.map {
                 val m = it.date.atStartOfDay(b.zone).toEpochSecond(); it.copy(sunrise = m, sunset = m, daylightSec = 0.0) })
         }
-        shot("18_detail_polar") { DetailScreen(b, Fixture.settings, Detail.SUN) {} }
+        shot("18_detail_polar") { TileScreen(b, Fixture.settings, TileKind.SUN) {} }
     }
 
     /** Day details screen. */
     @Test @Config(qualifiers = "w400dp-h1700dp-xhdpi")
-    fun day() { val b = Fixture.bundle(2, true); shot("07_day") { DayDetailScreen(b, Fixture.settings, 3) {} } }
+    fun day() { val b = Fixture.bundle(2, true); shot("07_day") { DayScreen(b, Fixture.settings, 3) {} } }
 
     /** Saved places list. */
     @Test
@@ -212,7 +266,7 @@ class ScreenshotTest {
         val list = listOf(Fixture.bundle(2, true), Fixture.bundle(63, false, "London", current = false), Fixture.bundle(0, true, "Phoenix", current = false))
         shot("12_drawer") {
             Box(Modifier.fillMaxSize().background(Color(0xFF1F3A63))) {
-                AquiloDrawer(list.map { it.place }, list.associateBy { it.place.id }, Fixture.settings, 0, {}, { it() }, actions, {}, {})
+                Drawer(list.map { it.place }, list.associateBy { it.place.id }, Fixture.settings, 0, actions, {}, { it() }, {}, {})
             }
         }
     }
@@ -283,21 +337,21 @@ class ScreenshotTest {
     /** Moon mode at the top of the page. */
     @Test fun moonMode() {
         val b = Fixture.bundle(0, false)
-        shot("15_moon_mode") { WeatherPage(b.place, b, Fixture.settings.copy(moonMode = true), 0, 3, true, false, null, {}, actions) }
+        page("15_moon_mode", b, Fixture.settings.copy(moonMode = true))
     }
 
     /** Moon mode with Moon lover's bar at night. */
     @Test fun moonModeLover() {
         at(21.0)
         val b = Fixture.bundle(0, false)
-        shot("15g_moon_mode_lover") { WeatherPage(b.place, b, Fixture.settings.copy(moonMode = true, moonLover = true), 0, 3, true, false, null, {}, actions) }
+        page("15g_moon_mode_lover", b, Fixture.settings.copy(moonMode = true, moonLover = true))
     }
 
     /** Moon mode in the daytime (clear Moon mode sky, daytime moon). */
     @Test fun moonModeDay() {
         at(12.5)
         val b = Fixture.bundle(0, true)
-        shot("15f_moon_mode_day") { WeatherPage(b.place, b, Fixture.settings.copy(moonMode = true), 0, 3, true, false, null, {}, actions) }
+        page("15f_moon_mode_day", b, Fixture.settings.copy(moonMode = true))
     }
 
     /** The moon view opened from the Moon card. */

@@ -48,17 +48,17 @@ import io.github.lionblaze55.aquilo.AquiloApp
 import io.github.lionblaze55.aquilo.data.Conditions
 import io.github.lionblaze55.aquilo.data.Fmt
 import io.github.lionblaze55.aquilo.data.Sky
+import io.github.lionblaze55.aquilo.data.allPlaces
+import io.github.lionblaze55.aquilo.data.primaryPlace
 import io.github.lionblaze55.aquilo.ui.AquiloTheme
 import io.github.lionblaze55.aquilo.ui.GroupDivider
 import io.github.lionblaze55.aquilo.ui.GroupHeader
-import io.github.lionblaze55.aquilo.ui.LocalListColors
 import io.github.lionblaze55.aquilo.ui.ListGroup
 import io.github.lionblaze55.aquilo.ui.ListScreen
+import io.github.lionblaze55.aquilo.ui.LocalListColors
 import io.github.lionblaze55.aquilo.ui.WeatherIcon
-import io.github.lionblaze55.aquilo.ui.palette
-import io.github.lionblaze55.aquilo.ui.skyGradient
-import io.github.lionblaze55.aquilo.data.allPlaces
-import io.github.lionblaze55.aquilo.data.primaryPlace
+import io.github.lionblaze55.aquilo.ui.sky.palette
+import io.github.lionblaze55.aquilo.ui.sky.skyGradient
 import kotlinx.coroutines.launch
 
 /** Widget settings: location, background colour and transparency, with a live preview. */

@@ -8,28 +8,38 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.lionblaze55.aquilo.AquiloApp
-import io.github.lionblaze55.aquilo.data.services.PlaceSearch
 import io.github.lionblaze55.aquilo.data.AppSettings
+import io.github.lionblaze55.aquilo.data.Conditions
 import io.github.lionblaze55.aquilo.data.LocationHelper
 import io.github.lionblaze55.aquilo.data.Place
 import io.github.lionblaze55.aquilo.data.WeatherBundle
+import io.github.lionblaze55.aquilo.data.services.PlaceSearch
+import io.github.lionblaze55.aquilo.ui.sky.Landscape
+import io.github.lionblaze55.aquilo.ui.sky.MoonRender
+import io.github.lionblaze55.aquilo.ui.sky.SkyArt
+import io.github.lionblaze55.aquilo.ui.sky.skyArgs
 import io.github.lionblaze55.aquilo.widget.WidgetUpdater
+import io.github.lionblaze55.aquilo.work.Gadgetbridge
 import io.github.lionblaze55.aquilo.work.Notifier
 import io.github.lionblaze55.aquilo.work.Scheduler
+import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The state of the city search. */
 sealed interface SearchState {
@@ -96,7 +106,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             places.collect { list ->
                 // Parsing cached JSON can take tens of ms per place: keep it off the main thread.
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                withContext(Dispatchers.Default) {
                     loadCaches(list)
                     if (!_ready.value) warmUp(list)
                 }
@@ -114,7 +124,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val b = _weather.value[p.id] ?: return@forEach
             runCatching {
                 val a = b.skyArgs()
-                Landscape.render(io.github.lionblaze55.aquilo.data.Conditions.sky(b.current.code), a.sunAlt, a.sunPos)
+                Landscape.render(Conditions.sky(b.current.code), a.sunAlt, a.sunPos)
             }
         }
         if (settings.value.moonMode) runCatching { MoonRender.warm(); MoonRender.disc(0.25f, 256); MoonRender.disc(0.25f, 512) }
@@ -162,7 +172,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (p.isCurrent) relocate()
     }
 
-    private var locateJob: kotlinx.coroutines.Job? = null
+    private var locateJob: Job? = null
 
     /**
      * Checks where the phone is and fetches the weather there if it has moved. Finding a location
@@ -182,7 +192,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val ctx = getApplication<Application>()
             val loc = LocationHelper.current(ctx) ?: return false
             val prev = placeStore.current.value
-            val moved = prev == null || kotlin.math.abs(prev.lat - loc.latitude) > 0.02 || kotlin.math.abs(prev.lon - loc.longitude) > 0.02
+            val moved = prev == null || abs(prev.lat - loc.latitude) > 0.02 || abs(prev.lon - loc.longitude) > 0.02
             if (moved) placeStore.setCurrent(LocationHelper.reverse(ctx, loc.latitude, loc.longitude))
             return moved
         } finally {
@@ -232,10 +242,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** After a refresh: updates the notification, the widgets and Gadgetbridge. */
     private fun afterRefresh() {
         val ctx = getApplication<Application>()
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+        viewModelScope.launch(Dispatchers.Default) {
             Notifier.updateAll(ctx)
             WidgetUpdater.updateAll(ctx)
-            io.github.lionblaze55.aquilo.work.Gadgetbridge.send(ctx)
+            Gadgetbridge.send(ctx)
         }
     }
 }

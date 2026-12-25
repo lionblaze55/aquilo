@@ -14,6 +14,8 @@ import io.github.lionblaze55.aquilo.data.AppSettings
 import io.github.lionblaze55.aquilo.data.Motion
 import io.github.lionblaze55.aquilo.data.SettingsStore
 import io.github.lionblaze55.aquilo.data.TempUnit
+import java.lang.reflect.Modifier
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -22,8 +24,6 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.lang.reflect.Modifier
-import java.util.Locale
 
 /** The settings file and the settings screen. */
 @Suppress("DEPRECATION")

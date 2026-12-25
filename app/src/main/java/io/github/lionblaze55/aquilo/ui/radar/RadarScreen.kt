@@ -77,16 +77,16 @@ import io.github.lionblaze55.aquilo.data.services.Http
 import io.github.lionblaze55.aquilo.ui.AccentBlue
 import io.github.lionblaze55.aquilo.ui.TextDim
 import io.github.lionblaze55.aquilo.ui.TextFaint
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.distinctUntilChangedBy
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.round
 import kotlin.math.roundToInt
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 
 /** Smallest tile size multiplier. Dense screens use more, so every phone needs about as many tiles. */
 private const val TILE_SCALE = 1.5f

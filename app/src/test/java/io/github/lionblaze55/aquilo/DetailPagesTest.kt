@@ -5,8 +5,8 @@
  */
 package io.github.lionblaze55.aquilo
 
-import io.github.lionblaze55.aquilo.ui.Detail
-import io.github.lionblaze55.aquilo.ui.detailTexts
+import io.github.lionblaze55.aquilo.ui.tiles.TileKind
+import io.github.lionblaze55.aquilo.ui.tiles.pageTexts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -31,8 +31,8 @@ class DetailPagesTest {
     /** No page shows "NaN", "Infinity" or a negative chance at any time of the day. */
     @Test fun noBrokenValues() {
         val b = gappy()
-        Detail.values().forEach { kind ->
-            detailTexts(kind, b, Fixture.settings).forEach { t ->
+        TileKind.entries.forEach { kind ->
+            pageTexts(kind, b, Fixture.settings).forEach { t ->
                 assertFalse("$kind: $t", t.contains("NaN") || t.contains("Infinity") || t.contains("-1%"))
             }
         }
@@ -41,10 +41,10 @@ class DetailPagesTest {
     /** Hours without visibility or pressure are left out instead of showing fog or blanks. */
     @Test fun hoursWithoutDataAreSkipped() {
         val b = gappy()
-        val vis = detailTexts(Detail.VISIBILITY, b, Fixture.settings)
+        val vis = pageTexts(TileKind.VISIBILITY, b, Fixture.settings)
         assertFalse("no fog from missing data", vis.any { it.contains("Fog") })
         assertTrue(vis.isNotEmpty())
-        assertTrue(detailTexts(Detail.PRESSURE, b, Fixture.settings).isNotEmpty())
+        assertTrue(pageTexts(TileKind.PRESSURE, b, Fixture.settings).isNotEmpty())
     }
 
     /** Polar night and midnight sun, as the service sends them, never show as clock times. */
@@ -57,7 +57,7 @@ class DetailPagesTest {
         val day = d.copy(sunrise = midnight, sunset = midnight + 86400, daylightSec = 86400.0)
         listOf(night to "The sun doesn't rise today.", day to "The sun doesn't set today.").forEach { (x, words) ->
             assertEquals(words, x.noSunTimes)
-            val summary = detailTexts(Detail.SUN, b.copy(daily = b.daily.map { if (it.date == d.date) x else it }), Fixture.settings).first()
+            val summary = pageTexts(TileKind.SUN, b.copy(daily = b.daily.map { if (it.date == d.date) x else it }), Fixture.settings).first()
             assertTrue(summary, summary.startsWith(words))
             assertFalse(summary, summary.contains("Sunrise"))
         }

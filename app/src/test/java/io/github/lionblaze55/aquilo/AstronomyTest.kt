@@ -1,13 +1,13 @@
 package io.github.lionblaze55.aquilo
 
 import io.github.lionblaze55.aquilo.data.Astronomy
+import java.time.LocalDate
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
-import java.time.ZoneId
 
 /** Checks the sun direction and crossing times used by the Sunrise & sunset page. */
 class AstronomyTest {

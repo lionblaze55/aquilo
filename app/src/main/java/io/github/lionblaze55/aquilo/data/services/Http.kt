@@ -3,14 +3,14 @@
  */
 package io.github.lionblaze55.aquilo.data.services
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** The one place that talks to the internet for text. Map pictures have their own (ui/radar/TileStore.kt). */
 object Http {

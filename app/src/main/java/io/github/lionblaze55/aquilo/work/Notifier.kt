@@ -34,6 +34,7 @@ import io.github.lionblaze55.aquilo.data.allPlaces
 import io.github.lionblaze55.aquilo.data.primaryPlace
 import io.github.lionblaze55.aquilo.data.services.WeatherAlerts
 import io.github.lionblaze55.aquilo.ui.WeatherIconPainter
+import io.github.lionblaze55.aquilo.ui.tiles.Today
 
 /**
  * All of Aquilo's notifications: the ongoing temperature in the status bar, the daily forecast

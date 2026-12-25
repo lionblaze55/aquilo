@@ -19,13 +19,24 @@ import androidx.glance.unit.ColorProvider
 import androidx.test.core.app.ApplicationProvider
 import io.github.lionblaze55.aquilo.data.Fmt
 import io.github.lionblaze55.aquilo.widget.*
+import io.github.lionblaze55.aquilo.widget.BaseWidget
+import io.github.lionblaze55.aquilo.widget.CompactWidget
+import io.github.lionblaze55.aquilo.widget.DailyWidget
+import io.github.lionblaze55.aquilo.widget.ForecastWidget
+import io.github.lionblaze55.aquilo.widget.MiniWidget
+import io.github.lionblaze55.aquilo.widget.StripWidget
+import io.github.lionblaze55.aquilo.widget.SummaryWidget
+import io.github.lionblaze55.aquilo.widget.WideWidget
+import io.github.lionblaze55.aquilo.widget.WidgetBg
+import io.github.lionblaze55.aquilo.widget.WidgetConfig
+import io.github.lionblaze55.aquilo.widget.WidgetData
+import io.github.lionblaze55.aquilo.widget.backgroundBitmap
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /**
  * Renders every widget through the real Glance-to-RemoteViews path and saves PNGs, and checks the
