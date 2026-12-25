@@ -64,12 +64,21 @@ fun AppRoot(vm: MainViewModel, openPlace: MutableStateFlow<String?>, setBars: (B
         if (nav.current == Screen.Welcome) nav.leaveWelcome(if (allowed) null else Screen.Search)
     }
 
+    // This runs here and not in a screen, because a screen's own work stops when it closes.
+    val scope = rememberCoroutineScope()
+    /** Goes to a page on the main screen. */
+    fun showPage(page: Int) { nav.home(); scope.launch { pager.scrollToPage(page) } }
+
     RefreshOnReturn(vm)
     // A widget or notification was tapped: go to its place once it's in the list.
     val target by openPlace.collectAsState()
     LaunchedEffect(target, places) {
         val page = places.indexOfFirst { it.id == target }
-        if (page >= 0) { nav.home(); openPlace.value = null; pager.scrollToPage(page) }
+        if (page < 0) return@LaunchedEffect
+        nav.home()
+        pager.scrollToPage(page)
+        // Last, since it starts this over and would cut the scroll short.
+        openPlace.value = null
     }
     LaunchedEffect(nav.current) { setBars(nav.current.isOverSky) }
     BackHandler(nav.canGoBack) { nav.back() }
@@ -77,7 +86,7 @@ fun AppRoot(vm: MainViewModel, openPlace: MutableStateFlow<String?>, setBars: (B
     val motion = effectiveMotion(LocalContext.current, settings.motion)
     CompositionLocalProvider(LocalMotion provides motion) {
         AnimatedContent(nav.current, transitionSpec = { screenChange(motion, nav.forward) }, label = "screen") { screen ->
-            ScreenContent(screen, vm, nav, pager, askForLocation) { openPlace.value = it }
+            ScreenContent(screen, vm, nav, pager, askForLocation, ::showPage) { openPlace.value = it }
         }
         // The popup for a new version (see data/AppUpdater.kt).
         UpdatePrompt(settings) { vm.updateSettings { it.copy(checkUpdates = false) } }
@@ -110,16 +119,19 @@ private fun screenChange(motion: Motion, forward: Boolean): ContentTransform {
     }
 }
 
-/** The screen to show. [openPlace] goes to a place on the main screen as soon as it's in the list. */
+/**
+ * The screen to show. [showPage] goes to a page on the main screen, and [openPlace] to a place as
+ * soon as it's in the list.
+ */
 @Composable
-private fun ScreenContent(s: Screen, vm: MainViewModel, nav: Navigator, pager: PagerState, askForLocation: () -> Unit, openPlace: (String) -> Unit) {
-    val scope = rememberCoroutineScope()
+private fun ScreenContent(
+    s: Screen, vm: MainViewModel, nav: Navigator, pager: PagerState,
+    askForLocation: () -> Unit, showPage: (Int) -> Unit, openPlace: (String) -> Unit,
+) {
     val settings by vm.settings.collectAsState()
-    /** Goes to a page on the main screen. */
-    fun showPage(page: Int) { nav.home(); scope.launch { pager.scrollToPage(page) } }
     when (s) {
         Screen.Home -> HomeScreen(vm, pager, rememberHomeActions(vm, nav))
-        Screen.Locations -> LocationsScreen(vm, onBack = nav::back, onOpen = ::showPage, onAdd = { nav.open(Screen.Search) })
+        Screen.Locations -> LocationsScreen(vm, onBack = nav::back, onOpen = showPage, onAdd = { nav.open(Screen.Search) })
         Screen.Search -> SearchScreen(
             vm, onBack = nav::back,
             onPicked = { nav.home(); openPlace(it.id) },

@@ -3,6 +3,9 @@
  */
 package io.github.lionblaze55.aquilo
 
+import android.content.Intent
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.lionblaze55.aquilo.data.Place
 import android.app.Application
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
@@ -44,6 +47,8 @@ class AppTest {
         Http.fakeNet = { FakeServices.answer(it) }
         Landscape.synchronous = true
         startAquilo().onCreate()
+        // The other test's places are still there, since both use the same app.
+        AquiloApp.places.run { remove(saved.value.map { it.id }.toSet()) }
         AquiloApp.settings.update { Fixture.settings.copy(onboarded = false, checkUpdates = false, motion = Motion.OFF) }
     }
 
@@ -101,6 +106,32 @@ class AppTest {
             val app = ApplicationProvider.getApplicationContext<Application>()
             assertEquals(SettingsActivity::class.java.name, shadowOf(app).nextStartedActivity?.component?.className)
 
+        }
+    }
+
+    /** Waits until the main screen shows this place. The other pages exist too, just off to the side. */
+    private fun waitForPlace(name: String) = rule.waitUntil(15_000) {
+        rule.onAllNodes(hasContentDescription("Locations and menu")).fetchSemanticsNodes().isNotEmpty() &&
+            rule.onAllNodes(hasText(name)).fetchSemanticsNodes().any { it.boundsInRoot.width > 0 && it.boundsInRoot.left in 0f..799f }
+    }
+
+    /** The list of places and a tapped widget both lead to the right city, whatever is open. */
+    @Test fun theRightCityOpens() {
+        AquiloApp.settings.update { it.copy(onboarded = true, useCurrentLocation = false) }
+        listOf("Columbus", "Oswego", "Denver").forEachIndexed { i, name -> AquiloApp.places.add(Place("om_$i", name, "", "United States", "US", 40.0 + i, -80.0 - i)) }
+        ActivityScenario.launch(MainActivity::class.java).use { app ->
+            waitForPlace("Columbus")
+            rule.onAllNodes(hasContentDescription("Locations and menu")).onFirst().performClick()
+            waitFor(hasText("Manage locations"))
+            rule.onNodeWithText("Manage locations").performClick()
+            waitFor(hasText("Denver"))
+            rule.onAllNodesWithText("Denver").onFirst().performClick()
+            waitForPlace("Denver")
+            // Another screen is open when the widget is tapped.
+            rule.onAllNodes(hasContentDescription("Search for a city")).onFirst().performClick()
+            waitFor(hasSetTextAction())
+            app.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, Intent().putExtra(MainActivity.EXTRA_PLACE, "om_1")) }
+            waitForPlace("Oswego")
         }
     }
 }
