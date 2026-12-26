@@ -32,15 +32,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -65,6 +62,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,8 +71,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.lionblaze55.aquilo.data.Clock
 import io.github.lionblaze55.aquilo.data.Place
+import io.github.lionblaze55.aquilo.data.attempt
 import io.github.lionblaze55.aquilo.data.services.Http
 import io.github.lionblaze55.aquilo.ui.AccentBlue
+import io.github.lionblaze55.aquilo.ui.AppIcons
 import io.github.lionblaze55.aquilo.ui.TextDim
 import io.github.lionblaze55.aquilo.ui.TextFaint
 import java.io.File
@@ -112,9 +112,9 @@ fun RadarScreen(place: Place, onBack: () -> Unit) = RadarScreen(place, MapNet(),
 /** [RadarScreen] with its data coming from [net]. */
 @Composable
 internal fun RadarScreen(place: Place, net: MapNet, onBack: () -> Unit) {
-    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val tileSize = remember { (256 * maxOf(TILE_SCALE, ctx.resources.displayMetrics.density / 2f)).toInt() }
+    val density = LocalDensity.current.density
+    val tileSize = remember { (256 * maxOf(TILE_SCALE, density / 2f)).toInt() }
     val camera = rememberSaveable(saver = MapCamera.saver(tileSize)) { MapCamera.at(place.lat, place.lon, tileSize) }
     val player = remember { RadarPlayer(net) }
     var layer by rememberSaveable { mutableStateOf(Layer.RADAR) }
@@ -205,12 +205,12 @@ private fun TopBar(name: String, onBack: () -> Unit, onCenter: () -> Unit) {
         Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent))).statusBarsPadding().padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
+        IconButton(onClick = onBack) { Icon(AppIcons.Back, "Back", tint = Color.White) }
         Column(Modifier.weight(1f)) {
             Text(name, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Medium)
             Text("Radar & satellite", color = TextDim, fontSize = 13.sp)
         }
-        IconButton(onClick = onCenter) { Icon(Icons.Filled.LocationOn, "Center on location", tint = Color.White) }
+        IconButton(onClick = onCenter) { Icon(AppIcons.Location, "Center on location", tint = Color.White) }
     }
 }
 
@@ -260,7 +260,7 @@ private fun RadarControls(player: RadarPlayer) {
 private fun PlayButton(playing: Boolean, onClick: () -> Unit) {
     Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White).clickable(onClickLabel = if (playing) "Pause" else "Play",
         onClick = onClick), contentAlignment = Alignment.Center) {
-        if (!playing) Icon(Icons.Filled.PlayArrow, "Play", tint = DarkOnWhite)
+        if (!playing) Icon(AppIcons.Play, "Play", tint = DarkOnWhite)
         else Canvas(Modifier.size(14.dp)) {
             val bar = Size(size.width * 0.33f, size.height)
             drawRoundRect(DarkOnWhite, Offset.Zero, bar, CornerRadius(2f))
@@ -273,11 +273,12 @@ private fun PlayButton(playing: Boolean, onClick: () -> Unit) {
 @Composable
 private fun TimeSlider(player: RadarPlayer) {
     val count = player.frames.size
+    val slider = remember(count) { SliderState(steps = (count - 2).coerceAtLeast(0), trackRange = 0f..(count - 1).coerceAtLeast(1).toFloat()) }
+    // Follows along while the radar plays. A slider doesn't do that by itself.
+    slider.value = player.index.toFloat()
     Slider(
-        value = player.index.toFloat(),
+        slider,
         onValueChange = { player.show(it.roundToInt()) },
-        valueRange = 0f..(count - 1).coerceAtLeast(1).toFloat(),
-        steps = (count - 2).coerceAtLeast(0),
         colors = SliderDefaults.colors(
             thumbColor = Color.White, activeTrackColor = AccentBlue, inactiveTrackColor = Color.White.copy(alpha = 0.2f),
             activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
@@ -302,7 +303,7 @@ private fun RainLegend() {
 @Composable
 private fun Credits(layer: Layer) {
     val ctx = LocalContext.current
-    val open = Modifier.clickable { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.rainviewer.com/"))) } }
+    val open = Modifier.clickable { attempt("open the browser") { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.rainviewer.com/"))) } }
     Text(
         layer.credits, color = TextFaint, fontSize = 10.sp,
         modifier = Modifier.padding(top = 10.dp).then(if (layer == Layer.RADAR) open else Modifier),

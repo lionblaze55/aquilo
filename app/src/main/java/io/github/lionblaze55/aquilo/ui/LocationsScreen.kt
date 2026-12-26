@@ -30,11 +30,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -106,7 +101,7 @@ fun LocationsScreen(vm: MainViewModel, onBack: () -> Unit, onOpen: (Int) -> Unit
             onBack = { if (editing) stopEditing() else onBack() },
             actions = {
                 val c = LocalListColors.current
-                if (!editing) { IconButton(onClick = onAdd) { Icon(Icons.Filled.Add, "Add location", tint = c.text) }; return@ListScreen }
+                if (!editing) { IconButton(onClick = onAdd) { Icon(AppIcons.Add, "Add location", tint = c.text) }; return@ListScreen }
                 val all = selected.size == order.size
                 Text(if (all) "Deselect all" else "Select all", color = c.accent, fontSize = 15.sp,
                     modifier = Modifier.clip(RoundedCornerShape(50)).clickable { selected.clear(); if (!all) selected.addAll(order.map { it.id }) }
@@ -146,7 +141,7 @@ private fun DeleteBar(visible: Boolean, modifier: Modifier, onDelete: () -> Unit
                 Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onDelete).padding(horizontal = 28.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(Icons.Filled.Delete, null, tint = c.text)
+                Icon(AppIcons.Delete, null, tint = c.text)
                 Text("Delete", color = c.text, fontSize = 13.sp)
             }
         }
@@ -219,7 +214,7 @@ internal fun LocationCard(
         if (editing) { CheckCircle(checked); Spacer(Modifier.width(12.dp)) }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (p.isCurrent) Icon(Icons.Filled.LocationOn, null, tint = Color.White, modifier = Modifier.size(17.dp).padding(end = 2.dp))
+                if (p.isCurrent) Icon(AppIcons.Location, null, tint = Color.White, modifier = Modifier.size(17.dp).padding(end = 2.dp))
                 Text(p.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val sub = if (p.isCurrent) "My location" else p.subtitle
@@ -251,7 +246,7 @@ private fun CheckCircle(checked: Boolean) {
             .background(if (checked) AccentBlue else Color.Transparent)
             .border(2.dp, if (checked) AccentBlue else Color.White.copy(alpha = 0.8f), CircleShape),
         contentAlignment = Alignment.Center,
-    ) { if (checked) Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(16.dp)) }
+    ) { if (checked) Icon(AppIcons.Check, null, tint = Color.White, modifier = Modifier.size(16.dp)) }
 }
 
 /** Three lines to drag a place by. The current location always comes first, so it's faded. */

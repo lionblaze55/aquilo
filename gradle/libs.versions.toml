@@ -2,21 +2,21 @@
 # (see .github/dependabot.yml and "Update libraries" in docs/Recipes.md).
 
 [versions]
-androidGradlePlugin = "8.7.3"
-kotlin = "2.1.0"
-composeBom = "2024.12.01"
-lifecycle = "2.8.7"
-work = "2.10.0"
+androidGradlePlugin = "9.5.3"
+kotlin = "2.5.0"
+composeBom = "2026.12.00"
+lifecycle = "2.11.1"
+work = "2.12.0"
 
 [libraries]
-androidx-core = { module = "androidx.core:core-ktx", version = "1.15.0" }
-androidx-activity-compose = { module = "androidx.activity:activity-compose", version = "1.9.3" }
+androidx-core = { module = "androidx.core:core-ktx", version = "1.20.0" }
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version = "1.13.1" }
 androidx-lifecycle-runtime = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-work = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 # The home screen widgets.
-androidx-glance = { module = "androidx.glance:glance-appwidget", version = "1.1.1" }
-kotlinx-coroutines = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version = "1.9.0" }
+androidx-glance = { module = "androidx.glance:glance-appwidget", version = "1.2.0" }
+kotlinx-coroutines = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version = "1.11.0" }
 # The screens. The "bom" sets the version of the three below it.
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-ui = { module = "androidx.compose.ui:ui" }
@@ -27,12 +27,11 @@ compose-material3 = { module = "androidx.compose.material3:material3" }
 junit = { module = "junit:junit", version = "4.13.2" }
 robolectric = { module = "org.robolectric:robolectric", version = "4.17" }
 robolectric-graphics = { module = "org.robolectric:nativeruntime-dist-compat", version = "1.0.17" }
-androidx-test-core = { module = "androidx.test:core", version = "1.6.1" }
+androidx-test-core = { module = "androidx.test:core", version = "1.7.0" }
 androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
 compose-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 compose-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "androidGradlePlugin" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

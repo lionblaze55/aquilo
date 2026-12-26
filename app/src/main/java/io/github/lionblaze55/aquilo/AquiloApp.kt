@@ -10,6 +10,7 @@ import androidx.core.content.pm.PackageInfoCompat
 import io.github.lionblaze55.aquilo.data.PlaceStore
 import io.github.lionblaze55.aquilo.data.SettingsStore
 import io.github.lionblaze55.aquilo.data.WeatherRepository
+import io.github.lionblaze55.aquilo.data.attempt
 import io.github.lionblaze55.aquilo.ui.sky.MoonRender
 import io.github.lionblaze55.aquilo.ui.sky.SkyArt
 import io.github.lionblaze55.aquilo.widget.WidgetUpdater
@@ -32,7 +33,7 @@ class AquiloApp : Application() {
         super.onCreate()
         instance = this
         settings.saveMissing()
-        scope.launch(Dispatchers.Default) { runCatching { SkyArt.warm(); MoonRender.warm() } }
+        scope.launch(Dispatchers.Default) { attempt("prepare the sky") { SkyArt.warm(); MoonRender.warm() } }
         Notifier.createChannels(this)
         Scheduler.apply(this)
         // Belt and braces for AppUpdatedReceiver: the first time a new version starts, redraw the
@@ -41,7 +42,7 @@ class AquiloApp : Application() {
         val ui = getSharedPreferences("ui", MODE_PRIVATE)
         if (ui.getLong("widgetsDrawnFor", -1L) != version) {
             ui.edit().putLong("widgetsDrawnFor", version).apply()
-            scope.launch(Dispatchers.Default) { runCatching { WidgetUpdater.updateAll(this@AquiloApp) } }
+            scope.launch(Dispatchers.Default) { attempt("redraw the widgets") { WidgetUpdater.updateAll(this@AquiloApp) } }
         }
         // Settings can change from the native settings screen, the app, or a restored backup.
         settings.onChange { old, new ->

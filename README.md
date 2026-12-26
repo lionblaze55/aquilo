@@ -119,7 +119,8 @@ All attributions are shown in the app (main screen footer, radar map, About).
 
 ## Building
 
-You need JDK 17 or newer and the Android SDK (platform 35).
+You need JDK 17 or newer and the Android SDK. Missing parts of the SDK are downloaded by
+the first build.
 
 ```
 ./gradlew assembleDebug                    # a test build, in app/build/outputs/apk/debug/

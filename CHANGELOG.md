@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.1
+- Newer versions of everything the app is built with. Nothing should look or work differently, so
+  please report it if something does.
+- Problems the app can carry on after, like a widget that didn't redraw, are now written to the
+  phone's log.
+
 ## 1.5.0
 - The transparency slider for widgets works with the white and black backgrounds. It had no effect
   on those.

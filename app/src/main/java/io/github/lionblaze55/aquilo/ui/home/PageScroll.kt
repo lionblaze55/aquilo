@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.aquilo.data.Motion
@@ -86,9 +87,10 @@ private fun moonHeight(): Float {
     val density = LocalDensity.current
     val config = LocalConfiguration.current
     val ctx = LocalContext.current
+    val resources = LocalResources.current
     val window = remember(config) {
         if (ctx is Activity && Build.VERSION.SDK_INT >= 30) ctx.windowManager.currentWindowMetrics.bounds.height()
-        else ctx.resources.displayMetrics.heightPixels
+        else resources.displayMetrics.heightPixels
     }
     val navigationBar = WindowInsets.navigationBars.getBottom(density)
     return with(density) {

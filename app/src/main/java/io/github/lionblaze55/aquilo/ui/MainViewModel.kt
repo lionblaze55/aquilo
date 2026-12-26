@@ -14,6 +14,7 @@ import io.github.lionblaze55.aquilo.data.LocationHelper
 import io.github.lionblaze55.aquilo.data.Place
 import io.github.lionblaze55.aquilo.data.WeatherBundle
 import io.github.lionblaze55.aquilo.data.allPlaces
+import io.github.lionblaze55.aquilo.data.attempt
 import io.github.lionblaze55.aquilo.data.services.PlaceSearch
 import io.github.lionblaze55.aquilo.ui.sky.Landscape
 import io.github.lionblaze55.aquilo.ui.sky.MoonRender
@@ -114,15 +115,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Paint the skies and prepare art for what the first screen will show. */
     private fun warmUp(list: List<Place>) {
-        runCatching { SkyArt.warm() }
+        attempt("prepare the sky") { SkyArt.warm() }
         list.take(3).forEach { p ->
             val b = _weather.value[p.id] ?: return@forEach
-            runCatching {
+            attempt("paint the sky") {
                 val a = b.skyArgs()
                 Landscape.render(Conditions.sky(b.current.code), a.sunAlt, a.sunPos)
             }
         }
-        if (settings.value.moonMode) runCatching { MoonRender.warm(); MoonRender.disc(0.25f, 256); MoonRender.disc(0.25f, 512) }
+        if (settings.value.moonMode) attempt("prepare the moon") { MoonRender.warm(); MoonRender.disc(0.25f, 256); MoonRender.disc(0.25f, 512) }
     }
 
     /** Puts cached forecasts for these places on screen straight away, before any refresh. */

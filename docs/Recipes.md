@@ -64,7 +64,8 @@ Read [Widgets](Widgets.md) if something doesn't show up.
 4. Write a test that crashes the same way. Then fix it and see the test pass.
 
 Widgets don't crash. They show "Can't load widget" and write the reason to the log:
-`adb logcat -s AquiloWidget`.
+`adb logcat -s AquiloWidget`. Other small failures that the app carries on after are under
+`adb logcat -s Aquilo`.
 
 ## When a weather service stops working
 
@@ -97,11 +98,15 @@ GitHub opens a pull request when a library has a new version (`.github/dependabo
 checks pass, merge it. If they fail:
 
 - **"compile against version 37 or later" or similar**: raise `compileSdk` in `app/build.gradle.kts`
-  to that number.
+  to that number. For 37.2 that's `release(37) { minorApiLevel = 2 }`.
 - **"Minimum supported Gradle version" or "maximum recommended compile SDK"**: the tools that build
   the app are too old. Merge the "kotlin-and-build" pull request first, then try the others again.
 - **A picture changed a little everywhere**: the library draws text slightly differently. Look at a
   few pictures and save the new ones with `-PupdateScreens`.
+- **"Received status code 429" or "Could not find" for something that exists**: the download server is
+  busy. Wait an hour and run the checks again.
+- **"is deprecated"**: it still works. Don't take the suggested replacement blindly, since it may behave
+  differently. Try it on a phone.
 - **Anything you can't work out**: close the pull request. An older version keeps working. You can
   try again with the next one.
 
@@ -123,6 +128,7 @@ See [Releasing](Releasing.md).
 | Card corners and text colours | `ui/Components.kt` |
 | The tint of the frosted cards | `glassTint()` in `ui/Theme.kt` |
 | Weather icons | `ui/WeatherIconPainter.kt` |
+| Icons on buttons and in menus | `ui/AppIcons.kt` |
 | Weather names like "Partly cloudy" | `data/Conditions.kt` |
 | Sentences like "Rain starting in about 20 min" | `data/Summary.kt` |
 | Moon lover's texts | `data/MoonLore.kt` |

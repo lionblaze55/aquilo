@@ -30,7 +30,7 @@ HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABI
 TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."""
 
-    const val APACHE = """Jetpack Compose, Glance, WorkManager, AndroidX and Kotlin coroutines are licensed under the Apache License, Version 2.0.
+    const val APACHE = """Jetpack Compose, Glance, WorkManager, AndroidX, Kotlin coroutines and Material Icons are licensed under the Apache License, Version 2.0.
 
 You may obtain a copy of the License at https://www.apache.org/licenses/LICENSE-2.0
 

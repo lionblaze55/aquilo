@@ -82,7 +82,7 @@ class RefreshSpeedTest {
         assertTrue("first time after", asked["visibility"]!! >= 600)
         Thread.sleep(2100)
         network(forecastMs = 600, airMs = 10, alertsMs = 10, visibilityMs = 1200, hasVisibility = false)
-        repo.refresh(columbus, true) { early = it }.getOrThrow()
+        assertTrue(repo.refresh(columbus, true) { early = it }.isSuccess)
         assertTrue("then alongside", asked["visibility"]!! < 500)
         assertEquals("the early forecast keeps the last visibility", 10.0, early!!.current.visibility, 0.0)
     }

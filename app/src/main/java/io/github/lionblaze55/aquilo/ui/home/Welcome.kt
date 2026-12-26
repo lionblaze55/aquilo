@@ -17,12 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +36,7 @@ import io.github.lionblaze55.aquilo.data.IconKind
 import io.github.lionblaze55.aquilo.data.Motion
 import io.github.lionblaze55.aquilo.data.Sky
 import io.github.lionblaze55.aquilo.ui.AccentBlue
+import io.github.lionblaze55.aquilo.ui.AppIcons
 import io.github.lionblaze55.aquilo.ui.LocalMotion
 import io.github.lionblaze55.aquilo.ui.TextDim
 import io.github.lionblaze55.aquilo.ui.WeatherIcon
@@ -65,8 +60,8 @@ fun WelcomeScreen(onContinue: () -> Unit, onSearchInstead: () -> Unit, animated:
             Text("Forecasts, radar and alerts for the places you care about.", color = TextDim, fontSize = 16.sp,
                 textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
             Spacer(Modifier.weight(1f))
-            WelcomePoint(Icons.Filled.LocationOn, "Your location is used to show the weather where you are. It's sent only as coordinates to the forecast service.")
-            WelcomePoint(Icons.Filled.Info, "Weather data comes from open sources: Open-Meteo, the National Weather Service, RainViewer and NASA. No ads and no tracking.")
+            WelcomePoint(AppIcons.Location, "Your location is used to show the weather where you are. It's sent only as coordinates to the forecast service.")
+            WelcomePoint(AppIcons.Info, "Weather data comes from open sources: Open-Meteo, the National Weather Service, RainViewer and NASA. No ads and no tracking.")
             Spacer(Modifier.height(24.dp))
             Text(
                 "Continue", color = AccentBlue, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
@@ -110,14 +105,14 @@ internal fun EmptyHome(locating: Boolean, actions: HomeActions) {
                     Modifier.clip(RoundedCornerShape(50)).background(Color.White).clickable(onClick = actions.openSearch).padding(horizontal = 26.dp, vertical = 13.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Filled.Search, null, tint = AccentBlue, modifier = Modifier.size(20.dp))
+                    Icon(AppIcons.Search, null, tint = AccentBlue, modifier = Modifier.size(20.dp))
                     Text("Search for a city", color = AccentBlue, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
                 }
             }
         }
         Row(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(4.dp)) {
-            IconButton(onClick = actions.openSearch) { Icon(Icons.Filled.Add, "Add location", tint = Color.White) }
-            IconButton(onClick = actions.openSettings) { Icon(Icons.Filled.MoreVert, "Settings", tint = Color.White) }
+            IconButton(onClick = actions.openSearch) { Icon(AppIcons.Add, "Add location", tint = Color.White) }
+            IconButton(onClick = actions.openSettings) { Icon(AppIcons.More, "Settings", tint = Color.White) }
         }
     }
 }

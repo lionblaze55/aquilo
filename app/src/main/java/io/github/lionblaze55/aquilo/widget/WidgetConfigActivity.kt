@@ -29,6 +29,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -148,8 +149,10 @@ class WidgetConfigActivity : ComponentActivity() {
                     Text("Transparency", color = c.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
                     Text("${100 - opacity}%", color = c.subText, fontSize = 14.sp)
                 }
+                val slider = remember { SliderState(trackRange = 0f..100f) }
+                slider.value = (100 - opacity).toFloat()
                 Slider(
-                    value = (100 - opacity).toFloat(), onValueChange = { onOpacity(100 - it.toInt()) }, valueRange = 0f..100f,
+                    slider, onValueChange = { onOpacity(100 - it.toInt()) },
                     colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent),
                 )
             }

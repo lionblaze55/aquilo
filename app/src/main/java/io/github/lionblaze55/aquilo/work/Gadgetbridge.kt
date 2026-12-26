@@ -16,6 +16,7 @@ import io.github.lionblaze55.aquilo.data.DailyPoint
 import io.github.lionblaze55.aquilo.data.HourlyPoint
 import io.github.lionblaze55.aquilo.data.WeatherBundle
 import io.github.lionblaze55.aquilo.data.allPlaces
+import io.github.lionblaze55.aquilo.data.attempt
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
 import kotlin.math.roundToInt
@@ -59,7 +60,7 @@ object Gadgetbridge {
                 .putExtra("WeatherJson", specs.first().toString())     // legacy receivers
                 .putExtra("WeatherSecondaryJson", secondary.toString())
                 .putExtra("WeatherGz", gz)                             // current receivers
-            runCatching { ctx.sendBroadcast(intent) }
+            attempt("send weather to a watch") { ctx.sendBroadcast(intent) }
         }
         return targets.size
     }

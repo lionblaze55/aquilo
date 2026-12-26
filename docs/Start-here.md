@@ -5,7 +5,8 @@ need to know the whole app.
 
 ## Get it running
 
-1. Install [Android Studio](https://developer.android.com/studio).
+1. Install the newest [Android Studio](https://developer.android.com/studio). An old one can't open the
+   project.
 2. Get the code: `git clone https://github.com/lionblaze55/aquilo.git`
 3. Open the folder in Android Studio and wait for it to finish syncing.
 4. Plug in a phone with USB debugging on, or start an emulator, and press Run.

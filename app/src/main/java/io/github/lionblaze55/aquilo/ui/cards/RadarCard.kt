@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +24,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.lionblaze55.aquilo.ui.AppIcons
 import io.github.lionblaze55.aquilo.ui.GlassCard
 import io.github.lionblaze55.aquilo.ui.TextDim
 
@@ -45,7 +44,7 @@ fun RadarCard(onClick: () -> Unit) {
                 Text("Radar & satellite map", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Text("Live precipitation radar and satellite imagery", color = TextDim, fontSize = 13.sp)
             }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextDim)
+            Icon(AppIcons.ArrowRight, null, tint = TextDim)
         }
     }
 }

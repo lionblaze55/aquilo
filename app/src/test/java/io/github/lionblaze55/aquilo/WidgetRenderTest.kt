@@ -58,7 +58,7 @@ class WidgetRenderTest {
         val rv = runBlocking {
             GlanceRemoteViews().compose(ctx, size) {
                 val base = GlanceModifier.fillMaxSize()
-                Box(if (d.bg != null) base.background(ImageProvider(d.bg!!), ContentScale.FillBounds) else base) { widget.Body(d) }
+                Box(if (d.bg != null) base.background(ImageProvider(d.bg), ContentScale.FillBounds) else base) { widget.Body(d) }
             }.remoteViews
         }
         val parent = FrameLayout(ctx)

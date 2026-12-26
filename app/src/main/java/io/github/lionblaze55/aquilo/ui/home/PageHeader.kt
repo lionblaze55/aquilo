@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +30,7 @@ import io.github.lionblaze55.aquilo.data.Clock
 import io.github.lionblaze55.aquilo.data.Conditions
 import io.github.lionblaze55.aquilo.data.Fmt
 import io.github.lionblaze55.aquilo.data.WeatherBundle
+import io.github.lionblaze55.aquilo.ui.AppIcons
 import io.github.lionblaze55.aquilo.ui.HeaderShadow
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -53,7 +52,7 @@ internal fun PageHeader(b: WeatherBundle, f: Fmt, is24h: Boolean, error: String?
         horizontalAlignment = Alignment.Start,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (b.place.isCurrent) Icon(Icons.Filled.LocationOn, "Current location", tint = Color.White,
+            if (b.place.isCurrent) Icon(AppIcons.Location, "Current location", tint = Color.White,
                 modifier = Modifier.size(18.dp).padding(end = 2.dp))
             Text(b.place.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

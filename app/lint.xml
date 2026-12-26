@@ -11,6 +11,12 @@
     <issue id="DisableBaselineAlignment"><ignore path="src/main/res/layout" /></issue>
     <!-- Newer Android versions read more from the widget files. Older ones skip what they don't know. -->
     <issue id="UnusedAttribute"><ignore path="src/main/res" /></issue>
+    <!-- Shorter ways to write the same thing. Use them if you like. -->
+    <issue id="UseKtx" severity="ignore" />
+    <!-- Android restarts our screens when the language changes, so they read the new one by themselves. -->
+    <issue id="NonObservableLocale" severity="ignore" />
+    <!-- The header is a share of this height. The suggested one counts the system bars differently. -->
+    <issue id="ConfigurationScreenWidthHeight" severity="ignore" />
     <!--
       These depend on the date or on what's installed, so they'd turn up without anyone changing the
       code. Dependabot suggests library updates, and docs/Recipes.md says when to raise targetSdk.

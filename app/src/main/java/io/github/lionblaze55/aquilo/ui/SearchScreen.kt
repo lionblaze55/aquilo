@@ -14,10 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,7 +49,7 @@ fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onPicked: (Place) -> Uni
     val settings by vm.settings.collectAsState()
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { vm.query.value = ""; onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = c.text) }
+            IconButton(onClick = { vm.query.value = ""; onBack() }) { Icon(AppIcons.Back, "Back", tint = c.text) }
             SearchField(query, Modifier.weight(1f).padding(end = 12.dp)) { vm.query.value = it }
         }
         LazyColumn(Modifier.fillMaxSize().navigationBarsPadding()) {
@@ -81,7 +77,7 @@ private fun SearchField(query: String, modifier: Modifier, onChange: (String) ->
     TextField(
         value = query, onValueChange = onChange, singleLine = true, shape = RoundedCornerShape(50),
         placeholder = { Text("Search for a city", color = c.subText) },
-        leadingIcon = { Icon(Icons.Filled.Search, null, tint = c.subText) },
+        leadingIcon = { Icon(AppIcons.Search, null, tint = c.subText) },
         colors = TextFieldDefaults.colors(
             focusedContainerColor = c.card, unfocusedContainerColor = c.card,
             focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
@@ -97,7 +93,7 @@ private fun UseCurrentLocation(onClick: () -> Unit) = ListGroup(Modifier.padding
     val c = LocalListColors.current
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.LocationOn, null, tint = c.accent)
+        Icon(AppIcons.Location, null, tint = c.accent)
         Text("Use current location", color = c.accent, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 12.dp))
     }
 }

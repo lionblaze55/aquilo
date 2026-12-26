@@ -20,16 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Place as PlaceIcon
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalDrawerSheet
@@ -50,6 +40,7 @@ import io.github.lionblaze55.aquilo.data.Fmt
 import io.github.lionblaze55.aquilo.data.Place
 import io.github.lionblaze55.aquilo.data.WeatherBundle
 import io.github.lionblaze55.aquilo.data.services.text
+import io.github.lionblaze55.aquilo.ui.AppIcons
 import io.github.lionblaze55.aquilo.ui.ListGroup
 import io.github.lionblaze55.aquilo.ui.LocalListColors
 import io.github.lionblaze55.aquilo.ui.WeatherIcon
@@ -75,7 +66,7 @@ internal fun Drawer(
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Aquilo", color = c.text, fontSize = 26.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                IconButton(onClick = { onAction(actions.openSettings) }) { Icon(Icons.Filled.Settings, "Settings", tint = c.text) }
+                IconButton(onClick = { onAction(actions.openSettings) }) { Icon(AppIcons.Settings, "Settings", tint = c.text) }
             }
             Spacer(Modifier.height(14.dp))
             Text("Favourite locations", color = c.subText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
@@ -86,20 +77,20 @@ internal fun Drawer(
             }
             Spacer(Modifier.height(14.dp))
             ListGroup {
-                DrawerRow(Icons.AutoMirrored.Filled.List, "Manage locations") { onAction(actions.openLocations) }
-                DrawerRow(Icons.Filled.Add, "Add location") { onAction(actions.openSearch) }
-                DrawerRow(Icons.Filled.PlaceIcon, "Radar & satellite") { onAction(onRadar) }
-                DrawerRow(Icons.Filled.Share, "Share weather") { onAction(onShare) }
+                DrawerRow(AppIcons.List, "Manage locations") { onAction(actions.openLocations) }
+                DrawerRow(AppIcons.Add, "Add location") { onAction(actions.openSearch) }
+                DrawerRow(AppIcons.Location, "Radar & satellite") { onAction(onRadar) }
+                DrawerRow(AppIcons.Share, "Share weather") { onAction(onShare) }
             }
             Spacer(Modifier.height(14.dp))
             ListGroup {
-                DrawerRow(Icons.Filled.KeyboardArrowDown, "Import settings") { onAction(actions.importSettings) }
-                DrawerRow(Icons.Filled.KeyboardArrowUp, "Export settings") { onAction(actions.exportSettings) }
+                DrawerRow(AppIcons.ArrowDown, "Import settings") { onAction(actions.importSettings) }
+                DrawerRow(AppIcons.ArrowUp, "Export settings") { onAction(actions.exportSettings) }
             }
             Spacer(Modifier.height(14.dp))
             ListGroup {
-                DrawerRow(Icons.Filled.Settings, "Settings") { onAction(actions.openSettings) }
-                DrawerRow(Icons.Filled.Info, "About Aquilo") { onAction(actions.openAbout) }
+                DrawerRow(AppIcons.Settings, "Settings") { onAction(actions.openSettings) }
+                DrawerRow(AppIcons.Info, "About Aquilo") { onAction(actions.openAbout) }
             }
             Spacer(Modifier.height(20.dp))
         }
@@ -122,7 +113,7 @@ private fun DrawerPlace(p: Place, b: WeatherBundle?, f: Fmt, selected: Boolean, 
                 Text(p.name, color = if (selected) c.accent else c.text, fontSize = 16.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
-                if (p.isCurrent) Icon(Icons.Filled.LocationOn, "Current location", tint = c.subText,
+                if (p.isCurrent) Icon(AppIcons.Location, "Current location", tint = c.subText,
                     modifier = Modifier.padding(start = 3.dp).size(14.dp))
             }
             b?.todayDaily?.let { Text("${f.temp(it.tMax)} / ${f.temp(it.tMin)}", color = c.subText, fontSize = 13.sp) }

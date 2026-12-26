@@ -37,8 +37,6 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -72,6 +70,7 @@ import io.github.lionblaze55.aquilo.data.Motion
 import io.github.lionblaze55.aquilo.data.Sky
 import io.github.lionblaze55.aquilo.data.Summary
 import io.github.lionblaze55.aquilo.data.WeatherBundle
+import io.github.lionblaze55.aquilo.ui.AppIcons
 import io.github.lionblaze55.aquilo.ui.EaseOutSmooth
 import io.github.lionblaze55.aquilo.ui.HeaderShadow
 import io.github.lionblaze55.aquilo.ui.LocalMotion
@@ -239,7 +238,7 @@ fun MoonScreen(b: WeatherBundle, settings: AppSettings, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(4.dp)) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
+                    Icon(AppIcons.Back, "Back", tint = Color.White)
                 }
                 Text("Moon · ${b.place.name}", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 1,
                     modifier = Modifier.weight(1f))

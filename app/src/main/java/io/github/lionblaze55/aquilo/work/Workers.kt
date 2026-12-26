@@ -10,6 +10,7 @@ import androidx.work.WorkerParameters
 import io.github.lionblaze55.aquilo.AquiloApp
 import io.github.lionblaze55.aquilo.data.LocationHelper
 import io.github.lionblaze55.aquilo.data.allPlaces
+import io.github.lionblaze55.aquilo.data.attempt
 import io.github.lionblaze55.aquilo.data.primaryPlace
 import io.github.lionblaze55.aquilo.widget.WidgetUpdater
 import kotlin.math.abs
@@ -57,9 +58,9 @@ class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
 class WidgetTickWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val ctx = applicationContext
-        runCatching { WidgetUpdater.updateAll(ctx) }
-        runCatching { Notifier.updateAll(ctx) }
-        runCatching { Scheduler.refreshIfStale(ctx) }
+        attempt("redraw the widgets") { WidgetUpdater.updateAll(ctx) }
+        attempt("update the notifications") { Notifier.updateAll(ctx) }
+        attempt("plan a refresh") { Scheduler.refreshIfStale(ctx) }
         return Result.success()
     }
 }

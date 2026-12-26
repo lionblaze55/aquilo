@@ -35,7 +35,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 AndroidX (Core, Activity, Lifecycle, Compose, Material 3, Glance, WorkManager), and Kotlin coroutines
 are used under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
 
-Material Symbols icons from `androidx.compose.material:material-icons-core` are Apache 2.0.
+The icons in `ui/AppIcons.kt` come from Google's Material Icons, which are Apache 2.0.
 
 All weather icons, the app icon, the painted skies (generated in code) and the widget
 preview art were made for Aquilo and are not taken from other apps.

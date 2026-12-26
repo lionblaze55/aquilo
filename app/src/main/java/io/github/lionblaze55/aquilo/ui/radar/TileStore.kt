@@ -6,6 +6,7 @@ package io.github.lionblaze55.aquilo.ui.radar
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import io.github.lionblaze55.aquilo.data.attempt
 import io.github.lionblaze55.aquilo.data.services.Http
 import java.io.File
 import java.io.IOException
@@ -59,7 +60,8 @@ internal fun downloadTile(url: String): ByteArray {
     conn.setRequestProperty("User-Agent", Http.USER_AGENT)
     val code = conn.responseCode
     if (code == 200) return conn.inputStream.use { it.readBytes() }
-    conn.errorStream?.use { it.readBytes() }
+    // Reading the error to its end is what lets the connection be used again.
+    val _ = conn.errorStream?.use { it.readBytes() }
     if (code == 429 || code == 503) throw ServerBusy((conn.getHeaderField("Retry-After")?.toLongOrNull() ?: 5L).coerceIn(1, 60) * 1000)
     throw IOException("HTTP $code")
 }
@@ -96,7 +98,7 @@ internal class TileStore(
         if (scope != null) return
         val s = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         scope = s
-        s.launch { runCatching { trimDisk() } }
+        s.launch { attempt("clean up old map tiles") { trimDisk() } }
         repeat(WORKERS) { s.launch { work() } }
     }
 
@@ -148,7 +150,7 @@ internal class TileStore(
             val tile = saved ?: run {
                 val bytes = fetch(w.source.url(w.pos.z, w.pos.wrappedX, w.pos.y))
                 at = now
-                decode(bytes, at).also { runCatching { dir.mkdirs(); val part = File(dir,
+                decode(bytes, at).also { attempt("save a map tile") { dir.mkdirs(); val part = File(dir,
                     file.name + ".part"); part.writeBytes(bytes); part.renameTo(file) } }
             }
             memory.put(w.key, tile)

@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -67,7 +65,7 @@ internal fun SkyScreen(
             ) {
                 item {
                     Row(Modifier.statusBarsPadding().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
+                        IconButton(onClick = onBack) { Icon(AppIcons.Back, "Back", tint = Color.White) }
                         Column {
                             Text(title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Medium)
                             Text(subtitle, color = TextDim, fontSize = 13.sp)

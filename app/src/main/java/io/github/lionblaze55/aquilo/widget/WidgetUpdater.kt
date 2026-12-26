@@ -20,6 +20,7 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.appwidget.updateAll
 import io.github.lionblaze55.aquilo.data.Clock
+import io.github.lionblaze55.aquilo.data.attempt
 import io.github.lionblaze55.aquilo.settings.action
 import io.github.lionblaze55.aquilo.work.Scheduler
 import io.github.lionblaze55.aquilo.work.refreshEverything
@@ -45,7 +46,7 @@ object WidgetUpdater {
 
     /** Redraws every Aquilo widget on the home screen with the latest weather and settings. */
     suspend fun updateAll(ctx: Context) {
-        AllWidgets.forEach { runCatching { refresh(ctx, it) } }
+        AllWidgets.forEach { attempt("redraw a widget") { refresh(ctx, it) } }
     }
 
     /** Redraws every placed instance of one widget type, bumping its revision so Glance recomposes. */
@@ -88,7 +89,7 @@ class AppUpdatedReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
-            try { runCatching { WidgetUpdater.updateAll(context.applicationContext) } } finally { pending?.finish() }
+            try { attempt("redraw the widgets") { WidgetUpdater.updateAll(context.applicationContext) } } finally { pending?.finish() }
         }
     }
 }
@@ -111,7 +112,7 @@ class RefreshCallback : ActionCallback {
             }.onFailure { Log.w("AquiloWidget", "Widget refresh failed", it) }
         } finally {
             WidgetUpdater.updatingUntil = 0
-            runCatching { WidgetUpdater.updateAll(ctx) }
+            attempt("redraw the widgets") { WidgetUpdater.updateAll(ctx) }
         }
     }
 }

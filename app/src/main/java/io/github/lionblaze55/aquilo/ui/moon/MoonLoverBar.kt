@@ -32,13 +32,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,6 +58,7 @@ import io.github.lionblaze55.aquilo.data.Clock
 import io.github.lionblaze55.aquilo.data.MoonLore
 import io.github.lionblaze55.aquilo.data.Motion
 import io.github.lionblaze55.aquilo.data.WeatherBundle
+import io.github.lionblaze55.aquilo.ui.AppIcons
 import io.github.lionblaze55.aquilo.ui.CardTitle
 import io.github.lionblaze55.aquilo.ui.EaseOutSmooth
 import io.github.lionblaze55.aquilo.ui.LocalMotion
@@ -131,7 +131,7 @@ internal fun LoreChips(lore: LoreNight, open: Int, modifier: Modifier = Modifier
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(symbol, color = Color(0xFFFFE9B0), fontSize = 13.sp, lineHeight = 14.sp)
-                        Icon(Icons.Filled.KeyboardArrowUp, null,
+                        Icon(AppIcons.ArrowUp, null,
                             tint = Color.White.copy(alpha = if (sel) 0.95f else 0.45f),
                             modifier = Modifier.padding(start = 1.dp).size(14.dp).graphicsLayer { rotationZ = turn })
                     }
@@ -154,7 +154,7 @@ internal fun BoxScope.LoreSheet(lore: LoreNight, b: WeatherBundle, open: Int, on
     val motion = LocalMotion.current
     val d = if (motion == Motion.OFF) 0 else 320
     // Remember the last section so the card keeps its content while it slides away.
-    var shown by remember { mutableStateOf(open.coerceAtLeast(0)) }
+    var shown by remember { mutableIntStateOf(open.coerceAtLeast(0)) }
     if (open >= 0) shown = open
     // Tapping anywhere on the moon around the panel closes it. (No dimming: a dark box over the
     // whole area read as a frame around the panel.)

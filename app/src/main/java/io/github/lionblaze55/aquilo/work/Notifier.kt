@@ -31,6 +31,7 @@ import io.github.lionblaze55.aquilo.data.Fmt
 import io.github.lionblaze55.aquilo.data.Summary
 import io.github.lionblaze55.aquilo.data.WeatherBundle
 import io.github.lionblaze55.aquilo.data.allPlaces
+import io.github.lionblaze55.aquilo.data.attempt
 import io.github.lionblaze55.aquilo.data.primaryPlace
 import io.github.lionblaze55.aquilo.data.services.WeatherAlerts
 import io.github.lionblaze55.aquilo.ui.WeatherIconPainter
@@ -69,7 +70,7 @@ object Notifier {
     /** Shows a notification, if we're allowed to. */
     @SuppressLint("MissingPermission") // allowed() checks it
     private fun post(ctx: Context, id: Int, n: Notification) {
-        if (allowed(ctx)) runCatching { NotificationManagerCompat.from(ctx).notify(id, n) }
+        if (allowed(ctx)) attempt("show a notification") { NotificationManagerCompat.from(ctx).notify(id, n) }
     }
 
     /** A tap action that opens the app on [placeId]. */

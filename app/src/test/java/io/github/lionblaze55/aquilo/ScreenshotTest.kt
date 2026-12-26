@@ -92,12 +92,14 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], qualifiers = "w400dp-h860dp-xhdpi", application = android.app.Application::class)
 class ScreenshotTest {
     @get:Rule(order = 0) val clock = StoppedClock()
-    @get:Rule(order = 1) val rule = androidx.compose.ui.test.junit4.createAndroidComposeRule<ComponentActivity>()
+    @get:Rule(order = 1) val rule = androidx.compose.ui.test.junit4.v2.createAndroidComposeRule<ComponentActivity>()
 
     /** Renders [content] full screen and saves it as app/build/screens/[name].png. */
     private fun shot(name: String, content: @Composable () -> Unit) {
         Landscape.synchronous = true
         standInApp()
+        // The test window has a theme of its own. Give it the app's colour behind everything.
+        rule.activity.window.setBackgroundDrawableResource(R.color.splash_bg)
         rule.setContent { AquiloTheme { content() } }
         rule.waitForIdle()
         val view = rule.activity.window.decorView

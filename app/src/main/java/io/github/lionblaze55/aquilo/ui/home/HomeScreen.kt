@@ -25,10 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,6 +48,7 @@ import io.github.lionblaze55.aquilo.data.Fmt
 import io.github.lionblaze55.aquilo.data.Place
 import io.github.lionblaze55.aquilo.data.WeatherBundle
 import io.github.lionblaze55.aquilo.settings.action
+import io.github.lionblaze55.aquilo.ui.AppIcons
 import io.github.lionblaze55.aquilo.ui.Dot
 import io.github.lionblaze55.aquilo.ui.Glass
 import io.github.lionblaze55.aquilo.ui.MainViewModel
@@ -164,11 +161,11 @@ private fun BottomBar(page: Int, count: Int, firstIsCurrent: Boolean, onList: ()
             .height(52.dp),
     ) {
         IconButton(onClick = onList, modifier = Modifier.align(Alignment.CenterStart)) {
-            Icon(Icons.AutoMirrored.Filled.List, "Locations and menu", tint = Color.White)
+            Icon(AppIcons.List, "Locations and menu", tint = Color.White)
         }
         if (count > 1) Box(Modifier.align(Alignment.Center)) { PageDots(page, count, firstIsCurrent) }
         IconButton(onClick = onSearch, modifier = Modifier.align(Alignment.CenterEnd)) {
-            Icon(Icons.Filled.Search, "Search for a city", tint = Color.White)
+            Icon(AppIcons.Search, "Search for a city", tint = Color.White)
         }
     }
 }
@@ -180,7 +177,7 @@ private fun PageDots(page: Int, count: Int, firstIsCurrent: Boolean) {
         repeat(count.coerceAtMost(12)) { i ->
             val active = i == page
             if (i == 0 && firstIsCurrent) {
-                Icon(Icons.Filled.LocationOn, null, tint = Color.White.copy(alpha = if (active) 1f else 0.45f),
+                Icon(AppIcons.Location, null, tint = Color.White.copy(alpha = if (active) 1f else 0.45f),
                     modifier = Modifier.size(10.dp).offset(y = (-0.5).dp))
             } else Dot(Color.White.copy(alpha = if (active) 1f else 0.45f), 6)
         }

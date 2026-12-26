@@ -2,20 +2,20 @@ import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 
 android {
     namespace = "io.github.lionblaze55.aquilo"
-    compileSdk = 35
+    // The Android version we build with. It can be newer than targetSdk, which decides how the app behaves.
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
         applicationId = "io.github.lionblaze55.aquilo"
         minSdk = 26
         targetSdk = 35
-        versionCode = 45
-        versionName = "1.5.0"
+        versionCode = 46
+        versionName = "1.5.1"
     }
 
     // Release signing. CI passes the keystore through environment variables (repo secrets);
@@ -46,7 +46,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     lint {
         // Every warning has to be fixed, or listed in lint.xml with a reason.

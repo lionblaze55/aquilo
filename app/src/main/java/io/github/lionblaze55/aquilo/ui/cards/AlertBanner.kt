@@ -10,9 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import io.github.lionblaze55.aquilo.data.Summary
 import io.github.lionblaze55.aquilo.data.WeatherBundle
 import io.github.lionblaze55.aquilo.data.services.WeatherAlerts
+import io.github.lionblaze55.aquilo.ui.AppIcons
 import io.github.lionblaze55.aquilo.ui.CardShape
 import io.github.lionblaze55.aquilo.ui.dayLabel
 
@@ -44,13 +42,13 @@ fun AlertBanner(b: WeatherBundle, is24h: Boolean, onClick: () -> Unit) {
         Modifier.fillMaxWidth().clip(CardShape).background(color.copy(alpha = 0.85f)).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Filled.Warning, null, tint = Color.White, modifier = Modifier.size(24.dp))
+        Icon(AppIcons.Warning, null, tint = Color.White, modifier = Modifier.size(24.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(a.event, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val until = if (a.expires > 0) "Until ${dayLabel(b, b.localDate(a.expires))} ${Summary.timeLabel(b, a.expires, is24h)}" else a.sender
             val more = if (b.alerts.size > 1) " · ${b.alerts.size - 1} more" else ""
             Text(until + more, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color.White)
+        Icon(AppIcons.ArrowRight, null, tint = Color.White)
     }
 }
