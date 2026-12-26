@@ -47,8 +47,9 @@ object Screens {
         check(file.exists()) { "There's no saved picture for \"$name\". Make one with: ./gradlew testDebugUnitTest -PupdateScreens" }
         val before = BitmapFactory.decodeFile(file.path)
         val changed = differences(before, small)
-        if (changed != null && changed.isEmpty()) return
         val report = File(output, "$name.CHANGED.png")
+        report.delete() // An old one from an earlier run would be misleading.
+        if (changed != null && changed.isEmpty()) return
         report.outputStream().use { sideBySide(before, small, changed.orEmpty()).compress(Bitmap.CompressFormat.PNG, 100, it) }
         throw AssertionError("""
             "$name" doesn't look like it used to${if (changed == null) " (its size changed)" else ""}.
