@@ -26,6 +26,8 @@ import io.github.lionblaze55.aquilo.ui.sky.Landscape
 import io.github.lionblaze55.aquilo.ui.tiles.TileKind
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -135,4 +137,61 @@ class AppTest {
             waitForPlace("Oswego")
         }
     }
+
+    /** Where [text] is on screen, from the top. */
+    private fun heightOf(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().first().positionInRoot.y
+
+    /** Starts the app on a scrolled down main screen, and checks that it's still there after every page. */
+    private fun checkPlaceIsKept(moonMode: Boolean) {
+        AquiloApp.settings.update { it.copy(onboarded = true, useCurrentLocation = false, moonMode = moonMode) }
+        listOf("Columbus", "Oswego").forEachIndexed { i, name -> AquiloApp.places.add(Place("om_$i", name, "", "United States", "US", 40.0 + i, -80.0 - i)) }
+        ActivityScenario.launch(MainActivity::class.java).use { app ->
+            waitForPlace("Columbus")
+            waitFor(hasText("Hourly forecast"))
+            val top = heightOf("Hourly forecast")
+            TileKind.entries.forEach { kind ->
+                rule.onAllNodesWithText(kind.title).onFirst().performScrollTo()
+                val before = heightOf(kind.title)
+                rule.onAllNodesWithText(kind.title).onFirst().performClick()
+                waitFor(hasText("hrough the day", substring = true) or hasText("No forecast right now"))
+                // Turning the phone in between doesn't lose it either.
+                if (kind == TileKind.WIND) app.recreate()
+                rule.onAllNodes(hasContentDescription("Back")).onFirst().performClick()
+                waitFor(hasText("Hourly forecast"))
+                assertEquals("${kind.title} moved", before, heightOf(kind.title), 1f)
+            }
+            // The menu is closed after coming back from a screen it opened, and the page hasn't moved.
+            val before = heightOf("Hourly forecast")
+            assertNotEquals(top, before, 1f)
+            rule.onAllNodes(hasContentDescription("Locations and menu")).onFirst().performClick()
+            waitFor(hasText("Manage locations"))
+            rule.onNodeWithText("Manage locations").performClick()
+            waitFor(hasContentDescription("Add location"))
+            rule.onAllNodes(hasContentDescription("Back")).onFirst().performClick()
+            waitFor(hasText("Hourly forecast"))
+            assertEquals(before, heightOf("Hourly forecast"), 1f)
+            assertTrue("The menu is still open", rule.onAllNodesWithText("Manage locations").fetchSemanticsNodes().all { it.positionInRoot.x < 0 })
+            // Picking a city from the list shows it from the top.
+            rule.onAllNodes(hasContentDescription("Locations and menu")).onFirst().performClick()
+            rule.onNodeWithText("Manage locations").performClick()
+            waitFor(hasContentDescription("Add location"))
+            rule.onAllNodesWithText("Columbus").onFirst().performClick()
+            waitForPlace("Columbus")
+            waitFor(hasText("Hourly forecast"))
+            assertEquals(top, heightOf("Hourly forecast"), 1f)
+            // So does a tapped widget while another page is open.
+            rule.onAllNodesWithText("Wind").onFirst().performScrollTo().performClick()
+            waitFor(hasText("Direction and strength"))
+            app.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, Intent().putExtra(MainActivity.EXTRA_PLACE, "om_0")) }
+            waitForPlace("Columbus")
+            waitFor(hasText("Hourly forecast"))
+            assertEquals(top, heightOf("Hourly forecast"), 1f)
+        }
+    }
+
+    /** Going back to the main screen shows the same part of it as before. */
+    @Test fun goingBackKeepsYourPlace() = checkPlaceIsKept(moonMode = false)
+
+    /** The same with the big moon at the top. */
+    @Test fun goingBackKeepsYourPlaceInMoonMode() = checkPlaceIsKept(moonMode = true)
 }

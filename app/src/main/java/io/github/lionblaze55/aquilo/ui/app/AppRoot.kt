@@ -23,7 +23,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -59,6 +61,10 @@ fun AppRoot(vm: MainViewModel, openPlace: MutableStateFlow<String?>, setBars: (B
     val places by vm.places.collectAsState()
     val settings by vm.settings.collectAsState()
     val pager = rememberPagerState { places.size.coerceAtLeast(1) }
+    // The main screen is gone while another one is open. This remembers how far it was scrolled.
+    val keeper = rememberSaveableStateHolder()
+    /** Goes to the main screen to show another place, from the top. Going back is nav.back(), which keeps the scroll position. */
+    fun freshHome() { if (nav.current != Screen.Home) keeper.removeState(HOME_KEY); nav.home() }
 
     val askForLocation = rememberLocationRequest(vm) { allowed ->
         if (nav.current == Screen.Welcome) nav.leaveWelcome(if (allowed) null else Screen.Search)
@@ -67,7 +73,7 @@ fun AppRoot(vm: MainViewModel, openPlace: MutableStateFlow<String?>, setBars: (B
     // This runs here and not in a screen, because a screen's own work stops when it closes.
     val scope = rememberCoroutineScope()
     /** Goes to a page on the main screen. */
-    fun showPage(page: Int) { nav.home(); scope.launch { pager.scrollToPage(page) } }
+    fun showPage(page: Int) { freshHome(); scope.launch { pager.scrollToPage(page) } }
 
     RefreshOnReturn(vm)
     // A widget or notification was tapped: go to its place once it's in the list.
@@ -75,7 +81,7 @@ fun AppRoot(vm: MainViewModel, openPlace: MutableStateFlow<String?>, setBars: (B
     LaunchedEffect(target, places) {
         val page = places.indexOfFirst { it.id == target }
         if (page < 0) return@LaunchedEffect
-        nav.home()
+        freshHome()
         pager.scrollToPage(page)
         // Last, since it starts this over and would cut the scroll short.
         openPlace.value = null
@@ -86,12 +92,15 @@ fun AppRoot(vm: MainViewModel, openPlace: MutableStateFlow<String?>, setBars: (B
     val motion = effectiveMotion(LocalContext.current, settings.motion)
     CompositionLocalProvider(LocalMotion provides motion) {
         AnimatedContent(nav.current, transitionSpec = { screenChange(motion, nav.forward) }, label = "screen") { screen ->
-            ScreenContent(screen, vm, nav, pager, askForLocation, ::showPage) { openPlace.value = it }
+            ScreenContent(screen, vm, nav, pager, keeper, askForLocation, ::showPage) { freshHome(); openPlace.value = it }
         }
         // The popup for a new version (see data/AppUpdater.kt).
         UpdatePrompt(settings) { vm.updateSettings { it.copy(checkUpdates = false) } }
     }
 }
+
+/** The name that the main screen's scroll position is kept under. */
+private const val HOME_KEY = "home"
 
 /** Screens drawn over a dark sky or map, which need white system bar icons. */
 private val Screen.isOverSky get() = this !is Screen.Locations && this !is Screen.Search && this !is Screen.Alerts
@@ -121,20 +130,20 @@ private fun screenChange(motion: Motion, forward: Boolean): ContentTransform {
 
 /**
  * The screen to show. [showPage] goes to a page on the main screen, and [openPlace] to a place as
- * soon as it's in the list.
+ * soon as it's in the list. [keeper] remembers the main screen while it's closed.
  */
 @Composable
 private fun ScreenContent(
-    s: Screen, vm: MainViewModel, nav: Navigator, pager: PagerState,
+    s: Screen, vm: MainViewModel, nav: Navigator, pager: PagerState, keeper: SaveableStateHolder,
     askForLocation: () -> Unit, showPage: (Int) -> Unit, openPlace: (String) -> Unit,
 ) {
     val settings by vm.settings.collectAsState()
     when (s) {
-        Screen.Home -> HomeScreen(vm, pager, rememberHomeActions(vm, nav))
+        Screen.Home -> keeper.SaveableStateProvider(HOME_KEY) { HomeScreen(vm, pager, rememberHomeActions(vm, nav)) }
         Screen.Locations -> LocationsScreen(vm, onBack = nav::back, onOpen = showPage, onAdd = { nav.open(Screen.Search) })
         Screen.Search -> SearchScreen(
             vm, onBack = nav::back,
-            onPicked = { nav.home(); openPlace(it.id) },
+            onPicked = { openPlace(it.id) },
             onUseCurrent = { vm.updateSettings { it.copy(useCurrentLocation = true) }; askForLocation(); showPage(0) },
         )
         Screen.Welcome -> WelcomeScreen(

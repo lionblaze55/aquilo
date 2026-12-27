@@ -25,11 +25,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -84,7 +84,8 @@ fun HomeScreen(vm: MainViewModel, pager: PagerState, actions: HomeActions) {
     if (places.isEmpty()) { EmptyHome(locating, actions); return }
 
     val context = LocalContext.current
-    val drawer = rememberDrawerState(DrawerValue.Closed)
+    // Not rememberDrawerState(), which would bring the menu back open after a screen opened from it.
+    val drawer = remember { DrawerState(DrawerValue.Closed) }
     val scope = rememberCoroutineScope()
     BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
     val current = places.getOrNull(pager.currentPage)

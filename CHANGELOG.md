@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.2
+- Going back to the main screen shows the part of it you were on. Before, it always went back to the
+  top.
+
 ## 1.5.1
 - Newer versions of everything the app is built with. Nothing should look or work differently, so
   please report it if something does.

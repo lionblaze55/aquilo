@@ -61,12 +61,14 @@ class DailyScheduleTest {
 
     /** Running the job books the next one for the exact hour. */
     @Test fun runBooksTheNext() {
-        AquiloApp.settings.update { it.copy(dailyNotification = true, dailyNotificationHour = 8) }
-        Scheduler.scheduleDaily(ctx, 7, move = false)
-        assertNotEquals(next(8), job().nextScheduleTimeMillis)
+        // Far from now, because WorkManager doesn't run a repeating job twice within 15 minutes.
+        val hour = LocalDateTime.now().plusHours(12).hour
+        AquiloApp.settings.update { it.copy(dailyNotification = true, dailyNotificationHour = hour) }
+        Scheduler.scheduleDaily(ctx, (hour + 2) % 24, move = false)
+        assertNotEquals(next(hour), job().nextScheduleTimeMillis)
         val driver = WorkManagerTestInitHelper.getTestDriver(ctx)!!
         driver.setInitialDelayMet(job().id); driver.setPeriodDelayMet(job().id)
         assertEquals(WorkInfo.State.ENQUEUED, job().state)
-        assertEquals(next(8), job().nextScheduleTimeMillis)
+        assertEquals(next(hour), job().nextScheduleTimeMillis)
     }
 }

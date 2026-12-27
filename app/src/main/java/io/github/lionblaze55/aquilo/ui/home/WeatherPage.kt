@@ -30,11 +30,13 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -99,6 +101,8 @@ internal fun WeatherPage(
 ) {
     val screenHeight = LocalConfiguration.current.screenHeightDp
     val scroll = rememberPageScroll(settings.moonMode, (screenHeight * 0.41f).dp)
+    // Tells the sky right away, so it's correct in the first frame when the page opens scrolled down.
+    DisposableEffect(scroll) { onScrolled(scroll.pastHeader); onMoonSky(scroll.moonSky); onDispose { } }
     LaunchedEffect(scroll) { snapshotFlow { scroll.pastHeader }.collect { onScrolled(it) } }
     LaunchedEffect(scroll) { snapshotFlow { scroll.moonSky }.collect { onMoonSky(it) } }
 
@@ -164,7 +168,7 @@ private fun PageContent(b: WeatherBundle, settings: AppSettings, actions: HomeAc
 @Composable
 private fun Moon(b: WeatherBundle, settings: AppSettings, scroll: PageScroll, glass: Glass?) {
     // The night picked on the timeline, in days from tonight.
-    var night by remember { mutableFloatStateOf(0f) }
+    var night by rememberSaveable { mutableFloatStateOf(0f) }
     val sunAlt = remember(b.fetchedAt) { b.skyArgs().sunAlt.roundToInt().toFloat() }
     val sky = remember(sunAlt) { skyPalette(Sky.CLEAR, sunAlt).gradient }
     Box(Modifier.graphicsLayer { with(scroll) { moveMoon() } }) {
