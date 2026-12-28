@@ -1,3 +1,7 @@
+/*
+ * Draws every widget in several sizes, and their previews in the widget picker, to catch ones that show
+ * "Can't load widget".
+ */
 package io.github.lionblaze55.aquilo
 
 import android.content.pm.PackageManager
@@ -16,7 +20,6 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.fillMaxSize
 import androidx.test.core.app.ApplicationProvider
-import io.github.lionblaze55.aquilo.widget.*
 import io.github.lionblaze55.aquilo.widget.AllWidgets
 import io.github.lionblaze55.aquilo.widget.AquiloWidgetReceiver
 import io.github.lionblaze55.aquilo.widget.BaseWidget
@@ -72,30 +75,32 @@ class WidgetRenderTest {
         return bmp
     }
 
-    /** Every widget, in each background, day and night, compared with the saved picture. */
+    /** One widget in the picture: its size in dp, its background, and the weather it shows. */
+    private class Sample(val widget: BaseWidget, val width: Int, val height: Int, val bg: WidgetBg, val opacity: Int = 100,
+        val code: Int = 2, val night: Boolean = false)
+
+    /** The widgets in the picture, row by row. Add a new one here. [Sample.code] is a weather code from Conditions.kt. */
+    private val samples = listOf(
+        listOf(Sample(CompactWidget(), 170, 170, WidgetBg.WEATHER), Sample(SummaryWidget(), 170, 170, WidgetBg.WEATHER)),
+        listOf(Sample(SummaryWidget(), 170, 170, WidgetBg.DARK, code = 0, night = true), Sample(CompactWidget(), 170, 170, WidgetBg.LIGHT)),
+        listOf(Sample(StripWidget(), 360, 80, WidgetBg.DARK, opacity = 75, code = 63)),
+        listOf(Sample(MiniWidget(), 76, 76, WidgetBg.WEATHER, code = 0), Sample(MiniWidget(), 76, 76, WidgetBg.DARK, code = 63, night = true),
+            Sample(MiniWidget(), 110, 110, WidgetBg.LIGHT)),
+        listOf(Sample(WideWidget(), 360, 180, WidgetBg.WEATHER)),
+        listOf(Sample(DailyWidget(), 360, 180, WidgetBg.NONE, code = 3)),
+        listOf(Sample(ForecastWidget(), 360, 380, WidgetBg.WEATHER, opacity = 85)),
+    )
+
+    /** Every widget, on a pretend wallpaper, compared with the saved picture. */
     @Test
     fun widgets() {
+        val missing = AllWidgets.map { it.javaClass.simpleName } - samples.flatten().map { it.widget.javaClass.simpleName }.toSet()
+        assertEquals("Widgets without a line in the samples above", emptyList<String>(), missing)
         val dens = ctx.resources.displayMetrics.density
-        val items = listOf(
-            Triple(CompactWidget() as BaseWidget, 170 to 170, WidgetConfig(null, WidgetBg.WEATHER, 100)),
-            Triple(SummaryWidget(), 170 to 170, WidgetConfig(null, WidgetBg.WEATHER, 100)),
-            Triple(SummaryWidget(), 170 to 170, WidgetConfig(null, WidgetBg.DARK, 100)),
-            Triple(CompactWidget(), 170 to 170, WidgetConfig(null, WidgetBg.LIGHT, 100)),
-            Triple(StripWidget(), 360 to 80, WidgetConfig(null, WidgetBg.DARK, 75)),
-            Triple(MiniWidget(), 76 to 76, WidgetConfig(null, WidgetBg.WEATHER, 100)),
-            Triple(MiniWidget(), 76 to 76, WidgetConfig(null, WidgetBg.DARK, 100)),
-            Triple(MiniWidget(), 110 to 110, WidgetConfig(null, WidgetBg.LIGHT, 100)),
-            Triple(WideWidget(), 360 to 180, WidgetConfig(null, WidgetBg.WEATHER, 100)),
-            Triple(DailyWidget(), 360 to 180, WidgetConfig(null, WidgetBg.NONE, 100)),
-            Triple(ForecastWidget(), 360 to 380, WidgetConfig(null, WidgetBg.WEATHER, 85)),
-        )
-        val codes = listOf(2, 2, 0, 2, 63, 0, 63, 2, 2, 3, 2)
-        val bmps = items.mapIndexed { i, (w, sz, cfg) -> render(w, sz.first, sz.second, cfg, codes[i], i == 2 || i == 6) }
         val pad = (14 * dens).toInt()
         val width = (400 * dens).toInt()
-        // Layout: the 2×2s in pairs, then the rest stacked.
-        val rows = listOf(listOf(0, 1), listOf(2, 3), listOf(4), listOf(5, 6, 7), listOf(8), listOf(9), listOf(10))
-        val height = rows.sumOf { r -> r.maxOf { bmps[it].height } + pad } + pad
+        val rows = samples.map { row -> row.map { render(it.widget, it.width, it.height, WidgetConfig(null, it.bg, it.opacity), it.code, it.night) } }
+        val height = rows.sumOf { row -> row.maxOf { it.height } + pad } + pad
         val sheet = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val c = Canvas(sheet)
         val p = android.graphics.Paint().apply {
@@ -104,28 +109,23 @@ class WidgetRenderTest {
         }
         c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), p)
         var y = pad
-        rows.forEach { r ->
+        rows.forEach { row ->
             var x = pad
-            r.forEach { c.drawBitmap(bmps[it], x.toFloat(), y.toFloat(), null); x += bmps[it].width + pad }
-            y += r.maxOf { bmps[it].height } + pad
+            row.forEach { c.drawBitmap(it, x.toFloat(), y.toFloat(), null); x += it.width + pad }
+            y += row.maxOf { it.height } + pad
         }
         Screens.check("13_widgets", sheet)
     }
 
     /**
-     * The widget picker shows these layouts through RemoteViews, which only allows certain view
-     * types (no plain <View>). If one fails here, the picker shows "Can't load widget".
+     * The widget picker shows the widget_preview layouts through RemoteViews, which only allows certain
+     * view types (no plain <View>). If one fails here, the picker shows "Can't load widget".
      */
     @Test
     fun pickerPreviewsInflate() {
-        val ids = listOf(
-            io.github.lionblaze55.aquilo.R.layout.widget_preview_mini, io.github.lionblaze55.aquilo.R.layout.widget_preview_compact, io.github.lionblaze55.aquilo.R.layout.widget_preview_summary,
-            io.github.lionblaze55.aquilo.R.layout.widget_preview_strip, io.github.lionblaze55.aquilo.R.layout.widget_preview_wide,
-            io.github.lionblaze55.aquilo.R.layout.widget_preview_daily, io.github.lionblaze55.aquilo.R.layout.widget_preview_forecast,
-        )
-        ids.forEach { id ->
-            android.widget.RemoteViews(ctx.packageName, id).apply(ctx, android.widget.FrameLayout(ctx))
-        }
+        val previews = R.layout::class.java.fields.filter { it.name.startsWith("widget_preview_") }
+        assertEquals("One widget_preview layout for each widget", AllWidgets.size, previews.size)
+        previews.forEach { android.widget.RemoteViews(ctx.packageName, it.getInt(null)).apply(ctx, FrameLayout(ctx)) }
     }
 
     /** Every widget in the manifest is redrawn after a refresh, and the other way round. */

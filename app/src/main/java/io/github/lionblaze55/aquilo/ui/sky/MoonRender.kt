@@ -70,7 +70,11 @@ internal object MoonRender {
         return t * t * (3 - 2 * t)
     }
 
-    /** Everything about the disc that doesn't depend on the phase, worked out once per size. */
+    /**
+     * Everything about the disc that doesn't depend on the phase, worked out once per size. For every
+     * pixel: which way the surface faces ([nx] to the right, [nz] towards us), how much of the pixel is
+     * moon ([edge], for a smooth outline) and how bright the ground is there ([albedo]).
+     */
     private class Sphere(val nx: FloatArray, val nz: FloatArray, val edge: FloatArray, val albedo: FloatArray)
 
     private val spheres = LruCache<Int, Sphere>(6)
@@ -85,6 +89,7 @@ internal object MoonRender {
         val nxA = FloatArray(n * n); val nzA = FloatArray(n * n); val edgeA = FloatArray(n * n); val alb = FloatArray(n * n)
         val rad = n / 2f
         for (j in 0 until n) for (i in 0 until n) {
+            // Where the pixel is on the disc: -1..1 both ways, with 0 in the middle.
             val x = (i + 0.5f - rad) / rad
             val y = (j + 0.5f - rad) / rad
             val r = sqrt(x * x + y * y)
@@ -94,8 +99,9 @@ internal object MoonRender {
             val qx = x * k; val qy = y * k
             val nz = sqrt(max(1f - qx * qx - qy * qy, 0f))
             val nx = qx; val ny = -qy
-            var lum = 0.6f
+            var lum = 0.6f // plain grey, if the map can't be read
             if (m != null) {
+                // The place on the map that faces us here, from its longitude and latitude.
                 val lon = atan2(nx, nz)
                 val lat = asin(ny.coerceIn(-1f, 1f))
                 var u = 0.5f + lon / (2f * PI.toFloat()); u -= floor(u)
@@ -104,6 +110,7 @@ internal object MoonRender {
                 val fx = u * m.w - 0.5f; val fy = v * m.h - 0.5f
                 val x0 = floor(fx).toInt(); val y0 = floor(fy).toInt()
                 val ax = fx - x0; val ay = fy - y0
+                /** How bright the map is at one of its pixels. */
                 fun l(xx: Int, yy: Int): Float {
                     val p = m.px[yy.coerceIn(0, m.h - 1) * m.w + ((xx % m.w) + m.w) % m.w]
                     return (((p shr 16) and 255) * 0.299f + ((p shr 8) and 255) * 0.587f + (p and 255) * 0.114f) / 255f
@@ -127,20 +134,22 @@ internal object MoonRender {
     private fun render(phase: Float, n: Int, day: Boolean): Bitmap {
         val sp = sphere(n)
         val out = IntArray(n * n)
-        val e = 2f * PI.toFloat() * phase
-        val illum = 0.5f * (1f - cos(e))
-        val lx = sin(e); val lz = -cos(e)
-        val es = if (day) 0f else 0.12f * (1f - illum)
+        val angle = 2f * PI.toFloat() * phase
+        val lightX = sin(angle); val lightZ = -cos(angle) // where the sunlight comes from
+        val litPart = 0.5f * (1f - cos(angle))
+        // Light from the Earth on the dark side. The thinner the moon, the more of it.
+        val es = if (day) 0f else 0.12f * (1f - litPart)
         for (idx in 0 until n * n) {
             val edge = sp.edge[idx]
             if (edge <= 0f) continue
-            val nx = sp.nx[idx]; val nz = sp.nz[idx]
             // By day the bright sky lifts the dark maria and flattens the contrast.
             val soft = if (day) sp.albedo[idx] * 0.55f + 0.42f else sp.albedo[idx]
-            val mu0 = nx * lx + nz * lz
-            val m0 = max(mu0, 0f)
-            val ls = m0 / (m0 + nz + 0.02f)
-            val shade = (ls * 2.1f + (m0 - ls * 2.1f) * 0.22f) * smooth(-0.08f, 0.16f, mu0)
+            // How directly the sun shines on this spot: 1 is straight from above, below 0 is night.
+            val sun = sp.nx[idx] * lightX + sp.nz[idx] * lightZ
+            val sunlit = max(sun, 0f)
+            // Lommel-Seeliger: moon dust scatters light back, so a full moon is evenly bright to its edge.
+            val dusty = sunlit / (sunlit + sp.nz[idx] + 0.02f)
+            val shade = (dusty * 2.1f + (sunlit - dusty * 2.1f) * 0.22f) * smooth(-0.08f, 0.16f, sun)
             // Faintly warm on the lit side, cool earthshine on the night side.
             val cr: Float; val cg: Float; val cb: Float; val body: Float
             if (day) {

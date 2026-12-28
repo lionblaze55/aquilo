@@ -76,6 +76,8 @@ import io.github.lionblaze55.aquilo.ui.tiles.TileScreen
 import io.github.lionblaze55.aquilo.work.Gadgetbridge
 import java.io.File
 import java.time.LocalDate
+import androidx.compose.runtime.key
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -94,14 +96,21 @@ class ScreenshotTest {
     @get:Rule(order = 0) val clock = StoppedClock()
     @get:Rule(order = 1) val rule = androidx.compose.ui.test.junit4.v2.createAndroidComposeRule<ComponentActivity>()
 
-    /** Renders [content] full screen and saves it as app/build/screens/[name].png. */
-    private fun shot(name: String, content: @Composable () -> Unit) {
+    /** Shows [content] full screen and compares it with the saved picture called [name]. */
+    private fun shot(name: String, content: @Composable () -> Unit) { show(content); check(name) }
+
+    /** Shows [content] full screen. A test can only do this once. */
+    private fun show(content: @Composable () -> Unit) {
         Landscape.synchronous = true
         standInApp()
         // The test window has a theme of its own. Give it the app's colour behind everything.
         rule.activity.window.setBackgroundDrawableResource(R.color.splash_bg)
         rule.setContent { AquiloTheme { content() } }
         rule.waitForIdle()
+    }
+
+    /** Compares what's on screen now with the saved picture called [name]. */
+    private fun check(name: String) {
         val view = rule.activity.window.decorView
         val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(android.graphics.Canvas(bmp))
@@ -166,32 +175,20 @@ class ScreenshotTest {
         }
     }
 
-    /** Renders one tile's detail page as 18_detail_<kind>.png. */
-    private fun detail(kind: TileKind) {
+    /** The page behind every tile. A new tile is included by itself. */
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi")
+    fun tilePages() {
         val b = Fixture.bundle(2, true)
-        shot("18_detail_${kind.name.lowercase()}") { TileScreen(b, Fixture.settings, kind) {} }
+        var kind by mutableStateOf(TileKind.entries.first())
+        show { key(kind) { TileScreen(b, Fixture.settings, kind) {} } }
+        // Checks all of them before failing, so one run gives every picture that changed.
+        val failed = TileKind.entries.mapNotNull {
+            kind = it
+            rule.waitForIdle()
+            runCatching { check("18_detail_${it.name.lowercase()}") }.exceptionOrNull()?.message
+        }
+        assertEquals("", failed.joinToString("\n"))
     }
-
-    /** The uv detail page. */
-    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailUv() = detail(TileKind.UV)
-    /** The humidity detail page. */
-    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailHumidity() = detail(TileKind.HUMIDITY)
-    /** The wind detail page. */
-    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailWind() = detail(TileKind.WIND)
-    /** The feels detail page. */
-    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailFeels() = detail(TileKind.FEELS)
-    /** The pressure detail page. */
-    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailPressure() = detail(TileKind.PRESSURE)
-    /** The visibility detail page. */
-    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailVisibility() = detail(TileKind.VISIBILITY)
-    /** The precip detail page. */
-    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailPrecip() = detail(TileKind.PRECIP)
-    /** The sunshine detail page. */
-    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailSunshine() = detail(TileKind.SUNSHINE)
-    /** The sun detail page. */
-    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailSun() = detail(TileKind.SUN)
-    /** The air detail page. */
-    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi") fun detailAir() = detail(TileKind.AIR)
 
     /** The visibility page when the forecast has no visibility at all. */
     @Test fun detailNoData() {

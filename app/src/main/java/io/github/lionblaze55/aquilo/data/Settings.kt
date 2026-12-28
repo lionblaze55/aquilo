@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** How much the app animates: everything, a calmer set, or nothing (Settings › Display › Motion). */
+/** How much the app animates: everything, a calmer set, or nothing (Settings › Display › Animations). */
 enum class Motion(val label: String) { FULL("Full"), REDUCED("Reduced"), OFF("Off") }
 
 /** Every setting, as one value that never changes. Read it from [SettingsStore], change it with [SettingsStore.update]. */

@@ -125,28 +125,31 @@ internal object SkyArt {
      */
     private fun cloudLayer(seed: Int, far: Boolean, w: Int = 1024, h: Int = 380): Bitmap {
         // HAND-TUNING: noise cells across the strip (more = smaller clouds) and how much is cloud.
-        val period = if (far) 11 else 6
-        val cut = if (far) 0.54f else 0.52f
-        val out = IntArray(w * h)
+        val cells = if (far) 11 else 6
+        val threshold = if (far) 0.54f else 0.52f
+        val pixels = IntArray(w * h)
         for (y in 0 until h) for (x in 0 until w) {
-            val u = x.toFloat() / w; val v = (y + 0.5f) / h
-            val env = sstep(0f, 0.3f, v) * sstep(1f, 0.62f, v)
-            if (env <= 0f) continue
-            val nx = u * period; val ny = v * period * 1.1f + seed * 3.1f
-            val d = pfbm(nx, ny, period, seed, 5)
-            val field = d - (1f - env) * 0.3f
-            val a = sstep(cut, cut + 0.17f, field)
-            if (a <= 0.003f) continue
-            val dup = pfbm(nx, ny - 0.3f, period, seed, 5)
-            val light = (0.75f - (d - dup) * 2.2f).coerceIn(0f, 1f)
-            val m = light * 0.75f + 0.25f * (1f - ((field - cut) * 2.5f).coerceIn(0f, 1f))
-            val under = 1f - 0.12f * sstep(0.5f, 0.95f, v)
-            val r0 = ((0.64f + 0.36f * m) * under).coerceIn(0f, 1f)
-            val g0 = ((0.67f + 0.33f * m) * under).coerceIn(0f, 1f)
-            val b0 = ((0.73f + 0.27f * m) * under).coerceIn(0f, 1f)
-            out[y * w + x] = ((a * 255f).toInt() shl 24) or ((r0 * 255f).toInt() shl 16) or ((g0 * 255f).toInt() shl 8) or (b0 * 255f).toInt()
+            val across = x.toFloat() / w; val down = (y + 0.5f) / h
+            // 0 at the top and bottom of the strip, 1 in the middle, so clouds never get cut off.
+            val room = sstep(0f, 0.3f, down) * sstep(1f, 0.62f, down)
+            if (room <= 0f) continue
+            val noiseX = across * cells; val noiseY = down * cells * 1.1f + seed * 3.1f
+            val noise = pfbm(noiseX, noiseY, cells, seed, 5)
+            val thickness = noise - (1f - room) * 0.3f
+            val alpha = sstep(threshold, threshold + 0.17f, thickness)
+            if (alpha <= 0.003f) continue
+            // Light comes from above. Where it's thinner just above this point, this is a lit top edge.
+            val above = pfbm(noiseX, noiseY - 0.3f, cells, seed, 5)
+            val topLight = (0.75f - (noise - above) * 2.2f).coerceIn(0f, 1f)
+            val lit = topLight * 0.75f + 0.25f * (1f - ((thickness - threshold) * 2.5f).coerceIn(0f, 1f))
+            val underside = 1f - 0.12f * sstep(0.5f, 0.95f, down)
+            // The shaded parts are slightly blue, the lit parts white.
+            val r = ((0.64f + 0.36f * lit) * underside).coerceIn(0f, 1f)
+            val g = ((0.67f + 0.33f * lit) * underside).coerceIn(0f, 1f)
+            val b = ((0.73f + 0.27f * lit) * underside).coerceIn(0f, 1f)
+            pixels[y * w + x] = ((alpha * 255f).toInt() shl 24) or ((r * 255f).toInt() shl 16) or ((g * 255f).toInt() shl 8) or (b * 255f).toInt()
         }
-        return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
+        return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
     }
 
     /** A soft horizontal haze band, stretched across the screen for fog. */

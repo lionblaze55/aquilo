@@ -1,7 +1,10 @@
 # Start here
 
-This page takes you from nothing to a change you can see. You need to know some Kotlin. You don't
-need to know the whole app.
+This page takes you from nothing to a change you can see. You don't need to know the whole app.
+
+You do need some Kotlin, and some Compose, which is what the screens are made with. If those are new to
+you, Google's free [Android Basics](https://developer.android.com/kotlin/androidbasics) course teaches
+both. The first three units are enough for most changes here.
 
 ## Get it running
 
@@ -40,7 +43,8 @@ work/            background jobs and notifications
 
 The tests are in `app/src/test/`.
 
-To find where something on screen comes from, search the code for the words you see.
+To find where something on screen comes from, search the code for the words you see. The
+[File guide](File-guide.md) says what every single file does.
 
 ## Make a change
 
@@ -56,6 +60,7 @@ Try this one. It shows you the whole routine.
 5. Undo it all with `git checkout .` when you're done looking.
 
 If a picture changed that you didn't expect, you've found a mistake before anyone else did.
+[Testing](Testing.md) has the rest.
 
 ## Send it in
 
@@ -70,6 +75,7 @@ Keep changes small. One thing for each pull request is easiest to check and to u
 - Say what a function does in a comment above it. If something looks odd, say why.
 - No personal keys, passwords or signing files in the code.
 - Text in the app is short and plain.
+- When you change what people see, change its page in this wiki too. It's in `docs/`.
 - Don't rename things that phones remember: background jobs, widgets and setting keys. `NamesTest`
   and `SettingsTest` watch over them.
 

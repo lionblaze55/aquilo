@@ -30,6 +30,10 @@ There are two layers.
 2. **Everything that moves** (`WeatherBackground.kt`), drawn over it on every frame: clouds, sun,
    moon, stars, rain, snow, fog and lightning. `SkyArt.kt` has the pictures they're made of.
 
+`Landscape.paint()` reads as a list of steps: the plain sky, the glow, the sun, the cloud and the fog.
+Each step has a small class above it. `SunPlace` in `SunArt.kt` decides where the sun goes, and everything
+asks it, so the moving sun and the painted one can't end up in different spots.
+
 The moon (`MoonRender.kt`) is a real map of the moon wrapped around a ball and lit for tonight's
 phase.
 

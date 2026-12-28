@@ -58,6 +58,9 @@ same every day.
 All places share one sky (`ui/home/SharedSky.kt`). When you swipe, the pages move and the sky fades.
 Cards look like frosted glass because each one draws a blurred copy of the sky behind it.
 
+The main screen is closed while another one is open. `AppRoot.kt` keeps how far it was scrolled, so going
+back shows the same part again.
+
 In Moon mode the page starts with the moon. `ui/home/PageScroll.kt` has everything that happens
 while it scrolls away.
 

@@ -4,12 +4,12 @@ None of these need an API key.
 
 | What | Source | Limits / terms |
 |---|---|---|
-| Forecast, current, hourly, daily, 15-min nowcast | Open-Meteo Forecast API | CC BY 4.0; free API is for non-commercial use |
+| Forecast, current, hourly, daily, 15-min nowcast | [Open-Meteo](https://open-meteo.com/en/terms) Forecast API | CC BY 4.0; free API is for non-commercial use |
 | Air quality and pollen | Open-Meteo Air Quality (CAMS) | CC BY 4.0 |
 | City search | Open-Meteo Geocoding (GeoNames) | CC BY 4.0 |
-| Place names from GPS | Android Geocoder → OpenStreetMap Nominatim | ≤1 request/s, identifying User-Agent |
-| US alerts | api.weather.gov | Public domain |
-| Radar | RainViewer public API | Free tier: **zoom ≤ 7**, one colour scheme (Universal Blue, id 2), past ~2 h only. Credit "Weather data by RainViewer" with a link is required |
+| Place names from GPS | Android Geocoder → OpenStreetMap [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) | ≤1 request/s, identifying User-Agent |
+| US alerts | [api.weather.gov](https://www.weather.gov/documentation/services-web-api) | Public domain |
+| Radar | [RainViewer](https://www.rainviewer.com/api.html) public API | Free tier: **zoom ≤ 7**, one colour scheme (Universal Blue, id 2), past ~2 h only. Credit "Weather data by RainViewer" with a link is required |
 | Satellite (live) | NASA GIBS: GOES-East/West GeoColor; GOES and Himawari Band 13 infrared | Ready-made WMTS tiles with time `default` (= latest available), scaled up above the layer's tile limit. Images lag 30–45 min; no key |
 | Satellite base | NASA GIBS: Blue Marble Next Generation | Static, gap-free; no key |
 | Radar base map | NASA GIBS: VIIRS Black Marble | Up to zoom 8; no key |

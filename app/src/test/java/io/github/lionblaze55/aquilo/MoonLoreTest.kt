@@ -1,3 +1,6 @@
+/*
+ * Checks the names of the full moons in data/MoonLore.kt against real dates.
+ */
 package io.github.lionblaze55.aquilo
 
 import io.github.lionblaze55.aquilo.data.MoonLore

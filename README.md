@@ -22,100 +22,34 @@ updates install over the top.
 
 ## Features
 
-**Main screen**
-- Swipe between your locations, with page dots. Your current location is marked with a pin.
-- A left-aligned header: location, large temperature, condition, high/low, "Feels like" and the
-  local date and time. As you scroll, the name floats in a pill at the top left. Pull down to refresh.
-  A floating bar at the bottom opens your locations and menu (left) and city search (right).
-- A painted, full-screen sky. It follows the real sun position, so night, blue hour, dawn/dusk,
-  golden hour and day blend smoothly, with the weather mixed in: a textured cloud field when
-  it's cloudy or wet, haze in fog. The sky stays put while frosted glass cards scroll over it.
-  Animated on top: cloud layers drifting with the wind, a sun that sits where it really is, a real-looking moon in its
-  actual phase, twinkling stars with the odd shooting star, rain and snow at several depths that
-  get heavier with the real rain or snow rate (rain slants with the real wind), fog, and lightning. With animations off, you get a still frame.
-- **Moon mode** (Settings › Display): each location opens on a large moon, rendered from a real
-  lunar map and lit for tonight's phase. It sweeps through the cycle into tonight's phase, then
-  shows illumination, age, moonrise/moonset, distance, and the next full and new moons. Drag along
-  the cycle track to preview any night of the month. The weather follows below.
-- **Moon view**: tap the Moon card to open the moon on its own screen (when Moon mode is off).
-- **Moon lover** (Settings › Display): adds this moon's traditional name
-  (Wolf, Snow, Harvest, Hunter's… plus Blue moons and Supermoons) with its crystal, herb and colour,
-  what tonight's phase is good for with a small ritual to try, the sign the moon is in, and the
-  next festival on the Wheel of the Year. All folk tradition, no gods. It follows whichever night you pick on the timeline. It sits above the timeline as a slim row of
-  four buttons (Moon, Energy, Sign, Wheel) showing the headline; tap one and its details slide up
-  over the moon.
-- One scene behind all pages cross-fades as you swipe between cities.
-- **Hourly forecast**: a written summary, a 24-hour strip with icons, a smooth temperature curve,
-  precipitation chance, and sunrise/sunset slots.
-- **Precipitation, next 2 hours**: a 15-minute nowcast chart, e.g. "Rain starting in about 20 min".
-- **10-day forecast** with day and night icons, rain chance and high/low. Tap a day for details.
-- **Detail tiles**: UV index, humidity/dew point, wind with compass and gusts, feels like, pressure
-  gauge with trend, visibility, precipitation (last 24 h and next 24 h), sunshine hours.
-- **Sunrise & sunset** arc, **air quality** (US or European AQI) with pollutants and a 24-hour
-  forecast, **pollen** (Europe), **moon** phase and rise/set times.
-- **Severe weather alerts** (US, National Weather Service) with a banner and a full alert screen.
-- **Radar & satellite map**: animated precipitation radar. Live satellite (no API key) from NASA
-  GIBS: GOES-East/West GeoColor and infrared plus Himawari-9 infrared, updated every 10 minutes,
-  over a daily global true-colour image.
+- **A sky that follows the weather.** It's painted for the real height of the sun, with clouds, rain, snow
+  and a moon in its actual phase. You can turn the animations down or off.
+- **Forecasts** by the hour and for 10 days, and rain in the next two hours. Tap a day for its charts.
+- **Details** for UV, humidity, wind, feels like, pressure, visibility, precipitation, sunshine, the sun and
+  air quality. Each has a page of its own.
+- **Radar and satellite.** No API key needed.
+- **Weather warnings** for the US from the National Weather Service.
+- **Seven widgets.** Each can have its own place, background and transparency.
+- **Moon mode** with a big moon and any night of the next month. Moon lover adds folk tradition.
+- **Notifications** for the temperature, the daily forecast and warnings.
+- **Watches and bands** through Gadgetbridge.
+- **Your choice** of units and of 13 forecast models.
+- **Backup** of settings and places to a file.
 
-**Day details**
-- Day picker, a day/night split card, the hourly strip for that day, and touch-to-scrub charts for
-  temperature, feels like, precipitation, wind, UV, humidity, pressure, visibility and cloud cover.
+How to use all of it is in the [wiki](https://lionblaze55.github.io/aquilo/wiki/).
 
-**Navigation**
-- Welcome screen on first run, followed by the location permission prompt.
-- ☰ drawer with your locations and live temperatures, plus Manage locations, Add location, Radar,
-  Share, Settings and About. The ⋮ menu has Refresh, Share, and Import/Export settings.
-- Manage locations: weather-tinted cards. Touch and hold to select, delete, and drag to reorder.
-- City search with match highlighting.
+## Working on it
 
-**Settings (native)**
-- Built with the Android platform's own preference framework on the device-default theme, so it
-  matches your phone's system settings.
-- Units for temperature, wind (km/h, mph, m/s, kn, Beaufort), pressure, precipitation, distance and AQI scale.
-- Forecast model choice: Best match, ECMWF, GFS/HRRR, ICON, GEM, Météo-France, UKMO, JMA, MET Norway, KNMI, DMI, BOM and CMA.
-- Auto refresh, alerts display, and **Animations**: Full / Reduced (still sky, simple fades) / Off.
-  Animations also turn off automatically with Android's "Remove animations".
-- Notifications: temperature in the status bar, a daily forecast at a chosen time, severe weather alerts.
-- **Backup**: export or import settings and saved locations as `aquilo-settings.json`.
-
-**Home-screen widgets**
-- Weather (2×2), Weather slim (4×1), Hourly forecast (4×2), Daily forecast (4×2) and Forecast (4×4).
-  All are resizable, with a tap-to-refresh time.
-- Per-widget settings (shown when you add a widget, or via the launcher's widget settings): location,
-  background (weather colours, white, black or transparent) and a transparency slider, with a live preview.
-
-**Watches and bands (Gadgetbridge)**
-- After every refresh, sends weather to any installed Gadgetbridge app (mainline, nightly, Bangle.js)
-  through Gadgetbridge's documented generic weather intent.
-- Payload is WeatherSpec v4: current conditions, 10-day forecast, 24 hours, sun/moon times, moon phase,
-  air quality, and every saved location (the first location is the primary one).
-- Sent as both the legacy `WeatherJson`/`WeatherSecondaryJson` extras and the newer gzipped `WeatherGz` extra.
-- Toggle it, or send now, under Settings › Connected devices.
-
-## Helping out
-
-[Start here](docs/Start-here.md) takes you from nothing to your first change, and
-[Recipes](docs/Recipes.md) has steps for common jobs like adding a setting, a tile or a widget. The
-rest of the guides are in [`docs/`](docs/Home.md) and on the
-[website](https://lionblaze55.github.io/aquilo/wiki/). What changed in each version is in the
-[changelog](CHANGELOG.md).
+[Start here](docs/Start-here.md) takes you from nothing to your first change.
+[Recipes](docs/Recipes.md) has steps for adding, changing, removing and fixing things, and the
+[File guide](docs/File-guide.md) says what every file does. The rest is in [`docs/`](docs/Home.md). What
+changed in each version is in the [changelog](CHANGELOG.md).
 
 ## Data sources
 
-| What | Source | Terms |
-|---|---|---|
-| Forecasts, current conditions, nowcast | Open-Meteo Forecast API | CC BY 4.0 data; free API is for non-commercial use |
-| Air quality and pollen | Open-Meteo Air Quality API (CAMS) | CC BY 4.0 |
-| City search | Open-Meteo Geocoding (GeoNames) | CC BY 4.0 |
-| Place names for GPS | Android Geocoder, falling back to OSM Nominatim | Nominatim usage policy (≤1 req/s, identifying User-Agent) |
-| Alerts (US) | api.weather.gov | US government work, public domain |
-| Precipitation radar | RainViewer public API (free tier: zoom ≤ 7, no key) | Attribution required |
-| Live satellite (GOES-East/West GeoColor and infrared, Himawari-9 infrared, every 10 min) and daily true colour (VIIRS) | NASA GIBS, no key | NASA open data, attribution requested |
-| Base map | NASA GIBS VIIRS Black Marble, no key | NASA open data, attribution requested |
-| Moon surface map (bundled) | Solar System Scope 2k Moon texture | CC BY 4.0 |
-
-All attributions are shown in the app (main screen footer, radar map, About).
+The weather comes from Open-Meteo and the US National Weather Service. Radar is from RainViewer and
+satellite pictures are from NASA. [Data sources](docs/Data-sources.md) has the full list with the rules for
+using each one. The credits are also in the app.
 
 ## Building
 
@@ -128,6 +62,7 @@ the first build.
 ```
 
 The tests compare every screen with a saved picture, so a change you didn't mean to make shows up.
+[Testing](docs/Testing.md) explains them.
 How releases are made is in [Releasing](docs/Releasing.md).
 
 ## License

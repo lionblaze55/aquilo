@@ -137,7 +137,7 @@ data class WeatherAlert(
 
 /**
  * Everything Aquilo knows about one place's weather, from one fetch. Cached to disk as the raw
- * responses (see Repository) and rebuilt from them.
+ * responses (see WeatherRepository) and rebuilt from them.
  */
 data class WeatherBundle(
     val place: Place,

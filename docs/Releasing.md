@@ -71,4 +71,4 @@ python site/build.py
 python -m http.server -d _site
 ```
 
-A new page in `docs/` also needs a line in the `WIKI` list in `site/build.py`.
+A new page in `docs/` also needs a line in the `WIKI` list in `site/build.py` and one in `docs/Home.md`.

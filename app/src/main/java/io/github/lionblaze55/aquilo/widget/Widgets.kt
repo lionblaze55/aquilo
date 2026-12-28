@@ -136,7 +136,7 @@ class StripWidget : BaseWidget() {
     }
 }
 
-/** Registers the hourly strip widget with Android. */
+/** Registers the slim widget with Android. */
 class StripWidgetReceiver : AquiloWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = StripWidget() }
 
 /** 4×2: header plus the next hours. */
@@ -172,7 +172,7 @@ class DailyWidget : BaseWidget() {
     }
 }
 
-/** Registers the daily list widget with Android. */
+/** Registers the daily widget with Android. */
 class DailyWidgetReceiver : AquiloWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = DailyWidget() }
 
 /** 4×4: header, hourly row and a daily list. */

@@ -89,7 +89,7 @@ fun WeatherBackground(
         val haze = mix(colors.mid, colors.glow, 0.42f)
         val plainSky = Brush.verticalGradient(0f to mix(colors.top, haze, 0.2f), 0.5f to mix(colors.mid, haze, 0.12f),
             1f to mix(colors.bottom, haze, 0.22f))
-        val sun = if (clearish && alt > -3f) SunArt(this, (0.14f + 0.72f * sunPos.coerceIn(0f, 1f)) * size.width, alt, horizonY, 1f) else null
+        val sun = if (clearish && alt > -3f) SunArt(this, SunPlace.across(sunPos) * size.width, alt, horizonY, 1f) else null
         val moon = moonPhase?.takeIf { clearish && alt < -4f }?.let { MoonArt(this, it, colors.stars, horizonY) }
         // Distant clouds melt into the haze, near ones are brighter.
         val farTint = ColorFilter.tint(mix(colors.cloudLit, haze, 0.55f), BlendMode.Modulate)

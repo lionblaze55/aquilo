@@ -35,18 +35,34 @@ OUT = ROOT / "_site"
 REPO = os.environ.get("GITHUB_REPOSITORY", "lionblaze55/aquilo")
 REPO_URL = f"https://github.com/{REPO}"
 
-# Wiki pages in sidebar order: file name (in docs/) and the title shown in the sidebar.
-WIKI = [
-    ("Home", "Overview"),
-    ("Start-here", "Start here"),
-    ("Recipes", "Recipes"),
-    ("Architecture", "How it works"),
-    ("The-sky", "The sky"),
-    ("Performance", "Performance"),
-    ("Widgets", "Widgets"),
-    ("Data-sources", "Data sources"),
-    ("Releasing", "Releasing"),
-]
+# The wiki's sidebar: its sections, and in each one the file name (in docs/) and the title to show.
+WIKI = {
+    "Wiki": [
+        ("Home", "Overview"),
+    ],
+    "Using Aquilo": [
+        ("Install", "Install and update"),
+        ("Around-the-app", "Around the app"),
+        ("Home-screen-widgets", "Widgets"),
+        ("Settings", "Settings"),
+        ("Problems", "Fix a problem"),
+    ],
+    "Working on Aquilo": [
+        ("Start-here", "Start here"),
+        ("Recipes", "Recipes"),
+        ("File-guide", "File guide"),
+        ("Architecture", "How it works"),
+        ("Testing", "Testing"),
+        ("Widgets", "How widgets work"),
+        ("The-sky", "The sky"),
+        ("Performance", "Performance"),
+        ("Data-sources", "Data sources"),
+        ("Releasing", "Releasing"),
+        ("Upkeep", "Looking after Aquilo"),
+        ("Make-it-your-own", "Make it your own"),
+    ],
+}
+WIKI_PAGES = [page for pages in WIKI.values() for page in pages]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -104,7 +120,7 @@ def md(text):
 
 def fix_links(page_html, in_wiki):
     """Points .md links at the generated pages, and source paths at the GitHub repo."""
-    names = {name for name, _ in WIKI}
+    names = {name for name, _ in WIKI_PAGES}
 
     def repl(m):
         href = m.group(1)
@@ -233,26 +249,33 @@ def build_privacy():
     page("privacy.html", "Privacy · Aquilo", body)
 
 
+def wiki_nav(current):
+    """The list of pages, with the one called [current] marked. On a phone it starts folded up."""
+    parts = []
+    for section, pages in WIKI.items():
+        links = "\n".join(
+            f'<a href="{"index" if name == "Home" else name}.html"{" aria-current=page" if name == current else ""}>{html.escape(label)}</a>'
+            for name, label in pages)
+        parts.append(f'<p class="eyebrow">{html.escape(section)}</p>\n{links}')
+    return "\n".join(parts)
+
+
 def build_wiki():
-    nav = []
-    for name, label in WIKI:
-        href = "index.html" if name == "Home" else f"{name}.html"
-        nav.append((name, f'<a href="{href}"{{cur_{name}}}>{html.escape(label)}</a>'))
-    for name, label in WIKI:
-        src = ROOT / "docs" / f"{name}.md"
-        if not src.exists():
-            continue
-        text = src.read_text()
+    for name, label in WIKI_PAGES:
+        # A page that's listed but missing stops the build, so the website never has dead links.
+        text = (ROOT / "docs" / f"{name}.md").read_text()
         title = first_heading(text, label)
         content = fix_links(md(text), True)
-        side = "\n".join(link.replace("{cur_" + n + "}", ' aria-current="page"' if n == name else "") for n, link in nav)
         edit = f'{REPO_URL}/edit/main/docs/{name}.md'
         body = f'''
 <div class="wrap wiki">
-  <nav class="wiki-nav" aria-label="Wiki pages">
-    <p class="eyebrow">Wiki</p>
-    {side}
-  </nav>
+  <details class="wiki-menu" open>
+    <summary>All pages</summary>
+    <nav class="wiki-nav" aria-label="Wiki pages">
+      {wiki_nav(name)}
+    </nav>
+  </details>
+  <script>if (matchMedia("(max-width: 820px)").matches) document.querySelector(".wiki-menu").open = false;</script>
   <article class="prose">
     {content}
     <p class="edit"><a href="{edit}">Edit this page on GitHub</a></p>

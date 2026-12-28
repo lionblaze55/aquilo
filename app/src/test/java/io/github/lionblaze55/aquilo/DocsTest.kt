@@ -1,10 +1,11 @@
 /*
- * Checks that the guides in docs/ still match the code, since a guide that points at a file that's
- * gone is worse than none.
+ * Checks that the wiki in docs/ still matches the code: that what it names exists, and that every file,
+ * setting, widget and page is in it.
  */
 package io.github.lionblaze55.aquilo
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -35,6 +36,42 @@ class DocsTest {
             }.toList()
         }
         assertEquals(emptyList<String>(), broken)
+    }
+
+    /** The File guide has every code file, and Testing every test file. */
+    @Test fun everyFileIsExplained() {
+        /** The code files in [folder] that [guide] leaves out. */
+        fun missing(folder: String, guide: String): List<String> {
+            val text = project.resolve("docs/$guide").readText()
+            return File(folder).walkTopDown().map { it.name }.filter { it.endsWith(".kt") && "`$it`" !in text }.toList()
+        }
+        assertEquals("Add a line for these to docs/File-guide.md", emptyList<String>(), missing("src/main/java", "File-guide.md"))
+        assertEquals("Add a line for these to docs/Testing.md", emptyList<String>(), missing("src/test/java", "Testing.md"))
+    }
+
+    /** Every row of the settings screen is in the Settings page by its exact name. */
+    @Test fun everySettingIsExplained() {
+        val rows = Regex("""(?:switch|list|action)\((?:"\w+", )?"([^"$]+)"""")
+        val names = File("src/main/java").walkTopDown().first { it.name == "SettingsFragment.kt" }.readText().let { code -> rows.findAll(code).map { it.groupValues[1] }.toList() }
+        assertTrue("Found only ${names.size} settings, so this test has to be updated", names.size > 20)
+        val page = project.resolve("docs/Settings.md").readText()
+        assertEquals("Explain these in docs/Settings.md", emptyList<String>(), names.filter { "**$it**" !in page })
+    }
+
+    /** Every widget is in the table of the Widgets page by the name Android shows. */
+    @Test fun everyWidgetIsExplained() {
+        val names = Regex("""<string name="widget_(?!desc)\w+">([^<]+)<""").findAll(File("src/main/res/values/strings.xml").readText()).map { it.groupValues[1] }.toList()
+        val page = project.resolve("docs/Home-screen-widgets.md").readText()
+        assertEquals("Add these to docs/Home-screen-widgets.md", emptyList<String>(), names.filter { "| $it |" !in page })
+    }
+
+    /** Every page can be found from the wiki's first page and its sidebar. */
+    @Test fun everyPageIsListed() {
+        val pages = project.resolve("docs").listFiles().orEmpty().map { it.nameWithoutExtension } - "Home"
+        val home = project.resolve("docs/Home.md").readText()
+        val sidebar = project.resolve("site/build.py").readText()
+        assertEquals("Add these to docs/Home.md", emptyList<String>(), pages.filter { "($it.md)" !in home })
+        assertEquals("Add these to WIKI in site/build.py", emptyList<String>(), pages.filter { "(\"$it\"," !in sidebar })
     }
 
     /** A heading as it's written in a link: "## Add a tile" becomes "add-a-tile". */

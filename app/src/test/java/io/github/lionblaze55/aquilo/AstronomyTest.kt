@@ -1,3 +1,6 @@
+/*
+ * Checks the sun and moon calculations in data/Astronomy.kt against known times.
+ */
 package io.github.lionblaze55.aquilo
 
 import io.github.lionblaze55.aquilo.data.Astronomy

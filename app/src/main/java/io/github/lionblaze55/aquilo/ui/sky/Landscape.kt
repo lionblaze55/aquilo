@@ -91,103 +91,158 @@ internal object Landscape {
         else -> 0f
     }
 
-    /** This colour as an RGB float array, for per-pixel maths. */
-    private fun Color.f() = floatArrayOf(red, green, blue)
-    /** Linear blend between two RGB arrays. */
-    private fun mixA(a: FloatArray, b: FloatArray, t: Float) = FloatArray(3) { a[it] + (b[it] - a[it]) * t }
-    /** An RGB array scaled by [k]. */
-    private fun scale(a: FloatArray, k: Float) = FloatArray(3) { a[it] * k }
+    /** This colour as red, green and blue from 0 to 1, for working on single pixels. */
+    private fun Color.rgb() = floatArrayOf(red, green, blue)
+    /** Mixes two colours: [t] = 0 gives [a] and 1 gives [b]. */
+    private fun mix(a: FloatArray, b: FloatArray, t: Float) = FloatArray(3) { a[it] + (b[it] - a[it]) * t }
 
     /**
-     * Paints the still sky: gradient for the sun's altitude, the sun's glow near the horizon, the
-     * textured cloud field on cloudy skies (with the sun painted under it), fog, and a little
-     * dither to stop
-     * banding. Pixel by pixel on the CPU; runs once per sky and is cached.
+     * Paints the still sky, pixel by pixel. Every pixel starts as the plain sky and then gets, in this
+     * order: the glow at the horizon, the sun if it's behind cloud, the cloud, fog, and a little noise.
+     *
+     * It takes a moment, so it runs once for each sky, off the main thread, and the result is kept.
      */
     fun paint(sky: Sky, alt: Float, sunPos: Float, w: Int, h: Int): Bitmap {
-        val p = skyPalette(sky, alt)
-        val l = ((alt + 6f) / 20f).coerceIn(0.08f, 1f)
-        val warm = (1f - abs(alt - 2f) / 9f).coerceAtLeast(0f)
-        val cover = cover(sky)
-        val glow = p.glow.f(); val lit = p.cloudLit.f(); val shade = p.cloudShade.f()
-        var haze = mixA(p.mid.f(), glow, 0.42f)
-        haze = mixA(haze, floatArrayOf(0.85f * l, 0.88f * l, 0.92f * l), 0.15f)
-        val top = mixA(p.top.f(), haze, 0.2f * l)
-        val mid = mixA(p.mid.f(), haze, 0.12f * l)
-        val low = mixA(p.bottom.f(), haze, 0.22f)
-        val sunX = 0.14f + 0.72f * sunPos
-        val th = lerp(0.62f, 0.34f, cover)
-        val fog = if (sky == Sky.FOG) 0.55f else 0f
-        val glowK = 0.15f + 0.85f * warm
-        val gx = FloatArray(w) { exp(-(((it + 0.5f) / w - sunX) / 0.4f).pow(2)) }
-        // Cloudy skies: the sun is painted here, under the cloud deck, instead of being drawn on
-        // top of it. It shines through the thin parts and gaps, lights the clouds around it, and
-        // disappears behind the thick parts. (Clear and partly cloudy skies get the animated sun.)
-        val sunK = bakedSun(sky) * (if (alt < 0f) ((alt + 3f) / 3f).coerceIn(0f, 1f) else 1f)
-        val sunPx = sunX * w
-        val sunPy = h * HORIZON * (0.85f - 0.72f * (alt / 50f).coerceIn(0f, 1f))
-        val sunCore = w * 0.05f; val sunGlow = w * 0.2f; val sunBloom = w * 0.55f
-        val sunWarm = (1f - ((alt - 1f) / 14f)).coerceIn(0f, 1f)
-        val sunCol = floatArrayOf(1f, 1f - 0.06f * sunWarm, 1f - 0.2f * sunWarm)
-
-        val out = IntArray(w * h)
-        val c = FloatArray(3)
+        val colours = SkyColours(skyPalette(sky, alt), alt)
+        val glow = HorizonGlow(colours.glow, alt, sunPos, w)
+        val sun = SunBehindCloud(bakedSun(sky), alt, sunPos, w, h)
+        val cloud = if (cover(sky) > 0f) PaintedCloud(colours, sun, cover(sky)) else null
+        val pixels = IntArray(w * h)
+        val c = FloatArray(3) // the pixel being painted
         for (y in 0 until h) {
-            val v = (y + 0.5f) / h
-            val gy = glowK * exp(-((1f - v) / 0.32f).pow(2))
-            // Flat, gently foreshortened cloud field: wide masses up top, flatter bands lower down.
-            val py = 5f + v * 3.6f + v * v * 1.6f
-            val fade = 1f - 0.55f * v * v
-            val hk = v.pow(2.2f) * 0.7f
+            val down = (y + 0.5f) / h // 0 at the top of the screen, 1 at the bottom
+            glow.startRow(down)
+            cloud?.startRow(down)
             for (x in 0 until w) {
-                val u = (x + 0.5f) / w
-                if (v < 0.5f) { val k = v / 0.5f; for (i in 0..2) c[i] = top[i] + (mid[i] - top[i]) * k }
-                else { val k = ((v - 0.5f) / 0.5f).pow(1.2f); for (i in 0..2) c[i] = mid[i] + (low[i] - mid[i]) * k }
-                val gl = gy * gx[x]
-                for (i in 0..2) c[i] += (glow[i] * 0.5f - c[i] * 0.3f) * gl
-                var sunLight = 0f
-                if (sunK > 0f) {
-                    val dx = x + 0.5f - sunPx; val dy = y + 0.5f - sunPy
-                    val d = sqrt(dx * dx + dy * dy)
-                    val disc = sstep(sunCore, sunCore * 0.75f, d)
-                    sunLight = sunK * (0.32f * exp(-(d / sunGlow).pow(2)) + 0.1f * exp(-(d / sunBloom).pow(2)))
-                    for (i in 0..2) c[i] += (sunCol[i] - c[i]) * (disc * sunK).coerceAtMost(1f) + sunCol[i] * sunLight
-                }
-                if (cover > 0f) {
-                    val px = u * 1.5f + (u - 0.5f) * v * 0.6f
-                    val d = Noise.fbm(px * 1.3f + 2.1f, py * 1.3f, 11, 4)
-                    val dens = sstep(th - 0.06f, th + 0.2f, d)
-                    if (dens > 0.001f) {
-                        val dup = Noise.fbm(px * 1.3f + 2.1f, (py - 0.22f) * 1.3f, 11, 4)
-                        val light = (0.75f - (d - dup) * 2.2f).coerceIn(0f, 1f)
-                        val m = light * 0.75f + 0.25f * (1f - ((d - th) * 2.5f).coerceIn(0f, 1f))
-                        val a = dens * fade
-                        for (i in 0..2) {
-                            var cc = shade[i] + (lit[i] - shade[i]) * m
-                            cc += (low[i] - cc) * hk
-                            cc *= 0.9f // keeps white text readable over bright cloud
-                            // Clouds near the sun glow, most where they're thin.
-                            cc += sunCol[i] * sunLight * (0.8f - 0.5f * dens)
-                            c[i] += (cc - c[i]) * a
-                        }
-                    }
-                }
-                if (fog > 0f) {
-                    val fk = fog * (0.4f + 0.6f * sstep(0.1f, 0.7f, v))
-                    for (i in 0..2) c[i] += (haze[i] * 1.05f - c[i]) * fk
-                }
-                // Dither: a sub-step of random brightness per pixel breaks up 8-bit banding in the
-                // gradient. Done once here instead of a full-screen grain pass every frame.
-                val dither = (Noise.value(x * 1.31f + 0.5f, y * 1.37f + 0.5f, 77) - 0.5f) * 1.6f
-                val r = (c[0].coerceIn(0f, 1f) * 255f + 0.5f + dither).toInt().coerceIn(0, 255)
-                val gg = (c[1].coerceIn(0f, 1f) * 255f + 0.5f + dither).toInt().coerceIn(0, 255)
-                val b = (c[2].coerceIn(0f, 1f) * 255f + 0.5f + dither).toInt().coerceIn(0, 255)
-                out[y * w + x] = (0xFF shl 24) or (r shl 16) or (gg shl 8) or b
+                colours.plainSky(c, down)
+                glow.addTo(c, x)
+                val sunlight = sun.addTo(c, x, y)
+                cloud?.addTo(c, (x + 0.5f) / w, down, sunlight)
+                if (sky == Sky.FOG) addFog(c, down, colours.haze)
+                pixels[y * w + x] = dithered(c, x, y)
             }
         }
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        bmp.setPixels(out, 0, w, 0, 0, w, h)
-        return bmp
+        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { it.setPixels(pixels, 0, w, 0, 0, w, h) }
+    }
+
+    /** The colours to paint one sky with. They're [p], softened by the haze in the air. */
+    private class SkyColours(p: SkyPalette, alt: Float) {
+        /** How light it is outside, from nearly 0 at night to 1 by day. */
+        private val daylight = ((alt + 6f) / 20f).coerceIn(0.08f, 1f)
+        val glow = p.glow.rgb()
+        val haze = mix(mix(p.mid.rgb(), glow, 0.42f), floatArrayOf(0.85f * daylight, 0.88f * daylight, 0.92f * daylight), 0.15f)
+        private val top = mix(p.top.rgb(), haze, 0.2f * daylight)
+        private val middle = mix(p.mid.rgb(), haze, 0.12f * daylight)
+        val bottom = mix(p.bottom.rgb(), haze, 0.22f)
+        val cloudLit = p.cloudLit.rgb()
+        val cloudShade = p.cloudShade.rgb()
+
+        /** Sets [c] to the plain sky: top to middle in the upper half, middle to bottom in the lower. */
+        fun plainSky(c: FloatArray, down: Float) {
+            if (down < 0.5f) { val t = down / 0.5f; for (i in 0..2) c[i] = top[i] + (middle[i] - top[i]) * t }
+            else { val t = ((down - 0.5f) / 0.5f).pow(1.2f); for (i in 0..2) c[i] = middle[i] + (bottom[i] - middle[i]) * t }
+        }
+    }
+
+    /** The glow low in the sky under the sun. It's strongest around sunrise and sunset. */
+    private class HorizonGlow(private val colour: FloatArray, alt: Float, sunPos: Float, w: Int) {
+        private val strength = 0.15f + 0.85f * (1f - abs(alt - 2f) / 9f).coerceAtLeast(0f)
+        /** Fades to both sides of the sun. */
+        private val across = FloatArray(w) { exp(-(((it + 0.5f) / w - SunPlace.across(sunPos)) / 0.4f).pow(2)) }
+        private var row = 0f
+
+        /** Works out what's the same for a whole row. */
+        fun startRow(down: Float) { row = strength * exp(-((1f - down) / 0.32f).pow(2)) }
+
+        /** Adds the glow to a pixel. */
+        fun addTo(c: FloatArray, x: Int) {
+            val amount = row * across[x]
+            for (i in 0..2) c[i] += (colour[i] * 0.5f - c[i] * 0.3f) * amount
+        }
+    }
+
+    /**
+     * The sun on cloudy skies. It's painted under the cloud instead of drawn on top of it, so it shines
+     * through the thin parts and disappears behind the thick ones. Clear and partly cloudy skies have
+     * the moving sun instead (SunArt.kt), and then [strength] is 0.
+     */
+    private class SunBehindCloud(strength: Float, alt: Float, sunPos: Float, w: Int, h: Int) {
+        private val shown = strength * SunPlace.aboveHorizon(alt)
+        private val centreX = SunPlace.across(sunPos) * w
+        private val centreY = SunPlace.down(alt, h * HORIZON)
+        // The disc, the glow around it and a wide faint bloom, as sizes in pixels.
+        private val disc = w * 0.05f; private val glow = w * 0.2f; private val bloom = w * 0.55f
+        private val warmth = SunPlace.warmth(alt)
+        val colour = floatArrayOf(1f, 1f - 0.06f * warmth, 1f - 0.2f * warmth)
+
+        /** Adds the sun to a pixel. Returns how much sunlight falls there, which also lights the cloud. */
+        fun addTo(c: FloatArray, x: Int, y: Int): Float {
+            if (shown <= 0f) return 0f
+            val dx = x + 0.5f - centreX; val dy = y + 0.5f - centreY
+            val distance = sqrt(dx * dx + dy * dy)
+            val inDisc = sstep(disc, disc * 0.75f, distance)
+            val light = shown * (0.32f * exp(-(distance / glow).pow(2)) + 0.1f * exp(-(distance / bloom).pow(2)))
+            for (i in 0..2) c[i] += (colour[i] - c[i]) * (inDisc * shown).coerceAtMost(1f) + colour[i] * light
+            return light
+        }
+    }
+
+    /**
+     * The painted cloud: noise with everything under a threshold cut away. More [cover] means a lower
+     * threshold, so more cloud.
+     */
+    private class PaintedCloud(private val colours: SkyColours, private val sun: SunBehindCloud, cover: Float) {
+        private val threshold = lerp(0.62f, 0.34f, cover)
+        private var noiseY = 0f; private var fade = 0f; private var towardsHorizon = 0f
+
+        /** Works out what's the same for a whole row. */
+        fun startRow(down: Float) {
+            // Rows get closer together further down, so clouds look flatter towards the horizon.
+            noiseY = 5f + down * 3.6f + down * down * 1.6f
+            fade = 1f - 0.55f * down * down
+            towardsHorizon = down.pow(2.2f) * 0.7f
+        }
+
+        /** Adds the cloud to a pixel, lit by the [sunlight] that falls there. */
+        fun addTo(c: FloatArray, across: Float, down: Float, sunlight: Float) {
+            val noiseX = across * 1.5f + (across - 0.5f) * down * 0.6f
+            val thickness = cloudNoise(noiseX, noiseY)
+            val solid = sstep(threshold - 0.06f, threshold + 0.2f, thickness)
+            if (solid <= 0.001f) return
+            // Light comes from above. Where it's thinner just above this point, this is a lit top edge.
+            val above = cloudNoise(noiseX, noiseY - 0.22f)
+            val topLight = (0.75f - (thickness - above) * 2.2f).coerceIn(0f, 1f)
+            val lit = topLight * 0.75f + 0.25f * (1f - ((thickness - threshold) * 2.5f).coerceIn(0f, 1f))
+            val amount = solid * fade
+            for (i in 0..2) {
+                var cloud = colours.cloudShade[i] + (colours.cloudLit[i] - colours.cloudShade[i]) * lit
+                cloud += (colours.bottom[i] - cloud) * towardsHorizon
+                cloud *= 0.9f // keeps white text readable over bright cloud
+                // Clouds near the sun glow, most where they're thin.
+                cloud += sun.colour[i] * sunlight * (0.8f - 0.5f * solid)
+                c[i] += (cloud - c[i]) * amount
+            }
+        }
+
+        /** How thick the cloud is at a point, before the threshold. */
+        private fun cloudNoise(x: Float, y: Float) = Noise.fbm(x * 1.3f + 2.1f, y * 1.3f, 11, 4)
+    }
+
+    /** Adds fog to a pixel, thicker lower down. */
+    private fun addFog(c: FloatArray, down: Float, haze: FloatArray) {
+        val amount = 0.55f * (0.4f + 0.6f * sstep(0.1f, 0.7f, down))
+        for (i in 0..2) c[i] += (haze[i] * 1.05f - c[i]) * amount
+    }
+
+    /**
+     * A finished pixel. A screen has only 256 steps of each colour, which shows as bands in a soft sky.
+     * A little noise in the brightness hides them.
+     */
+    private fun dithered(c: FloatArray, x: Int, y: Int): Int {
+        val noise = (Noise.value(x * 1.31f + 0.5f, y * 1.37f + 0.5f, 77) - 0.5f) * 1.6f
+        /** One colour as a whole number from 0 to 255. */
+        fun step(v: Float) = (v.coerceIn(0f, 1f) * 255f + 0.5f + noise).toInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (step(c[0]) shl 16) or (step(c[1]) shl 8) or step(c[2])
     }
 
     /**
@@ -199,10 +254,9 @@ internal object Landscape {
         if ((sky != Sky.CLEAR && sky != Sky.PARTLY) || alt <= -3f) return src
         val out = src.copy(Bitmap.Config.ARGB_8888, true)
         val w = out.width.toFloat(); val h = out.height.toFloat()
-        // Same position as the live sun (SunArt).
-        val cx = (0.14f + 0.72f * sunPos.coerceIn(0f, 1f)) * w
-        val cy = h * HORIZON * (0.85f - 0.72f * (alt / 50f).coerceIn(0f, 1f))
-        val k = if (alt < 0f) ((alt + 3f) / 3f).coerceIn(0f, 1f) else 1f
+        val cx = SunPlace.across(sunPos) * w
+        val cy = SunPlace.down(alt, h * HORIZON)
+        val k = SunPlace.aboveHorizon(alt)
         // HAND-TUNING: how bright the sun glows through a card (alpha) and how far (radius).
         val r = w * 0.32f
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

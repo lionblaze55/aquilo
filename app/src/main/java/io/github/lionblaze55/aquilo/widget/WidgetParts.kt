@@ -231,7 +231,7 @@ internal fun DailyColumns(d: WidgetData, count: Int) {
     }
 }
 
-/** One day in the daily list widget: weekday, precipitation chance, day and night icons, high and low. */
+/** One day in the 4×4 forecast widget: weekday, precipitation chance, day and night icons, high and low. */
 @Composable
 internal fun ColumnScope.DayRow(d: WidgetData, day: DailyPoint) {
     Row(GlanceModifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {

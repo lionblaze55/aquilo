@@ -77,7 +77,7 @@ android {
             it.systemProperty("updateScreens", project.hasProperty("updateScreens").toString())
             // Run the tests again when one of these changes.
             it.inputs.dir("src/test/screens").optional()
-            it.inputs.files(fileTree("../docs"), "../README.md", "../CONTRIBUTING.md")
+            it.inputs.files(fileTree("../docs"), "../README.md", "../CONTRIBUTING.md", "../site/build.py")
         }
     }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }

@@ -1,4 +1,6 @@
-# Widgets
+# How widgets work
+
+This page is about the code. For using them see [Widgets](Home-screen-widgets.md).
 
 The widgets are in `widget/`, made with Jetpack Glance. [Recipes](Recipes.md#add-a-widget) has the
 steps for adding one.

@@ -28,8 +28,10 @@ that request. It stays on your phone as your "current location" place.
 ## On your phone
 
 Your places, settings and last forecast are kept in the app's private storage. Uninstalling
-Aquilo removes them. **Export settings** in the menu writes a file that you choose. Nothing is
-backed up anywhere else.
+Aquilo removes them. **Export settings** in the menu writes a file that you choose.
+
+If backup is on in your phone's own settings, Android includes Aquilo's data like it does for most apps.
+That copy goes to your Google account. You can turn it off in your phone's backup settings.
 
 ## Gadgetbridge
 
