@@ -42,8 +42,8 @@ Open the widget's settings and choose its **Location**. Without one it shows the
 
 ## I don't get notifications
 
-1. In your phone's settings open Apps, then Aquilo, then Notifications, and allow them.
-2. Turn the notification you want on in Aquilo's settings.
+1. Turn the notification you want on in Aquilo's settings. If Android asks for permission, allow it.
+2. In your phone's settings open Apps, then Aquilo, then Notifications, and check that they're allowed.
 3. If they come late, do the battery steps under [A widget doesn't update](#a-widget-doesnt-update).
 
 Weather warnings only exist for places in the US.

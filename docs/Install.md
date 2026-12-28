@@ -23,6 +23,8 @@ Aquilo asks if it may use your location. There are two ways to go:
 
 An approximate location is enough.
 
+With a place in the US Aquilo also asks if it may show notifications. That's for severe weather warnings.
+
 ## Update
 
 Aquilo looks for a new version when you open it and shows a popup when there is one.

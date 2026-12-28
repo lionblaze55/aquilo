@@ -26,8 +26,10 @@ import androidx.core.graphics.drawable.IconCompat
 import io.github.lionblaze55.aquilo.AquiloApp
 import io.github.lionblaze55.aquilo.MainActivity
 import io.github.lionblaze55.aquilo.R
+import io.github.lionblaze55.aquilo.data.AppSettings
 import io.github.lionblaze55.aquilo.data.Conditions
 import io.github.lionblaze55.aquilo.data.Fmt
+import io.github.lionblaze55.aquilo.data.Place
 import io.github.lionblaze55.aquilo.data.Summary
 import io.github.lionblaze55.aquilo.data.WeatherBundle
 import io.github.lionblaze55.aquilo.data.allPlaces
@@ -61,11 +63,19 @@ object Notifier {
         ))
     }
 
-    /** Whether notifications may be posted: permission granted (Android 13+) and not blocked. */
-    private fun allowed(ctx: Context): Boolean =
-        (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx,
-            Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
-            NotificationManagerCompat.from(ctx).areNotificationsEnabled()
+    /** Whether we have permission to show notifications. Android has only asked for it since version 13. */
+    fun hasPermission(ctx: Context): Boolean = Build.VERSION.SDK_INT < 33 ||
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    /** Whether notifications may be posted: we have permission, and they aren't blocked in the phone's settings. */
+    private fun allowed(ctx: Context): Boolean = hasPermission(ctx) && NotificationManagerCompat.from(ctx).areNotificationsEnabled()
+
+    /**
+     * Whether any notification is turned on that could show up for these [places]. Warnings are on from
+     * the start but only exist in the US.
+     */
+    fun isWanted(s: AppSettings, places: List<Place>): Boolean =
+        s.statusBarTemp || s.dailyNotification || s.alertNotifications && places.any { WeatherAlerts.covers(it) }
 
     /** Shows a notification, if we're allowed to. */
     @SuppressLint("MissingPermission") // allowed() checks it

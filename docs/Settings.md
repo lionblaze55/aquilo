@@ -27,9 +27,12 @@ to home. A model that doesn't cover your place can leave gaps.
 
 ## Notifications
 
-On Android 13 and newer Aquilo needs your permission to show notifications. If the switches below are on
-but nothing ever shows up, open your phone's settings, find Aquilo under Apps and allow notifications.
-**Do this if you count on weather warnings.**
+On Android 13 and newer Aquilo needs your permission to show notifications. It asks when you have a
+place in the US, because of the weather warnings, or when you turn one of these on. If you say no, all of
+them are turned off.
+
+If you change your mind, turn the switch on again. Android stops asking after you've said no twice. Then
+open your phone's settings, find Aquilo under Apps and allow notifications there.
 
 - **Temperature in status bar** keeps the temperature at the top of your screen.
 - **Daily forecast** tells you about the day at the **Daily forecast time**. Your phone can be a few

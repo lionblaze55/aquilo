@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.3
+- Aquilo asks if it may show notifications. On Android 13 and newer it never did, so severe weather
+  warnings could be turned on in Settings and still not show up. **If you count on them, say yes when
+  it asks.**
+- If you say no, the notifications in Settings are turned off. You can turn them on there at any time.
+
 ## 1.5.2
 - Going back to the main screen shows the part of it you were on. Before, it always went back to the
   top.

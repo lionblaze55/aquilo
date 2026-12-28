@@ -3,7 +3,9 @@
  */
 package io.github.lionblaze55.aquilo
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.lionblaze55.aquilo.data.Place
 import android.app.Application
@@ -20,12 +22,14 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import io.github.lionblaze55.aquilo.data.AppSettings
 import io.github.lionblaze55.aquilo.data.Motion
 import io.github.lionblaze55.aquilo.data.services.Http
 import io.github.lionblaze55.aquilo.ui.sky.Landscape
 import io.github.lionblaze55.aquilo.ui.tiles.TileKind
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -53,6 +57,8 @@ class AppTest {
         // The other test's places are still there, since both use the same app.
         AquiloApp.places.run { remove(saved.value.map { it.id }.toSet()) }
         AquiloApp.settings.update { Fixture.settings.copy(onboarded = false, checkUpdates = false, motion = Motion.OFF) }
+        // Otherwise the question about notifications comes up. It has tests of its own below.
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).grantPermissions(NOTIFICATIONS)
     }
 
     /** Puts the real network back. */
@@ -194,4 +200,54 @@ class AppTest {
 
     /** The same with the big moon at the top. */
     @Test fun goingBackKeepsYourPlaceInMoonMode() = checkPlaceIsKept(moonMode = true)
+
+    /**
+     * Opens the app without permission for notifications, on a place in [country] and with [settings].
+     * Gives the answer [allow] if the app asks, and returns whether it did.
+     */
+    @Suppress("DEPRECATION") // How Android itself still hands over the answer.
+    private fun askedForNotifications(country: String, allow: Boolean, settings: (AppSettings) -> AppSettings = { it }): Boolean {
+        val app = shadowOf(ApplicationProvider.getApplicationContext<Application>())
+        app.denyPermissions(NOTIFICATIONS)
+        AquiloApp.settings.update { settings(it.copy(onboarded = true, useCurrentLocation = false)) }
+        AquiloApp.places.add(Place("om_1", "Oswego", "", "", country, 43.45, -76.5))
+        var asked = false
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitFor(hasText("Hourly forecast"))
+            scenario.onActivity { activity ->
+                val question = shadowOf(activity).lastRequestedPermission ?: return@onActivity
+                asked = NOTIFICATIONS in question.requestedPermissions
+                if (allow) app.grantPermissions(NOTIFICATIONS)
+                activity.onRequestPermissionsResult(question.requestCode, question.requestedPermissions,
+                    intArrayOf(if (allow) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED))
+            }
+            rule.waitForIdle()
+        }
+        return asked
+    }
+
+    /** Warnings are on from the start, so the app asks if it may show them. */
+    @Test fun asksToShowWarnings() {
+        assertTrue(askedForNotifications("US", allow = true))
+        assertTrue(AquiloApp.settings.value.alertNotifications)
+    }
+
+    /** After a no the switches in Settings are off, so they don't promise something that won't come. */
+    @Test fun aNoTurnsTheSwitchesOff() {
+        assertTrue(askedForNotifications("US", allow = false) { it.copy(dailyNotification = true, statusBarTemp = true) })
+        AquiloApp.settings.value.run { assertEquals(listOf(false, false, false), listOf(alertNotifications, dailyNotification, statusBarTemp)) }
+        // It isn't asked again, since there's nothing left to show.
+        assertFalse(askedForNotifications("US", allow = false))
+    }
+
+    /** There are only warnings for the US, so elsewhere there's nothing to ask for until another notification is on. */
+    @Test fun onlyAsksWhenItMatters() {
+        assertFalse(askedForNotifications("CA", allow = true))
+        assertTrue(AquiloApp.settings.value.alertNotifications)
+        assertTrue(askedForNotifications("CA", allow = true) { it.copy(dailyNotification = true) })
+    }
+
+    private companion object {
+        const val NOTIFICATIONS = Manifest.permission.POST_NOTIFICATIONS
+    }
 }

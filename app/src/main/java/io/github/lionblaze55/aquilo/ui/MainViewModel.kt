@@ -205,6 +205,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Called when the question about notifications is answered. After a no they're all turned off, so
+     * Settings doesn't promise a warning that can't show up.
+     */
+    fun onNotificationPermission(granted: Boolean) {
+        if (granted) afterRefresh()
+        else updateSettings { it.copy(alertNotifications = false, dailyNotification = false, statusBarTemp = false) }
+    }
+
     /** Saves a new place and fetches its weather. */
     fun addPlace(p: Place) {
         placeStore.add(p)

@@ -76,6 +76,7 @@ fun AppRoot(vm: MainViewModel, openPlace: MutableStateFlow<String?>, setBars: (B
     fun showPage(page: Int) { freshHome(); scope.launch { pager.scrollToPage(page) } }
 
     RefreshOnReturn(vm)
+    AskForNotifications(vm, settings, places, onHome = nav.current == Screen.Home)
     // A widget or notification was tapped: go to its place once it's in the list.
     val target by openPlace.collectAsState()
     LaunchedEffect(target, places) {

@@ -1,5 +1,5 @@
 /*
- * What the main screen can start: other screens, Settings, backups and the location question.
+ * What the main screen can start: other screens, Settings, backups and the questions for permission.
  */
 package io.github.lionblaze55.aquilo.ui.app
 
@@ -10,12 +10,20 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import io.github.lionblaze55.aquilo.SettingsActivity
+import io.github.lionblaze55.aquilo.data.AppSettings
 import io.github.lionblaze55.aquilo.data.Backup
 import io.github.lionblaze55.aquilo.data.LocationHelper
+import io.github.lionblaze55.aquilo.data.Place
 import io.github.lionblaze55.aquilo.ui.MainViewModel
 import io.github.lionblaze55.aquilo.ui.home.HomeActions
+import io.github.lionblaze55.aquilo.work.Notifier
 import kotlinx.coroutines.launch
 
 /** Everything the main screen and its menu can open. */
@@ -65,5 +73,21 @@ internal fun rememberLocationRequest(vm: MainViewModel, then: (allowed: Boolean)
     return {
         if (LocationHelper.hasPermission(ctx)) answer(true)
         else dialog.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+    }
+}
+
+/**
+ * Asks to show notifications when one is turned on that needs it, once the main screen is there
+ * ([onHome]). Weather warnings are on from the start, so without this they'd silently never arrive.
+ */
+@Composable
+internal fun AskForNotifications(vm: MainViewModel, settings: AppSettings, places: List<Place>, onHome: Boolean) {
+    val ctx = LocalContext.current
+    // Kept when the phone is turned, so the question isn't asked again while it's still open.
+    var asked by rememberSaveable { mutableStateOf(false) }
+    val dialog = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.onNotificationPermission(it) }
+    val needed = onHome && !asked && Notifier.isWanted(settings, places) && !Notifier.hasPermission(ctx)
+    LaunchedEffect(needed) {
+        if (needed) { asked = true; dialog.launch(Manifest.permission.POST_NOTIFICATIONS) }
     }
 }

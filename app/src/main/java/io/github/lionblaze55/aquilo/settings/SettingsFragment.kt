@@ -10,7 +10,6 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.preference.PreferenceCategory
 import android.preference.PreferenceFragment
@@ -29,6 +28,7 @@ import io.github.lionblaze55.aquilo.data.UpdateSession
 import io.github.lionblaze55.aquilo.data.WEATHER_MODELS
 import io.github.lionblaze55.aquilo.data.WindUnit
 import io.github.lionblaze55.aquilo.work.Gadgetbridge
+import io.github.lionblaze55.aquilo.work.Notifier
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.MainScope
@@ -196,9 +196,7 @@ class SettingsFragment : PreferenceFragment() {
         request == REQ_LOCATION ->
             if (LocationHelper.hasPermission(activity)) emptyArray()
             else arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
-        // Notifications have only needed permission since Android 13.
-        Build.VERSION.SDK_INT < 33 || activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED ->
-            emptyArray()
+        Notifier.hasPermission(activity) -> emptyArray()
         else -> arrayOf(Manifest.permission.POST_NOTIFICATIONS)
     }
 
@@ -207,7 +205,7 @@ class SettingsFragment : PreferenceFragment() {
         pendingSwitch = null
         if (grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
             (findPreference(key) as? SwitchPreference)?.isChecked = true
-        } else toast("Permission is needed for this option")
+        } else toast("Aquilo needs permission for this. If Android doesn't ask, allow it under Apps in your phone's settings.")
     }
 
     // ---- backup ----
