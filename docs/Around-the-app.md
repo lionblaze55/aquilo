@@ -5,6 +5,9 @@
 Each place has a page. Swipe left and right to move between them. The sky behind it shows the weather
 and the time of day at that place.
 
+![The main screen](../site/assets/shots/home-partly.webp)
+![The cards further down](../site/assets/shots/cards.webp)
+
 - **Pull down** to refresh.
 - **Bottom left** opens the menu.
 - **Bottom right** searches for a city to add.
@@ -31,6 +34,9 @@ When you go back from a page, the main screen is where you left it.
 
 Open the menu and tap **Manage locations**.
 
+![The menu](../site/assets/shots/drawer.webp)
+![The list of places](../site/assets/shots/locations.webp)
+
 - Tap **+** to add a city.
 - Tap a place to open it.
 - **Touch and hold** a place to select it. Then tap others to select them too, and tap **Delete**.
@@ -56,6 +62,9 @@ your place. You can't zoom in as far as streets, because the free radar pictures
 
 Tap the Moon card to see the moon as it looks tonight. Slide along the bottom to see any of the
 next 30 nights. **Back to tonight** returns.
+
+![The moon page](../site/assets/shots/moon-view.webp)
+![Moon mode](../site/assets/shots/moon-mode.webp)
 
 Two settings under Display do more with it:
 

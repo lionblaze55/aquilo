@@ -49,7 +49,7 @@ the dates.
 | What | What happens | What to do |
 |---|---|---|
 | A weather service | That part is empty. Without Open-Meteo there's no forecast | [When a weather service stops working](Recipes.md#when-a-weather-service-stops-working) |
-| GitHub | No updates and no website. The app itself keeps working | Move the code somewhere else and change the address in `data/AppUpdater.kt` |
+| GitHub | No updates and no website. The app itself keeps working | Move the code somewhere else and change where `data/AppUpdater.kt` looks for updates |
 | A library that's no longer made | Nothing for a long time | Keep the version you have. Replace it when a new Android version breaks it |
 | Android's old settings screens | They're marked as deprecated but still work | Leave them until they don't. Then rebuild `settings/` with Compose |
 

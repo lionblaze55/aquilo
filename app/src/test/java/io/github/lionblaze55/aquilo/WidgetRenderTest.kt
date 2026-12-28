@@ -135,5 +135,7 @@ class WidgetRenderTest {
             .map { (it.getDeclaredConstructor().newInstance() as AquiloWidgetReceiver).glanceAppWidget.javaClass.simpleName }
         assertEquals("AllWidgets in Widgets.kt and the receivers in AndroidManifest.xml", inManifest.sorted(),
             AllWidgets.map { it.javaClass.simpleName }.sorted())
+        val names = info.receivers.orEmpty().map { it.name.substringAfter("aquilo.") }.filter { it.endsWith("WidgetReceiver") }
+        assertEquals("Add these to NamesTest", emptyList<String>(), names - NamesTest.NAMES.toSet())
     }
 }

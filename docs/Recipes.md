@@ -128,7 +128,8 @@ The pictures have to be ordinary web map tiles: 256 pixels, with a zoom, x and y
 1. `data/Conditions.kt`: add it to `Sky` and say in `sky()` which weather codes use it.
 2. Build the app. The errors take you to the tables that need a line for it: `SkyColors.kt`, `Scene.kt` and
    `Landscape.kt` in `ui/sky/`.
-3. Save the pictures and look at `14_skies.png` in `app/build/screens/`.
+3. Add it to `cells` in `skies()` in `ScreenshotTest.kt` and save the pictures with `-PupdateScreens`. Then
+   look at `14_skies.png` in `app/build/screens/`.
 
 A new weather icon works the same way: `IconKind` in `Conditions.kt`, then draw it in
 `ui/WeatherIconPainter.kt`.
@@ -164,11 +165,12 @@ Delete it and build the app. The errors show what still uses it.
   people had chosen stays in their file and is ignored.
 - **A widget**: undo the steps for [adding one](#add-a-widget). It disappears from the home screens of
   people who use it, so think twice.
-- **A weather service**: its file in `data/services/`, then what the errors show in
-  `data/WeatherRepository.kt` and `data/SavedWeather.kt`. Take it out of [Data sources](Data-sources.md),
-  the credits and `site/pages/privacy.md` too.
+- **A weather service**: first the cards and the tile that show its data. Then its file in `data/services/`
+  and what the errors show in `data/WeatherRepository.kt` and `data/SavedWeather.kt`. Take it out of
+  [Data sources](Data-sources.md), the credits and `site/pages/privacy.md` too.
 
-Then save the pictures with `-PupdateScreens` and remove it from this wiki.
+Then run the tests. They still look for what's gone, so take it out of those that fail. Save the pictures
+with `-PupdateScreens` and remove it from this wiki.
 
 ## Fix a crash
 

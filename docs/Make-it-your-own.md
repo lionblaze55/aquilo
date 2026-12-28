@@ -14,7 +14,7 @@ Do these first. Otherwise your app and Aquilo get in each other's way.
 2. **Its name.** Change `app_name` in `app/src/main/res/values/strings.xml` and in
    `app/src/debug/res/values/strings.xml`. Then search the code for `Aquilo` in quotes. It's in the
    welcome screen, the menu, About, the update popup and the text that's shared.
-3. **Its updates.** In `data/AppUpdater.kt` change the address to your repository. If you skip this your
+3. **Its updates.** In `data/AppUpdater.kt` change `REPO` to your repository. If you skip this your
    app offers people Aquilo's updates, and they won't install.
 4. **Who's asking.** In `data/services/Http.kt` change `USER_AGENT` to your app's name and a way to reach
    you. Weather services use it to contact you before they block something.

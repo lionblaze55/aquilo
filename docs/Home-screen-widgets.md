@@ -1,5 +1,7 @@
 # Widgets
 
+![The widgets](../site/assets/shots/widgets.webp)
+
 ## Add one
 
 1. Touch and hold an empty spot on your home screen and tap **Widgets**.

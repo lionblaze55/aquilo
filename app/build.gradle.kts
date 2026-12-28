@@ -1,3 +1,4 @@
+import java.time.Duration
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
 plugins {
@@ -63,6 +64,8 @@ android {
                 it.systemProperty("robolectric.dependency.dir", "/opt/robo")
             }
             it.maxHeapSize = "3g"
+            // They take a few minutes. If one waits for something that never comes, stop and say so.
+            it.timeout.set(Duration.ofMinutes(30))
             // Say why a test failed, since the message names the picture to look at.
             it.testLogging {
                 events("failed")

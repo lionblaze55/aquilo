@@ -140,6 +140,8 @@ def fix_links(page_html, in_wiki):
         kind = "tree" if clean.endswith("/") or "." not in posixpath.basename(clean) else "blob"
         return f'href="{REPO_URL}/{kind}/main/{clean}{anchor}"'
 
+    # Pictures in docs/ point at site/assets/, which is assets/ on the website.
+    page_html = page_html.replace('src="../site/assets/', 'src="../assets/')
     return re.sub(r'href="([^"]+)"', repl, page_html)
 
 
