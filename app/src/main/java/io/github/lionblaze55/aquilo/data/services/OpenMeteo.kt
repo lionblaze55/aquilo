@@ -25,7 +25,7 @@ import org.json.JSONObject
 
 /** Asks for the forecast and reads the answer. */
 object OpenMeteo {
-    private const val CURRENT = "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation," +
+    private const val CURRENT = "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,snowfall," +
         "weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,dew_point_2m,visibility,uv_index"
     private const val HOURLY = "temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m," +
         "precipitation_probability,precipitation,snowfall,weather_code,cloud_cover,visibility,wind_speed_10m," +
@@ -72,7 +72,7 @@ object OpenMeteo {
             precipProb = t.value("precipitation_probability", i, -1.0).toInt(),
             precip = t.value("precipitation", i, 0.0),
             snowfall = t.value("snowfall", i, 0.0),
-            code = t.value("weather_code", i, 3.0).toInt(),
+            code = Conditions.withMix(t.value("weather_code", i, 3.0).toInt(), t.value("precipitation", i, 0.0), t.value("snowfall", i, 0.0)),
             cloudCover = t.value("cloud_cover", i, 0.0).toInt(),
             visibility = t.value("visibility", i),
             windSpeed = t.value("wind_speed_10m", i, 0.0),
@@ -84,7 +84,11 @@ object OpenMeteo {
         )
     }
 
-    /** Day by day. The night icon comes from the hours between 6 PM and 6 AM. */
+    /**
+     * Day by day. The day's icon comes from the hours between 6 AM and 6 PM and the night's from 6 PM to
+     * 6 AM. The forecast has an icon for each day too, but that's for its worst hour. It's only used for
+     * days the hours don't reach.
+     */
     private fun daily(t: TimeTable, hourly: List<HourlyPoint>, utcOffset: Int): List<DailyPoint> = t.times.indices.mapNotNull { i ->
         val max = t.value("temperature_2m_max", i)
         val min = t.value("temperature_2m_min", i)
@@ -92,12 +96,14 @@ object OpenMeteo {
         val start = t.times[i]
         /** The weather codes between two hours of this day. */
         fun codes(from: Int, to: Int) = hourly.filter { it.time >= start + from * 3600 && it.time < start + to * 3600 }.map { it.code }
-        val code = t.value("weather_code", i).let { if (it.isNaN()) Conditions.representative(codes(7, 19)) else it.toInt() }
-        val night = codes(18, 30)
+        /** One code for the hours between [from] and [to], or [other] if most of them are missing. */
+        fun codeFor(from: Int, to: Int, other: Int) = codes(from, to).let { if (it.size * 2 < to - from) other else Conditions.representative(it) }
+        val worst = t.value("weather_code", i, 3.0).toInt()
+        val code = codeFor(6, 18, worst)
         DailyPoint(
             date = Instant.ofEpochSecond(start + 3600).atOffset(ZoneOffset.ofTotalSeconds(utcOffset)).toLocalDate(),
             code = code,
-            nightCode = if (night.isEmpty()) code else Conditions.representative(night),
+            nightCode = codeFor(18, 30, code),
             tMax = max,
             tMin = min,
             feelsMax = t.value("apparent_temperature_max", i, max),
@@ -113,6 +119,7 @@ object OpenMeteo {
             gustMax = t.value("wind_gusts_10m_max", i, 0.0),
             windDir = t.value("wind_direction_10m_dominant", i, 0.0).toInt(),
             sunshineSec = t.value("sunshine_duration", i),
+            allDayCode = codeFor(0, 24, worst),
         )
     }
 
@@ -128,7 +135,8 @@ object OpenMeteo {
             humidity = c.number("relative_humidity_2m").orElse(hour?.humidity?.toDouble() ?: 0.0).toInt(),
             dewPoint = c.number("dew_point_2m").orElse(hour?.dewPoint ?: temp),
             isDay = c.number("is_day").orElse(if (hour?.isDay != false) 1.0 else 0.0) > 0.5,
-            code = c.number("weather_code").orElse(hour?.code?.toDouble() ?: 3.0).toInt(),
+            code = Conditions.withMix(c.number("weather_code").orElse(hour?.code?.toDouble() ?: 3.0).toInt(),
+                c.number("precipitation").orElse(0.0), c.number("snowfall").orElse(0.0)),
             cloudCover = c.number("cloud_cover").orElse(hour?.cloudCover?.toDouble() ?: 0.0).toInt(),
             pressure = c.number("pressure_msl").orElse(hour?.pressure ?: 1013.0).orElse(1013.0),
             windSpeed = c.number("wind_speed_10m").orElse(hour?.windSpeed ?: 0.0),

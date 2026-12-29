@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -241,13 +242,15 @@ class ScreenshotTest {
         }
     }
 
-    /** Every weather icon, day and night. */
+    /** Every weather icon, on blue and on white like the white widgets. */
     @Test
     fun icons() = shot("09_icons") {
-        Box(Modifier.fillMaxSize().background(Color(0xFF3B6FB0))) {
-            Column {
-                IconKind.values().toList().chunked(5).forEach { row ->
-                    Row { row.forEach { WeatherIcon(it, Modifier.width(80.dp).height(80.dp)) } }
+        Column(Modifier.fillMaxSize().background(Color(0xFF3B6FB0))) {
+            listOf(Color.Transparent, Color.White).forEach { background ->
+                Column(Modifier.fillMaxWidth().background(background)) {
+                    IconKind.values().toList().chunked(7).forEach { row ->
+                        Row { row.forEach { WeatherIcon(it, Modifier.width(56.dp).height(66.dp)) } }
+                    }
                 }
             }
         }

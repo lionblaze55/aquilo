@@ -45,6 +45,7 @@ Never save new pictures only to make the test pass.
 | `WeatherAlertsTest.kt` | Warnings are read, kept and dropped at the right time |
 | `VisibilityFallbackTest.kt` | Missing visibility is filled in |
 | `CurrentNowTest.kt`, `TodayAheadTest.kt` | What "now" and "today" mean |
+| `ConditionsTest.kt` | One icon for a whole day tells the truth |
 | `UnitsTest.kt`, `AstronomyTest.kt`, `MoonLoreTest.kt` | The sums |
 | `AppUpdaterTest.kt` | Comparing versions |
 

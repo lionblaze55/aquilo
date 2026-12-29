@@ -14,6 +14,7 @@ import io.github.lionblaze55.aquilo.data.AirQuality
 import io.github.lionblaze55.aquilo.data.AppSettings
 import io.github.lionblaze55.aquilo.data.AqiScale
 import io.github.lionblaze55.aquilo.data.Clock
+import io.github.lionblaze55.aquilo.data.Conditions
 import io.github.lionblaze55.aquilo.data.CurrentWeather
 import io.github.lionblaze55.aquilo.data.DailyPoint
 import io.github.lionblaze55.aquilo.data.DistUnit
@@ -61,7 +62,7 @@ object Fixture {
         val place = Place(if (current) Place.CURRENT_ID else name, name, "Ohio", "United States", "US", 39.96, -83.0, isCurrent = current)
         val start = Clock.instant().atZone(zone).toLocalDate().minusDays(1)
         val days = (0 until 15).map { start.plusDays(it.toLong()) }
-        val codes = listOf(2, 3, 61, 1, 0, 71, 3, 80, 2, 95, 0, 1, 3, 63, 2)
+        val codes = listOf(2, 3, 61, 1, 0, Conditions.RAIN_SOME_SNOW, 3, 80, 2, 95, 0, 1, 3, 63, 2)
         val hourly = mutableListOf<HourlyPoint>()
         days.forEachIndexed { di, d ->
             val m = d.atStartOfDay(zone).toEpochSecond()

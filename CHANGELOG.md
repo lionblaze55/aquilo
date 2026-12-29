@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.4
+- New icons for rain and snow together: one for mostly rain and one for mostly snow.
+- The icon for a day or night shows what most of it is like. Before, one hour of snow was enough to turn
+  a rainy day into a snow day.
+- A short shower on a bright day keeps the sun in its icon.
+- Freezing rain has an icon with ice, so it can't be mistaken for rain and snow.
+- Snowflakes can be seen on white widgets.
+- "Rain starting in about 20 min" also says when it's rain and snow or freezing rain.
+
 ## 1.5.3
 - Aquilo asks if it may show notifications. On Android 13 and newer it never did, so severe weather
   warnings could be turned on in Settings and still not show up. **If you count on them, say yes when

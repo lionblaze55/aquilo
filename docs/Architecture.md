@@ -37,6 +37,12 @@ The forecast shows the moment it arrives. Nothing else may hold it up:
 
 ## Today
 
+Open-Meteo gives every day a weather code, but it's for the worst hour, so an hour of snow at night would
+make a rainy day a snow day. We work it out from the hours instead, in `Conditions.representative()`. Each
+day has three: `code` for the daytime, `nightCode` for the night and `allDayCode` for places with room for
+one icon. Weather codes have none for rain and snow together, so `Conditions` has two of its own.
+`ConditionsTest.kt` has an example for every rule.
+
 The high, low and icon for today are for the whole day, everywhere in the app. Sentences only look
 ahead, so nothing talks about weather that already happened. `todayAhead()` in `data/Models.kt` works
 out what's left of today.

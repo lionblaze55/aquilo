@@ -144,7 +144,7 @@ object Notifier {
         val d = b.todayDaily ?: return
         val n = NotificationCompat.Builder(ctx, CH_DAILY)
             .setSmallIcon(R.drawable.ic_stat_weather)
-            .setLargeIcon(WeatherIconPainter.bitmap(Conditions.icon(d.code, true), 128))
+            .setLargeIcon(WeatherIconPainter.bitmap(Conditions.icon(d.allDayCode, true), 128))
             .setContentTitle("Today in ${b.place.name}: ${f.temp(d.tMax)} / ${f.temp(d.tMin)}")
             .setContentText(Summary.dailyLine(b, f))
             .setStyle(NotificationCompat.BigTextStyle().bigText(Summary.dailyLine(b, f) + "\n" + Summary.headline(b, f,

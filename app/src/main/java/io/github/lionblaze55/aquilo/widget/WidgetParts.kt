@@ -223,7 +223,7 @@ internal fun DailyColumns(d: WidgetData, count: Int) {
             Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                 val label = if (day.date == b.today) "Today" else day.date.dayOfWeek.getDisplayName(JTextStyle.SHORT, Locale.getDefault())
                 Text(label, style = d.st(12, dim = true, align = TextAlign.Center), maxLines = 1)
-                Image(icon(Conditions.icon(day.code, true), 96), null, GlanceModifier.size(28.dp).padding(vertical = 2.dp))
+                Image(icon(Conditions.icon(day.allDayCode, true), 96), null, GlanceModifier.size(28.dp).padding(vertical = 2.dp))
                 Text(d.f.temp(day.tMax), style = d.st(14, FontWeight.Medium, align = TextAlign.Center))
                 Text(d.f.temp(day.tMin), style = d.st(12, dim = true, align = TextAlign.Center))
             }

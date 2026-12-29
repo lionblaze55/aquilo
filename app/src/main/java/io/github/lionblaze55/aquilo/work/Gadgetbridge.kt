@@ -76,6 +76,7 @@ object Gadgetbridge {
         56, 57 -> 511
         61 -> 500; 63 -> 501; 65 -> 502
         66, 67 -> 511
+        Conditions.RAIN_SOME_SNOW, Conditions.SNOW_SOME_RAIN -> 616
         71 -> 600; 73 -> 601; 75 -> 602; 77 -> 600
         80 -> 520; 81 -> 521; 82 -> 522
         85 -> 620; 86 -> 622
@@ -128,7 +129,7 @@ object Gadgetbridge {
     private fun daily(b: WeatherBundle, d: DailyPoint): JSONObject {
         val humidity = b.hourly.filter { b.localDate(it.time) == d.date }.map { it.humidity }
         return JSONObject()
-            .put("conditionCode", owmCode(d.code))
+            .put("conditionCode", owmCode(d.allDayCode))
             .put("maxTemp", k(d.tMax)).put("minTemp", k(d.tMin))
             .put("humidity", if (humidity.isEmpty()) 0 else humidity.average().roundToInt())
             .put("windSpeed", d.windMax).put("windDirection", d.windDir)

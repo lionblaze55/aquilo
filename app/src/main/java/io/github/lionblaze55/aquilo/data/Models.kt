@@ -91,6 +91,8 @@ data class DailyPoint(
     /** Only for today's "rest of the day" view ([WeatherBundle.todayAhead]): daylight is over, so
      *  only tonight is left and the day's icon and high no longer apply. */
     val dayOver: Boolean = false,
+    /** The whole day from midnight to midnight, for places with room for one icon. [code] is only the daytime. */
+    val allDayCode: Int = code,
 ) {
     /**
      * Null on a normal day. Near the poles, a sentence saying the sun stays up or down all day.
@@ -204,6 +206,7 @@ data class WeatherBundle(
         return d.copy(
             // Daytime weather still to come: now, plus the rest of today's daylight hours.
             code = if (dayOver) d.code else Conditions.representative(listOf(c.code) + dayHours.filter { it.time > from }.map { it.code }),
+            allDayCode = Conditions.representative(rest.map { it.code }.ifEmpty { listOf(c.code) }),
             nightCode = if (nightHours.isEmpty()) d.nightCode else Conditions.representative(nightHours.map { it.code }),
             tMax = temps.max(), tMin = temps.min(),
             feelsMax = feels.max(), feelsMin = feels.min(),

@@ -28,6 +28,18 @@ From top to bottom a page has:
 | Moon | Tonight's phase and the next full moon | The big moon |
 | Radar | | The map |
 
+### The icons
+
+The icon for a day shows what most of it is like and not its worst hour.
+
+- **Two drops and a flake**: mostly rain with some snow.
+- **One drop and two flakes**: mostly snow with some rain.
+- **Drops over ice**: rain that freezes on the ground. Roads and paths can be very slippery.
+- **Rain or snow with a sun**: only a shower, and brighter the rest of the time.
+
+One hour of light rain or snow in a dry day isn't in the icon. The chance next to it still counts it. Ice and
+thunderstorms are always in it, unless there's heavy snow too. Tap a day to see it hour by hour.
+
 When you go back from a page, the main screen is where you left it.
 
 ## Places

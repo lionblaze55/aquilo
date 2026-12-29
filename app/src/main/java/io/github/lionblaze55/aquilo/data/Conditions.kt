@@ -10,13 +10,22 @@ enum class Sky { CLEAR, PARTLY, CLOUDY, FOG, DRIZZLE, RAIN, HEAVY_RAIN, SNOW, SL
 /** Icon set drawn by WeatherIconPainter. */
 enum class IconKind {
     SUN, MOON, SUN_SMALL_CLOUD, MOON_SMALL_CLOUD, SUN_CLOUD, MOON_CLOUD, CLOUD, OVERCAST, FOG,
-    DRIZZLE, RAIN, HEAVY_RAIN, SHOWER_DAY, SHOWER_NIGHT, FREEZING_RAIN, SLEET,
+    DRIZZLE, RAIN, HEAVY_RAIN, SHOWER_DAY, SHOWER_NIGHT, FREEZING_DRIZZLE, FREEZING_RAIN, RAIN_SOME_SNOW, SNOW_SOME_RAIN,
     SNOW, HEAVY_SNOW, SNOW_SHOWER_DAY, SNOW_SHOWER_NIGHT, THUNDER, THUNDER_RAIN, HAIL,
     SUNRISE, SUNSET,
 }
 
-/** Maps WMO weather codes (as Open-Meteo reports them) to a sky, an icon and a description. */
+/**
+ * Maps WMO weather codes (as Open-Meteo reports them) to a sky, an icon and a description.
+ *
+ * Those codes are 0 to 99 and Open-Meteo has none for rain and snow together, so there are two of our
+ * own: [RAIN_SOME_SNOW] and [SNOW_SOME_RAIN].
+ */
 object Conditions {
+    /** Our own code: rain and snow in the same hour or the same day, with more rain. */
+    const val RAIN_SOME_SNOW = 168
+    /** Our own code: rain and snow in the same hour or the same day, with more snow. */
+    const val SNOW_SOME_RAIN = 171
 
     /** The animated sky to show for a weather code. */
     fun sky(code: Int): Sky = when (code) {
@@ -25,7 +34,7 @@ object Conditions {
         3 -> Sky.CLOUDY
         45, 48 -> Sky.FOG
         51, 53, 55 -> Sky.DRIZZLE
-        56, 57, 66, 67 -> Sky.SLEET
+        56, 57, 66, 67, RAIN_SOME_SNOW, SNOW_SOME_RAIN -> Sky.SLEET
         61, 63, 80, 81 -> Sky.RAIN
         65, 82 -> Sky.HEAVY_RAIN
         71, 73, 75, 77, 85, 86 -> Sky.SNOW
@@ -42,10 +51,12 @@ object Conditions {
         45, 48 -> IconKind.FOG
         51, 53 -> IconKind.DRIZZLE
         55 -> IconKind.RAIN
-        56, 57 -> IconKind.FREEZING_RAIN
+        56, 57 -> IconKind.FREEZING_DRIZZLE
         61, 63 -> IconKind.RAIN
         65 -> IconKind.HEAVY_RAIN
-        66, 67 -> IconKind.SLEET
+        66, 67 -> IconKind.FREEZING_RAIN
+        RAIN_SOME_SNOW -> IconKind.RAIN_SOME_SNOW
+        SNOW_SOME_RAIN -> IconKind.SNOW_SOME_RAIN
         71, 73, 77 -> IconKind.SNOW
         75 -> IconKind.HEAVY_SNOW
         80, 81 -> if (isDay) IconKind.SHOWER_DAY else IconKind.SHOWER_NIGHT
@@ -73,6 +84,8 @@ object Conditions {
         65 -> "Heavy rain"
         66 -> "Light freezing rain"
         67 -> "Freezing rain"
+        RAIN_SOME_SNOW -> "Rain and some snow"
+        SNOW_SOME_RAIN -> "Snow and some rain"
         71 -> "Light snow"
         73 -> "Snow"
         75 -> "Heavy snow"
@@ -91,26 +104,79 @@ object Conditions {
     fun severity(code: Int): Int = when (code) {
         0 -> 0; 1 -> 1; 2 -> 2; 3 -> 3; 45, 48 -> 4
         51 -> 5; 53 -> 6; 55 -> 7; 61 -> 8; 80 -> 8; 63 -> 9; 81 -> 9
-        56, 57 -> 10; 66 -> 10; 71 -> 10; 85 -> 10; 77 -> 10
-        65, 82 -> 11; 67 -> 11; 73 -> 11; 75, 86 -> 12
+        71, 77, 85 -> 10; RAIN_SOME_SNOW, SNOW_SOME_RAIN -> 10
+        65, 82 -> 11; 73 -> 11; 56, 57, 66, 67 -> 11; 75, 86 -> 12
         95 -> 13; 96, 99 -> 14
         else -> 3
     }
 
     /** Whether a code means rain, drizzle, snow or storms. */
     fun isPrecip(code: Int) = code >= 51
-    /** Whether a code means snow (including snow grains and snow showers). */
+    /** Whether a code means only snow (including snow grains and snow showers). */
     fun isSnow(code: Int) = code in listOf(71, 73, 75, 77, 85, 86)
+    /** Whether a code means rain and snow together. */
+    fun isMixed(code: Int) = code == RAIN_SOME_SNOW || code == SNOW_SOME_RAIN
+    /** Whether a code means rain that freezes on the ground. */
+    fun isFreezing(code: Int) = code in listOf(56, 57, 66, 67)
+    /** Ice and thunderstorms. One hour of these is worth knowing about. */
+    private fun isDangerous(code: Int) = isFreezing(code) || code in listOf(95, 96, 99)
 
     /**
-     * Representative code for a span of hours: the most common "sky" code, upgraded
-     * to precipitation if precipitation is meaningful.
+     * An hour's code, corrected if it was part rain and part snow. The forecast calls such an hour snow
+     * even when it's nearly all rain. [precip] is everything that fell, in mm of water, and [snowfall]
+     * the snow in cm.
+     */
+    fun withMix(code: Int, precip: Double, snowfall: Double): Int {
+        // Some models don't say how much snow there is, and then it's 0.
+        if (!isPrecip(code) || isDangerous(code) || precip < 0.1 || snowfall <= 0.0) return code
+        val snowShare = snowfall / CM_SNOW_PER_MM / precip
+        return when {
+            snowShare >= 0.8 -> code
+            snowShare >= 0.5 -> SNOW_SOME_RAIN
+            snowShare >= 0.2 || isSnow(code) -> RAIN_SOME_SNOW
+            else -> code
+        }
+    }
+
+    /** How many cm of snow 1 mm of water makes. Open-Meteo uses the same number everywhere. */
+    private const val CM_SNOW_PER_MM = 0.7
+
+    /**
+     * One code that sums up several hours, for the icon of a day or a night. It shows what most of the
+     * hours are like and not the worst one, so a little snow at the end of a rainy day isn't a snow day:
+     *
+     * - Rain and snow together give one of the two mixed codes, whichever there's more of.
+     * - A short shower on a bright day keeps the sun in the icon.
+     * - One hour of light rain or snow is left out.
+     * - Ice and thunder always show, except when there's heavy snow too.
      */
     fun representative(codes: List<Int>): Int {
         if (codes.isEmpty()) return 3
-        val precip = codes.filter { isPrecip(it) }
-        if (precip.size >= 2 || precip.any { it >= 95 }) return precip.maxBy { severity(it) }
-        val counts = codes.filter { !isPrecip(it) }.groupingBy { it }.eachCount()
-        return counts.maxByOrNull { it.value }?.key ?: codes.max()
+        val sky = codes.filter { !isPrecip(it) }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+        val danger = codes.filter { isDangerous(it) }.maxByOrNull { severity(it) }
+        val wet = codes.filter { isPrecip(it) && !isDangerous(it) }
+        val usual = if (wet.isEmpty()) sky else wetCode(wet, sky, codes.size)
+        return if (danger != null && (usual == null || severity(danger) >= severity(usual))) danger else usual ?: 3
+    }
+
+    /** [representative] for the [wet] hours out of [total]. [sky] is what the dry hours are like. */
+    private fun wetCode(wet: List<Int>, sky: Int?, total: Int): Int {
+        val isLight = wet.all { it in listOf(51, 53, 61, 71, 77, 80, 85) }
+        if (wet.size == 1 && isLight && sky != null) return sky
+        // From 0 for only rain to 1 for only snow.
+        val snowShare = wet.map {
+            when { isSnow(it) -> 1.0; it == SNOW_SOME_RAIN -> 0.7; it == RAIN_SOME_SNOW -> 0.3; else -> 0.0 }
+        }.average()
+        if (snowShare > 0.0 && snowShare < 1.0) return if (snowShare < 0.5) RAIN_SOME_SNOW else SNOW_SOME_RAIN
+        // As strong as it is for at least a quarter of the time, so one downpour isn't a day of heavy rain.
+        val code = wet.sortedBy { severity(it) }.let { it[it.size * 3 / 4] }
+        val isShort = wet.size * 3 <= total && sky != null && sky <= 2
+        return when {
+            !isShort -> code
+            code in listOf(51, 53, 55, 61) -> 80
+            code == 63 -> 81
+            code in listOf(71, 73, 77) -> 85
+            else -> code
+        }
     }
 }

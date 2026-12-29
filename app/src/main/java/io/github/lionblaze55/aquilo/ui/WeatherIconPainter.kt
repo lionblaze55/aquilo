@@ -64,8 +64,10 @@ object WeatherIconPainter {
             IconKind.HEAVY_RAIN -> { cloud(c, 50f, 40f, 80f, true); drops(c, 5, 22f) }
             IconKind.SHOWER_DAY -> { sun(c, 32f, 28f, 15f, true); cloud(c, 55f, 44f, 72f, false); drops(c, 3, 16f, 58f) }
             IconKind.SHOWER_NIGHT -> { moon(c, 32f, 26f, 18f); cloud(c, 55f, 44f, 72f, false); drops(c, 3, 16f, 58f) }
-            IconKind.FREEZING_RAIN -> { cloud(c, 50f, 40f, 80f, false); drops(c, 2, 16f, 50f, xs = floatArrayOf(36f, 64f)); flake(c, 50f, 78f, 7f) }
-            IconKind.SLEET -> { cloud(c, 50f, 40f, 80f, false); drops(c, 2, 14f, 50f, xs = floatArrayOf(32f, 68f)); flake(c, 50f, 74f, 7f) }
+            IconKind.FREEZING_DRIZZLE -> { cloud(c, 50f, 36f, 76f, false); drops(c, 2, 9f, 60f); ice(c) }
+            IconKind.FREEZING_RAIN -> { cloud(c, 50f, 36f, 76f, false); drops(c, 3, 13f, 58f); ice(c) }
+            IconKind.RAIN_SOME_SNOW -> { cloud(c, 50f, 40f, 80f, false); drops(c, 2, 18f, xs = floatArrayOf(30f, 48f)); flake(c, 69f, 77f, 9f) }
+            IconKind.SNOW_SOME_RAIN -> { cloud(c, 50f, 40f, 80f, false); drops(c, 1, 18f, xs = floatArrayOf(31f)); flake(c, 51f, 84f, 9f); flake(c, 71f, 73f, 9f) }
             IconKind.SNOW -> { cloud(c, 50f, 40f, 80f, false); flakes(c, 3) }
             IconKind.HEAVY_SNOW -> { cloud(c, 50f, 40f, 80f, true); flakes(c, 5) }
             IconKind.SNOW_SHOWER_DAY -> { sun(c, 32f, 28f, 15f, true); cloud(c, 55f, 44f, 72f, false); flakes(c, 3, 55f) }
@@ -160,12 +162,15 @@ object WeatherIconPainter {
     /** One small six-armed snowflake. */
     private fun flake(c: Canvas, x: Float, y: Float, r: Float) {
         stroke.shader = null
-        stroke.color = 0xFFFFFFFF.toInt()
-        stroke.strokeWidth = r * 0.42f
-        for (i in 0 until 3) {
-            val a = Math.toRadians(i * 60.0 + 90)
-            val dx = (cos(a) * r).toFloat(); val dy = (sin(a) * r).toFloat()
-            c.drawLine(x - dx, y - dy, x + dx, y + dy, stroke)
+        // A blue edge first and then the white flake, so it shows up on a white widget too.
+        for ((color, width) in listOf(0xFF7DB4EE.toInt() to 0.72f, 0xFFFFFFFF.toInt() to 0.4f)) {
+            stroke.color = color
+            stroke.strokeWidth = r * width
+            for (i in 0 until 3) {
+                val a = Math.toRadians(i * 60.0 + 90)
+                val dx = (cos(a) * r).toFloat(); val dy = (sin(a) * r).toFloat()
+                c.drawLine(x - dx, y - dy, x + dx, y + dy, stroke)
+            }
         }
         stroke.color = 0xFF9FD0FF.toInt(); stroke.strokeWidth = r * 0.18f
         c.drawCircle(x, y, r * 0.18f, stroke)
@@ -174,8 +179,21 @@ object WeatherIconPainter {
     /** [n] snowflakes under a cloud. */
     private fun flakes(c: Canvas, n: Int, top: Float = 66f) {
         val pts = if (n == 3) listOf(32f to top + 4, 50f to top + 18, 68f to top + 4)
-        else listOf(24f to top + 2, 40f to top + 16, 56f to top + 2, 72f to top + 16, 48f to top + 30)
+        else listOf(24f to top + 4, 50f to top + 4, 76f to top + 4, 37f to top + 20, 63f to top + 20)
         pts.forEach { (x, y) -> flake(c, x, y, 7.5f) }
+    }
+
+    /** A sheet of ice on the ground with icicles, for rain that freezes. */
+    private fun ice(c: Canvas) {
+        val p = Path().apply {
+            addRoundRect(RectF(16f, 80f, 84f, 87f), 3.5f, 3.5f, Path.Direction.CW)
+            listOf(26f to 97f, 42f to 93f, 58f to 98f, 74f to 94f).forEach { (x, tip) ->
+                moveTo(x - 5f, 85f); lineTo(x + 5f, 85f); lineTo(x, tip); close()
+            }
+        }
+        fill.color = -1; fill.shader = LinearGradient(0f, 80f, 0f, 98f, 0xFFD9F0FF.toInt(), 0xFF5BB0F5.toInt(), Shader.TileMode.CLAMP)
+        c.drawPath(p, fill)
+        fill.shader = null
     }
 
     /** A lightning bolt. */

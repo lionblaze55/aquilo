@@ -31,8 +31,15 @@ object Summary {
         val upcoming = b.minutely.filter { it.time >= now - 900 }.take(9)
         if (upcoming.size < 3) return null
         val wetNow = upcoming.first().precip >= 0.1
-        val snow = Conditions.isSnow(b.current.code) || b.current.temp < 0.5
-        val word = if (snow) "Snow" else "Rain"
+        val code = b.current.code
+        val word = when {
+            Conditions.isMixed(code) -> "Rain and snow"
+            Conditions.isFreezing(code) -> "Freezing rain"
+            Conditions.isSnow(code) -> "Snow"
+            // It's dry now, so the temperature has to tell what it's going to be.
+            !Conditions.isPrecip(code) && b.current.temp < 0.5 -> "Snow"
+            else -> "Rain"
+        }
         if (!wetNow) {
             val start = upcoming.drop(1).firstOrNull { it.precip >= 0.1 } ?: return null
             val mins = ((start.time - now) / 60).coerceAtLeast(5)
@@ -67,9 +74,10 @@ object Summary {
                     parts += "${Conditions.describe(b.current.code, b.current.isDay)} ending soon."
                 else -> {
                     val code = Conditions.representative(next.take(8).map { it.code })
-                    val trend = if (code == b.current.code || Conditions.sky(code) == Conditions.sky(b.current.code))
-                        "${Conditions.describe(code, b.current.isDay)} conditions will continue"
-                    else "${Conditions.describe(code, next.firstOrNull()?.isDay ?: true)} conditions expected"
+                    val same = code == b.current.code || Conditions.sky(code) == Conditions.sky(b.current.code)
+                    val what = Conditions.describe(code, if (same) b.current.isDay else next.firstOrNull()?.isDay ?: true) +
+                        if (Conditions.isPrecip(code)) "" else " conditions"
+                    val trend = if (same) "$what will continue" else "$what expected"
                     parts += "$trend for the next few hours."
                 }
             }
@@ -108,7 +116,7 @@ object Summary {
         val d = b.todayAhead() ?: return Conditions.describe(b.current.code, b.current.isDay)
         val chance = if (d.precipProbMax >= 20) " · ${d.precipProbMax}% chance of precipitation" else ""
         return if (d.dayOver) "Tonight: ${Conditions.describe(d.nightCode, false).lowercase()}. Low ${f.temp(b.tonightLow() ?: d.tMin)}$chance."
-        else "${Conditions.describe(d.code)}. High ${f.temp(d.tMax)}, low ${f.temp(d.tMin)}$chance."
+        else "${Conditions.describe(d.allDayCode)}. High ${f.temp(d.tMax)}, low ${f.temp(d.tMin)}$chance."
     }
 
     /** UV index level name (Low … Extreme). */

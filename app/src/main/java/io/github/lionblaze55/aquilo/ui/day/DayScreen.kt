@@ -78,7 +78,7 @@ fun DayScreen(b: WeatherBundle, settings: AppSettings, startIndex: Int, onBack: 
     val wetHours = hours.count { it.precip > 0.05 }
     val rate = if (wetHours == 0) 0.0 else d.precipSum / wetHours
 
-    SkyScreen(b.place.name, "Daily details", Conditions.sky(d.code), night = false, rate, dim = 0.35f, settings.animatedBackground, onBack) {
+    SkyScreen(b.place.name, "Daily details", Conditions.sky(d.allDayCode), night = false, rate, dim = 0.35f, settings.animatedBackground, onBack) {
         item { DaySelector(b, f, index) { index = it } }
         item { DayHeader(d, f) }
         item { DayNightSplit(d, hours, f) }
@@ -114,7 +114,7 @@ private fun DaySelector(b: WeatherBundle, f: Fmt, selected: Int, onSelect: (Int)
                     Text(if (d.date == b.today) "Today" else d.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault()),
                         color = Color.White, fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
                     Text("${d.date.dayOfMonth}", color = TextDim, fontSize = 12.sp)
-                    WeatherIcon(Conditions.icon(d.code, true), Modifier.size(30.dp).padding(vertical = 2.dp))
+                    WeatherIcon(Conditions.icon(d.allDayCode, true), Modifier.size(30.dp).padding(vertical = 2.dp))
                     Text(f.temp(d.tMax), color = Color.White, fontSize = 13.sp)
                     Text(f.temp(d.tMin), color = TextFaint, fontSize = 12.sp)
                 }
@@ -130,10 +130,10 @@ private fun DayHeader(d: DailyPoint, f: Fmt) {
         Column(Modifier.weight(1f)) {
             Text(d.date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault())), color = TextDim,
                 fontSize = 14.sp)
-            Text(Conditions.describe(d.code), color = Color.White, fontSize = 26.sp, modifier = Modifier.padding(top = 4.dp))
+            Text(Conditions.describe(d.allDayCode), color = Color.White, fontSize = 26.sp, modifier = Modifier.padding(top = 4.dp))
             Text("${f.temp(d.tMax)} / ${f.temp(d.tMin)}", color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(top = 2.dp))
         }
-        WeatherIcon(Conditions.icon(d.code, true), Modifier.size(92.dp))
+        WeatherIcon(Conditions.icon(d.allDayCode, true), Modifier.size(92.dp))
     }
 }
 
