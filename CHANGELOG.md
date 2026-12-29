@@ -6,6 +6,8 @@
   a rainy day into a snow day.
 - A short shower on a bright day keeps the sun in its icon.
 - Freezing rain has an icon with ice, so it can't be mistaken for rain and snow.
+- All weather icons are redrawn to match: the same cloud, the same spacing and the same size of drops and
+  flakes.
 - Snowflakes can be seen on white widgets.
 - "Rain starting in about 20 min" also says when it's rain and snow or freezing rain.
 
