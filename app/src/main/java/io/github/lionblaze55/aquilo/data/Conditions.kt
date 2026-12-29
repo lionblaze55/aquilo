@@ -100,6 +100,15 @@ object Conditions {
         else -> "Cloudy"
     }
 
+    /** A shorter [describe] for widgets and the list of places. The icon next to it shows the rest. */
+    fun shortName(code: Int, isDay: Boolean = true): String = when (code) {
+        66 -> "Freezing rain"
+        86 -> "Snow showers"
+        96, 99 -> "Thunderstorms"
+        RAIN_SOME_SNOW, SNOW_SOME_RAIN -> "Rain and snow"
+        else -> describe(code, isDay)
+    }
+
     /** Higher means more significant weather; used to pick a representative code. */
     fun severity(code: Int): Int = when (code) {
         0 -> 0; 1 -> 1; 2 -> 2; 3 -> 3; 45, 48 -> 4

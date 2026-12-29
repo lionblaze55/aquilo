@@ -185,7 +185,7 @@ internal fun Header(d: WidgetData, big: Int) {
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(GlanceModifier.defaultWeight()) {
             PlaceLabel(d, 15)
-            Text(Conditions.describe(c.code, !b.isNightNow), style = d.st(13, dim = true), maxLines = 1)
+            Text(Conditions.shortName(c.code, !b.isNightNow), style = d.st(13, dim = true), maxLines = 1)
             b.todayDaily?.let { Text("${d.f.temp(it.tMax)} / ${d.f.temp(it.tMin)}", style = d.st(13, dim = true)) }
         }
         Column(horizontalAlignment = Alignment.End) {

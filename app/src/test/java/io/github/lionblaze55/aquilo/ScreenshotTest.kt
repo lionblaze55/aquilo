@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -28,6 +30,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
@@ -37,6 +43,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.lionblaze55.aquilo.data.*
 import io.github.lionblaze55.aquilo.data.AppSettings
 import io.github.lionblaze55.aquilo.data.AppUpdater
+import io.github.lionblaze55.aquilo.data.Conditions
 import io.github.lionblaze55.aquilo.data.Fmt
 import io.github.lionblaze55.aquilo.data.IconKind
 import io.github.lionblaze55.aquilo.data.Sky
@@ -77,7 +84,6 @@ import io.github.lionblaze55.aquilo.ui.tiles.TileScreen
 import io.github.lionblaze55.aquilo.work.Gadgetbridge
 import java.io.File
 import java.time.LocalDate
-import androidx.compose.runtime.key
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -223,6 +229,38 @@ class ScreenshotTest {
     /** Day details screen. */
     @Test @Config(qualifiers = "w400dp-h1700dp-xhdpi")
     fun day() { val b = Fixture.bundle(2, true); shot("07_day") { DayScreen(b, Fixture.settings, 3) {} } }
+
+    /** A rainy day that turns to snow at night, with large text. The longest names have to fit. */
+    @Test @Config(qualifiers = "w400dp-h1000dp-xhdpi", fontScale = 1.3f)
+    fun mixedDay() {
+        val b = Fixture.bundle(2, true).let { b -> b.copy(daily = b.daily.map { it.copy(code = Conditions.RAIN_SOME_SNOW, nightCode = Conditions.SNOW_SOME_RAIN) }) }
+        shot("07b_mixed_day") { DayScreen(b, Fixture.settings, 3) {} }
+    }
+
+    /** No name of a kind of weather is cut off on the day page or in the list of places, even with large text. */
+    @Test @Config(qualifiers = "w360dp-h1200dp-xhdpi", fontScale = 1.3f)
+    fun namesFit() {
+        var code by mutableIntStateOf(Fixture.codes[0])
+        var screen by mutableIntStateOf(0)
+        show {
+            val b = Fixture.bundle(code, true).let { b -> b.copy(daily = b.daily.map { it.copy(code = code, nightCode = code, allDayCode = code) }) }
+            key(code, screen) {
+                if (screen == 0) DayScreen(b, Fixture.settings, 3) {}
+                else Box(Modifier.padding(horizontal = 12.dp).height(108.dp)) { LocationCard(b.place, b, Fmt(Fixture.settings), false, false, false, Modifier, {}, {}) }
+            }
+        }
+        val cut = mutableSetOf<String>()
+        for (s in 0..1) for (c in Fixture.codes) {
+            screen = s; code = c
+            rule.waitForIdle()
+            rule.onAllNodes(hasText(if (s == 0) Conditions.describe(c) else Conditions.shortName(c), substring = true), useUnmergedTree = true).fetchSemanticsNodes().forEach { node ->
+                val layout = mutableListOf<TextLayoutResult>()
+                val _ = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layout)
+                if (layout.any { it.isLineEllipsized(it.lineCount - 1) || it.getLineEnd(it.lineCount - 1) < it.layoutInput.text.length }) cut += "${listOf("day page", "places")[s]}: ${layout[0].layoutInput.text}"
+            }
+        }
+        assertEquals("These are cut off", emptyList<String>(), cut.toList())
+    }
 
     /** Saved places list. */
     @Test

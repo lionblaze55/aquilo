@@ -9,10 +9,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.lionblaze55.aquilo.data.AppSettings
@@ -81,7 +86,7 @@ fun DayScreen(b: WeatherBundle, settings: AppSettings, startIndex: Int, onBack: 
     SkyScreen(b.place.name, "Daily details", Conditions.sky(d.allDayCode), night = false, rate, dim = 0.35f, settings.animatedBackground, onBack) {
         item { DaySelector(b, f, index) { index = it } }
         item { DayHeader(d, f) }
-        item { DayNightSplit(d, hours, f) }
+        item { DayNightSplit(b, d, hours, f) }
         if (hours.isNotEmpty()) item {
             GlassCard(padding = PaddingValues(top = 16.dp, bottom = 8.dp)) {
                 CardTitle("Hourly", Modifier.padding(horizontal = 18.dp))
@@ -137,29 +142,34 @@ private fun DayHeader(d: DailyPoint, f: Fmt) {
     }
 }
 
-/** Day and night side by side. */
+/** Day and night side by side. The night goes on until the next morning, like its icon. */
 @Composable
-private fun DayNightSplit(d: DailyPoint, hours: List<HourlyPoint>, f: Fmt) {
+private fun DayNightSplit(b: WeatherBundle, d: DailyPoint, hours: List<HourlyPoint>, f: Fmt) {
     val dayH = hours.filter { it.time in d.sunrise..d.sunset }
-    val nightH = hours.filter { it.time > d.sunset }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val nightH = remember(b, d) { b.nightHours(d) }
+    // Both as tall as the taller one, since a long name takes two lines.
+    Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         HalfCard("Day", Conditions.icon(d.code, true), Conditions.describe(d.code), "High ${f.temp(d.tMax)}",
-            dayH.maxOfOrNull { it.precipProb } ?: d.precipProbMax, dayH.maxOfOrNull { it.windSpeed } ?: d.windMax, f, Modifier.weight(1f))
-        HalfCard("Night", Conditions.icon(d.nightCode, false), Conditions.describe(d.nightCode, false), "Low ${f.temp(d.tMin)}",
-            nightH.maxOfOrNull { it.precipProb } ?: d.precipProbMax, nightH.maxOfOrNull { it.windSpeed } ?: d.windMax, f, Modifier.weight(1f))
+            dayH.maxOfOrNull { it.precipProb } ?: d.precipProbMax, dayH.maxOfOrNull { it.windSpeed } ?: d.windMax, f)
+        HalfCard("Night", Conditions.icon(d.nightCode, false), Conditions.describe(d.nightCode, false),
+            "Low ${f.temp(nightH.minOfOrNull { it.temp } ?: d.tMin)}",
+            nightH.maxOfOrNull { it.precipProb } ?: d.precipProbMax, nightH.maxOfOrNull { it.windSpeed } ?: d.windMax, f)
     }
 }
 
 /** Half of the day/night split: icon, temperature, conditions, precipitation chance and wind. */
 @Composable
-private fun HalfCard(title: String, icon: IconKind, cond: String, temp: String, prob: Int, wind: Double, f: Fmt, modifier: Modifier) {
-    GlassCard(modifier, padding = PaddingValues(16.dp)) {
+private fun RowScope.HalfCard(title: String, icon: IconKind, cond: String, temp: String, prob: Int, wind: Double, f: Fmt) {
+    GlassCard(Modifier.weight(1f).fillMaxHeight(), padding = PaddingValues(16.dp)) {
         Text(title, color = TextDim, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
             WeatherIcon(icon, Modifier.size(44.dp))
             Text(temp, color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(start = 8.dp))
         }
-        Text(cond, color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp), maxLines = 1)
+        Text(cond, color = Color.White, fontSize = 14.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 6.dp), maxLines = 2,
+            overflow = TextOverflow.Ellipsis)
+        // Pushes the rest down, so it lines up in both cards.
+        Spacer(Modifier.weight(1f))
         if (prob >= 0) Text("Precipitation $prob%", color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
         Text("Wind ${f.wind(wind)}", color = TextDim, fontSize = 12.sp)
     }

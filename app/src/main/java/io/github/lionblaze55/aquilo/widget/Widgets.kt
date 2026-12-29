@@ -71,7 +71,7 @@ class CompactWidget : BaseWidget() {
             }
             Spacer(GlanceModifier.defaultWeight())
             PlaceLabel(d, 14)
-            if (!small) Text(Conditions.describe(c.code, !b.isNightNow), style = d.st(12, dim = true), maxLines = 1)
+            if (!small) Text(Conditions.shortName(c.code, !b.isNightNow), style = d.st(12, dim = true), maxLines = 1)
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 b.todayDaily?.let { Text("${d.f.temp(it.tMax)} / ${d.f.temp(it.tMin)}", style = d.st(12, dim = true), maxLines = 1) }
                 Spacer(GlanceModifier.defaultWeight())
@@ -104,7 +104,7 @@ class SummaryWidget : BaseWidget() {
             Text(d.f.temp(c.temp), style = d.st(if (small) 34 else 44))
             Spacer(GlanceModifier.defaultWeight())
             if (!small) Image(icon(Conditions.icon(c.code, !b.isNightNow), 96), null, GlanceModifier.size(20.dp).padding(bottom = 2.dp))
-            Text(Conditions.describe(c.code, !b.isNightNow), style = d.st(13, FontWeight.Medium), maxLines = 1)
+            Text(Conditions.shortName(c.code, !b.isNightNow), style = d.st(13, FontWeight.Medium), maxLines = 1)
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 b.todayDaily?.let { Text("H:${d.f.temp(it.tMax)} L:${d.f.temp(it.tMin)}", style = d.st(13, FontWeight.Medium), maxLines = 1) }
                 Spacer(GlanceModifier.defaultWeight())
@@ -117,21 +117,24 @@ class SummaryWidget : BaseWidget() {
 /** Registers the 2×2 summary widget with Android. */
 class SummaryWidgetReceiver : AquiloWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = SummaryWidget() }
 
-/** 4×1: a single slim line. */
+/** 4×1: everything in one row. */
 class StripWidget : BaseWidget() {
     @Composable
     override fun Body(d: WidgetData) {
         val b = d.b
         val c = b.current
+        val tall = LocalSize.current.height >= 72.dp
         Row(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(icon(Conditions.icon(c.code, !b.isNightNow)), null, GlanceModifier.size(40.dp))
             Text(d.f.temp(c.temp), style = d.st(30), modifier = GlanceModifier.padding(start = 6.dp, end = 12.dp))
             Column(GlanceModifier.defaultWeight()) {
                 PlaceLabel(d, 14)
-                Text(Conditions.describe(c.code, !b.isNightNow) + (b.todayDaily?.let { "  ${d.f.temp(it.tMax)} / ${d.f.temp(it.tMin)}" } ?: ""),
-                    style = d.st(12, dim = true), maxLines = 1)
+                val name = Conditions.shortName(c.code, !b.isNightNow)
+                val highLow = b.todayDaily?.let { "${d.f.temp(it.tMax)} / ${d.f.temp(it.tMin)}" }.orEmpty()
+                // On one line these don't fit with large text, so it's only done when there's no room for two.
+                (if (tall) listOf(name, highLow) else listOf("$name  $highLow")).forEach { Text(it, style = d.st(12, dim = true), maxLines = 1) }
             }
-            if (LocalSize.current.width > 260.dp) UpdatedTime(d)
+            if (LocalSize.current.width > 260.dp) UpdatedTime(d, short = !tall)
         }
     }
 }

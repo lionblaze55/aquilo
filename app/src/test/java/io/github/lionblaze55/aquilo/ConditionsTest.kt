@@ -8,6 +8,7 @@ import io.github.lionblaze55.aquilo.data.Conditions.RAIN_SOME_SNOW
 import io.github.lionblaze55.aquilo.data.Conditions.SNOW_SOME_RAIN
 import io.github.lionblaze55.aquilo.data.Place
 import io.github.lionblaze55.aquilo.data.services.OpenMeteo
+import java.time.Instant
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -107,5 +108,14 @@ class ConditionsTest {
         json.getJSONObject("hourly").put("weather_code", JSONArray(hours)).put("snowfall", JSONArray(hours.map { if (it == 73) 7.0 else 0.0 }))
         val day = OpenMeteo.read(Place("x", "Oswego", "", "", "US", 40.0, -80.0), 0, json, null, emptyList()).daily[3]
         assertEquals(listOf(3, 73, 73), listOf(day.code, day.nightCode, day.allDayCode))
+    }
+
+    /** The night's numbers come from the same hours as its icon, so they go on until the next morning. */
+    @Test fun aNightEndsInTheMorning() {
+        val b = Fixture.bundle(2, true)
+        val night = b.nightHours(b.daily[3]).map { Instant.ofEpochSecond(it.time).atZone(b.zone) }
+        assertEquals(12, night.size)
+        assertEquals("starts", b.daily[3].date.atTime(18, 0), night.first().toLocalDateTime())
+        assertEquals("ends", b.daily[4].date.atTime(5, 0), night.last().toLocalDateTime())
     }
 }

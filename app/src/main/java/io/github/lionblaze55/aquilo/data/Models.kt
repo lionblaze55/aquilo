@@ -220,6 +220,15 @@ data class WeatherBundle(
         )
     }
 
+    /**
+     * The hours of [d]'s night, from 6 PM to 6 AM the next morning. These are the hours its night icon is for
+     * (see OpenMeteo.kt), so numbers next to that icon have to come from them too.
+     */
+    fun nightHours(d: DailyPoint): List<HourlyPoint> {
+        val evening = d.date.atTime(18, 0).atZone(zone).toEpochSecond()
+        return hourly.filter { it.time >= evening && it.time < evening + 12 * 3600 }
+    }
+
     /** Tonight's lowest temperature: from now until 9 AM tomorrow. Null without hourly data. */
     fun tonightLow(nowSec: Long = Clock.nowSec()): Double? {
         val d = todayDaily ?: return null

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.5
+- Long names like "Snow and some rain" aren't cut off any more on the page of a day, in the list of places
+  and in widgets. That also goes for phones with large text.
+- The slim widget shows the high and low on a line of their own.
+- The low, chance of rain and wind for a night go on until the next morning, like its icon. Before, they
+  stopped at midnight, so a night could show snow next to a low that was too warm for it.
+
 ## 1.5.4
 - New icons for rain and snow together: one for mostly rain and one for mostly snow.
 - The icon for a day or night shows what most of it is like. Before, one hour of snow was enough to turn

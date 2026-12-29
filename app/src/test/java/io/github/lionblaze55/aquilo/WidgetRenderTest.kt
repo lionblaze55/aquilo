@@ -8,7 +8,9 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceModifier
@@ -55,6 +57,14 @@ class WidgetRenderTest {
 
     /** Renders [widget] at a size with settings and weather, the way a launcher would, to a bitmap. */
     private fun render(widget: BaseWidget, wDp: Int, hDp: Int, cfg: WidgetConfig, code: Int, night: Boolean): Bitmap {
+        val v = inflate(widget, wDp, hDp, cfg, code, night)
+        val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        v.draw(Canvas(bmp))
+        return bmp
+    }
+
+    /** A widget as Android would show it, in a size in dp. */
+    private fun inflate(widget: BaseWidget, wDp: Int, hDp: Int, cfg: WidgetConfig, code: Int, night: Boolean): View {
         val b = Fixture.bundle(code, !night)
         val size = DpSize(wDp.dp, hDp.dp)
         val d = widgetData(ctx, b, Fixture.settings, cfg, size)
@@ -70,9 +80,7 @@ class WidgetRenderTest {
         val wPx = (wDp * dens).toInt(); val hPx = (hDp * dens).toInt()
         v.measure(View.MeasureSpec.makeMeasureSpec(wPx, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(hPx, View.MeasureSpec.EXACTLY))
         v.layout(0, 0, wPx, hPx)
-        val bmp = Bitmap.createBitmap(wPx, hPx, Bitmap.Config.ARGB_8888)
-        v.draw(Canvas(bmp))
-        return bmp
+        return v
     }
 
     /** One widget in the picture: its size in dp, its background, and the weather it shows. */
@@ -126,6 +134,28 @@ class WidgetRenderTest {
         val previews = R.layout::class.java.fields.filter { it.name.startsWith("widget_preview_") }
         assertEquals("One widget_preview layout for each widget", AllWidgets.size, previews.size)
         previews.forEach { android.widget.RemoteViews(ctx.packageName, it.getInt(null)).apply(ctx, FrameLayout(ctx)) }
+    }
+
+    /** No name of a kind of weather is cut off in a widget at its normal size, with normal and large text. */
+    @Test fun namesFit() = checkNamesFit()
+    /** The same with large text. */
+    @Test @Config(fontScale = 1.3f) fun namesFitWithLargeText() = checkNamesFit()
+
+    /** Draws every widget with every kind of weather and collects the names that don't fit. */
+    private fun checkNamesFit() {
+        val cut = mutableSetOf<String>()
+        /** Looks through [v] and everything in it. */
+        fun look(v: View, where: String) {
+            if (v is ViewGroup) (0 until v.childCount).forEach { look(v.getChildAt(it), where) }
+            if (v !is TextView || v.text.length < 6 || !v.text[0].isLetter()) return
+            val l = v.layout ?: return
+            val shown = l.getLineEnd(minOf(l.lineCount, v.maxLines.coerceAtLeast(1)) - 1)
+            if (shown < v.text.length || l.getEllipsisCount(l.lineCount - 1) > 0) cut += "$where: ${v.text}"
+        }
+        samples.flatten().distinctBy { it.widget.javaClass to it.width }.forEach { s ->
+            Fixture.codes.forEach { look(inflate(s.widget, s.width, s.height, WidgetConfig(null, s.bg, s.opacity), it, false), "${s.widget.javaClass.simpleName} ${s.width}×${s.height}") }
+        }
+        assertEquals("These are cut off", emptyList<String>(), cut.toList())
     }
 
     /** Every widget in the manifest is redrawn after a refresh, and the other way round. */

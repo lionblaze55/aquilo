@@ -56,27 +56,31 @@ object Fixture {
     val zone: ZoneId = ZoneId.of("America/New_York")
     val settings = AppSettings(TempUnit.F, WindUnit.MPH, PressureUnit.INHG, PrecipUnit.IN, DistUnit.MI, AqiScale.US, motion = Motion.OFF)
 
+    /** Every weather code with a name of its own. */
+    val codes = listOf(0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96,
+        Conditions.RAIN_SOME_SNOW, Conditions.SNOW_SOME_RAIN)
+
     /** A complete forecast for one place with weather [code], built from smooth curves. */
     fun bundle(code: Int, isDay: Boolean, name: String = "Columbus", rain: Boolean = false, alerts: Boolean = false,
         current: Boolean = true): WeatherBundle {
         val place = Place(if (current) Place.CURRENT_ID else name, name, "Ohio", "United States", "US", 39.96, -83.0, isCurrent = current)
         val start = Clock.instant().atZone(zone).toLocalDate().minusDays(1)
         val days = (0 until 15).map { start.plusDays(it.toLong()) }
-        val codes = listOf(2, 3, 61, 1, 0, Conditions.RAIN_SOME_SNOW, 3, 80, 2, 95, 0, 1, 3, 63, 2)
+        val dayCodes = listOf(2, 3, 61, 1, 0, Conditions.RAIN_SOME_SNOW, 3, 80, 2, 95, 0, 1, 3, 63, 2)
         val hourly = mutableListOf<HourlyPoint>()
         days.forEachIndexed { di, d ->
             val m = d.atStartOfDay(zone).toEpochSecond()
             for (h in 0 until 24) {
                 val t = 4 + di % 4 + 7 * sin((h - 9) / 24.0 * 2 * PI)
-                val c = if (h in 13..17 && codes[di] >= 61) codes[di] else if (h % 5 == 0) 3 else codes[di].coerceAtMost(3)
+                val c = if (h in 13..17 && dayCodes[di] >= 61) dayCodes[di] else if (h % 5 == 0) 3 else dayCodes[di].coerceAtMost(3)
                 hourly += HourlyPoint(m + h * 3600L, t, t - 3, 60 + h, t - 5, if (c >= 61) 70 else (h * 3) % 25, if (c >= 61) 1.2 else 0.0, 0.0,
                     c, 50, 18000.0, 12.0 + h % 7, 230, 25.0, if (h in 9..15) 3.0 else 0.0, h in 8..16, 1016.0 - di)
             }
         }
         val daily = days.mapIndexed { i, d ->
             val m = d.atStartOfDay(zone).toEpochSecond()
-            DailyPoint(d, codes[i], if (i % 3 == 0) 0 else 2, 9.0 + i % 5, 0.0 - i % 3, 8.0, -3.0, m + 7 * 3600 + 48 * 60 - i * 30,
-                m + 17 * 3600 + 3 * 60 + i * 20, 33300.0 + i * 50, 3.0, if (codes[i] >= 61) 4.0 else 0.0, 0.0, listOf(10, 20, 80, 0, 5, 60,
+            DailyPoint(d, dayCodes[i], if (i % 3 == 0) 0 else 2, 9.0 + i % 5, 0.0 - i % 3, 8.0, -3.0, m + 7 * 3600 + 48 * 60 - i * 30,
+                m + 17 * 3600 + 3 * 60 + i * 20, 33300.0 + i * 50, 3.0, if (dayCodes[i] >= 61) 4.0 else 0.0, 0.0, listOf(10, 20, 80, 0, 5, 60,
                     30, 70, 15, 90, 0, 5, 20, 75, 10)[i], 22.0, 40.0, 240, 18000.0)
         }
         val now = Clock.nowSec()

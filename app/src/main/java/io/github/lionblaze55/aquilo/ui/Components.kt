@@ -126,6 +126,7 @@ fun GlassCard(
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .fillMaxWidth()
             .clip(CardShape),
+        propagateMinConstraints = true, // so the colour fills a card that's made taller than its text
     ) {
         if (glass != null) FrostLayer(glass, Modifier.matchParentSize())
         Column(
